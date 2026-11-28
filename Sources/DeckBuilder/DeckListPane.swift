@@ -30,7 +30,6 @@ struct DeckListPane: View {
                 HSplitView {
                     column(main, all: items, empty: "Spellbook vuoto")
                     column(side, all: items, empty: "Atlas e Collection vuoti")
-                        .safeAreaInset(edge: .bottom, spacing: 0) { DropZones(deck: deck) }
                 }
             }
         }

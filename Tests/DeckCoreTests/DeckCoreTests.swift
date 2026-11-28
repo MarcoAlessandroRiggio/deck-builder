@@ -173,23 +173,28 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
     }
 }
 
-@Test func entriesCanBeMovedToCollectionAndMaybeboard() {
+@Test func entriesCanBeDraggedOutOfTheDeckAndBack() {
     var deck = sampleDeck()  // il maybeboard ha già un Bolt, la Collection il bastone
-    let one = deck.moveOut("spellbook/\(bolt.slug)", to: .collection, copies: 1)
-    #expect(one)
-    #expect(deck.count(of: bolt.slug, in: .spellbook) == 3)
-    #expect(deck.count(of: bolt.slug, in: .collection) == 1)
-    let sites = deck.moveOut("atlas/\(tower.slug)", to: .maybeboard)
-    #expect(sites)
-    #expect(deck.total(in: .atlas) == 0 && deck.count(of: tower.slug, in: .maybeboard) == 3)
-    let across = deck.moveOut("maybeboard/\(bolt.slug)", to: .collection)
-    #expect(across)
-    #expect(deck.count(of: bolt.slug, in: .collection) == 2 && deck.count(of: bolt.slug, in: .maybeboard) == 0)
+    func drag(_ id: String, _ zone: Zone, _ copies: Int? = nil) -> Bool {
+        deck.drag(id, to: zone, catalog: catalog, copies: copies)
+    }
+    let out = drag("spellbook/\(bolt.slug)", .collection, 1)
+    #expect(out && deck.count(of: bolt.slug, in: .spellbook) == 3)
+    let sites = drag("atlas/\(tower.slug)", .maybeboard)
+    #expect(sites && deck.total(in: .atlas) == 0)
+    let across = drag("maybeboard/\(bolt.slug)", .collection)
+    #expect(across && deck.count(of: bolt.slug, in: .collection) == 2)
 
     let before = deck
-    let avatarMoved = deck.moveOut("avatar/\(avatar.slug)", to: .maybeboard)
-    let samePlace = deck.moveOut("collection/\(bolt.slug)", to: .collection)
-    let intoDeck = deck.moveOut("collection/\(bolt.slug)", to: .spellbook)
-    let junk = deck.moveOut("testo qualsiasi", to: .collection)
-    #expect(!avatarMoved && !samePlace && !intoDeck && !junk && deck == before)
+    let siteInSpellbook = drag("maybeboard/\(tower.slug)", .spellbook)
+    let spellInAtlas = drag("collection/\(bolt.slug)", .atlas)
+    let avatarOut = drag("avatar/\(avatar.slug)", .maybeboard)
+    let samePlace = drag("collection/\(bolt.slug)", .collection)
+    let junk = drag("testo qualsiasi", .collection)
+    #expect(!siteInSpellbook && !spellInAtlas && !avatarOut && !samePlace && !junk && deck == before)
+
+    let siteBack = drag("maybeboard/\(tower.slug)", .atlas)
+    #expect(siteBack && deck.total(in: .atlas) == 3)
+    let spellBack = drag("collection/\(bolt.slug)", .spellbook)
+    #expect(spellBack && deck.count(of: bolt.slug, in: .spellbook) == 5)
 }

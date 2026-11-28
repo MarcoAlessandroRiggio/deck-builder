@@ -102,14 +102,16 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         adjust(entry.card, in: zone, by: entry.count)
     }
 
-    /// Sposta in Collection o nel Maybeboard una voce identificata da `DeckEntry.id`.
-    /// Si può partire da Spellbook, Atlas o dall'altra delle due. Senza `copies` si spostano tutte.
-    /// Restituisce false se la voce non è spostabile.
+    /// Sposta per trascinamento una voce identificata da `DeckEntry.id`, fra Spellbook, Atlas,
+    /// Collection e Maybeboard. In Spellbook e Atlas entrano solo le carte di quel tipo;
+    /// l'Avatar non si sposta. Senza `copies` si spostano tutte.
+    /// Restituisce false se lo spostamento non è possibile.
     @discardableResult
-    public mutating func moveOut(_ entryID: String, to zone: Zone, copies: Int? = nil) -> Bool {
-        guard zone == .collection || zone == .maybeboard,
-            let entry = entries.first(where: { $0.id == entryID }),
-            entry.zone != zone, entry.zone != .avatar
+    public mutating func drag(_ entryID: String, to zone: Zone, catalog: CardCatalog, copies: Int? = nil) -> Bool {
+        guard let entry = entries.first(where: { $0.id == entryID }),
+            entry.zone != zone, entry.zone != .avatar, zone != .avatar,
+            zone == .collection || zone == .maybeboard
+                || catalog[entry.card].map({ Zone.natural(for: $0) == zone }) == true
         else { return false }
         let moved = max(0, min(copies ?? entry.count, entry.count))
         guard moved > 0 else { return false }

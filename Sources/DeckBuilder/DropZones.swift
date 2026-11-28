@@ -2,12 +2,18 @@ import AppKit
 import DeckCore
 import SwiftUI
 
-/// Aree dove lasciare le carte per metterle fuori dal mazzo. Il testo trascinato è `DeckEntry.id`.
+/// Aree dove lasciare le carte per spostarle di zona. Il testo trascinato è `DeckEntry.id`.
 struct DropZones: View {
     let deck: Deck
 
     var body: some View {
         HStack(spacing: 8) {
+            DropZone(
+                deck: deck, zone: .spellbook, symbol: "book",
+                count: "\(deck.total(in: .spellbook))")
+            DropZone(
+                deck: deck, zone: .atlas, symbol: "map",
+                count: "\(deck.total(in: .atlas))")
             DropZone(
                 deck: deck, zone: .collection, symbol: "tray.and.arrow.down",
                 count: "\(deck.total(in: .collection))/\(DeckRules.maximumCollection)")
@@ -48,7 +54,9 @@ private struct DropZone: View {
                 let copies = NSEvent.modifierFlags.contains(.option) ? 1 : nil
                 var accepted = false
                 model.update(deck.id, undo: undoManager) { deck in
-                    for id in ids where deck.moveOut(id, to: zone, copies: copies) { accepted = true }
+                    for id in ids where deck.drag(id, to: zone, catalog: model.catalog, copies: copies) {
+                        accepted = true
+                    }
                 }
                 return accepted
             } isTargeted: {

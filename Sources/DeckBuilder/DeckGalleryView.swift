@@ -49,7 +49,6 @@ struct DeckGalleryView: View {
                     .padding(Self.margin)
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { DropZones(deck: deck) }
             .onExitCommand { model.pinnedSlug = nil }
             .onDisappear { model.pinnedSlug = nil }
         }
