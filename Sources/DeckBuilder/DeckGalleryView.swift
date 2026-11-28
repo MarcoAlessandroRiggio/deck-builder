@@ -47,13 +47,13 @@ struct DeckGalleryView: View {
 
     private func sections() -> [GallerySection] {
         let parts = deck.sections(by: grouping, catalog: model.catalog)
-        let main = parts.main.map { GallerySection(id: "main/\($0.title)", title: $0.title, group: $0) }
+        let main = parts.main.map { GallerySection(id: "main/\($0.id)", title: $0.title, group: $0) }
         let side = parts.side.map { group in
             // In colonna unica, "Fuoco" dell'Atlas va distinto da "Fuoco" dello Spellbook.
             let inAtlas = group.items.allSatisfy { $0.entry.zone == .atlas }
             let needsPrefix = inAtlas && grouping != .zone && grouping != .tag
             return GallerySection(
-                id: "side/\(group.title)", title: needsPrefix ? "Atlas · \(group.title)" : group.title, group: group)
+                id: "side/\(group.id)", title: needsPrefix ? "Atlas · \(group.title)" : group.title, group: group)
         }
         return main + side
     }

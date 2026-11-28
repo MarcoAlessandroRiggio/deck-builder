@@ -156,8 +156,19 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
     var deck = sampleDeck()
     deck.setTag("Danno", on: [bolt.slug, tower.slug], enabled: true)
     let tagged = deck.sections(by: .tag, catalog: catalog)
-    #expect(tagged.main.map(\.title) == ["Danno", Deck.untagged])
+    #expect(tagged.main.map(\.title) == ["Avatar", "Danno"])
     #expect(tagged.side.map(\.title) == ["Atlas", "Collection", "Maybeboard"])
     let typed = deck.sections(by: .type, catalog: catalog)
     #expect(typed.side.map(\.title) == ["Site", "Collection", "Maybeboard"])
+}
+
+@Test func theAvatarAlwaysComesFirstInItsOwnSection() {
+    var deck = sampleDeck()
+    deck.setTag("Avatar", on: [bolt.slug], enabled: true)
+    for grouping in Grouping.allCases {
+        let main = deck.sections(by: grouping, catalog: catalog).main
+        #expect(main.first?.title == "Avatar", "\(grouping)")
+        #expect(main.first?.items.map(\.entry.card) == [avatar.slug], "\(grouping)")
+        #expect(Set(main.map(\.id)).count == main.count, "\(grouping)")
+    }
 }

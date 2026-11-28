@@ -25,7 +25,8 @@ public struct DeckGroup: Identifiable, Sendable {
     }
     public var title: String
     public var items: [Item]
-    public var id: String { title }
+    /// La zona distingue, per esempio, la sezione Avatar da un tag chiamato "Avatar".
+    public var id: String { "\(title)|\(items.first?.entry.zone.rawValue ?? "")" }
     public var count: Int { items.reduce(0) { $0 + $1.entry.count } }
 }
 
@@ -88,6 +89,7 @@ extension Deck {
     public static let mainZones: Set<Zone> = [.avatar, .spellbook]
 
     /// Il mazzo diviso in due parti: Avatar e Spellbook, poi Atlas, Collection e Maybeboard.
+    /// L'Avatar ha sempre la sua sezione in cima, con qualsiasi raggruppamento.
     /// Raggruppando per tag, la seconda parte resta divisa per zona.
     public func sections(by grouping: Grouping, catalog: CardCatalog) -> (main: [DeckGroup], side: [DeckGroup]) {
         func groups(_ zones: Set<Zone>, _ grouping: Grouping) -> [DeckGroup] {
@@ -96,6 +98,8 @@ extension Deck {
             return part.grouped(by: grouping, catalog: catalog)
         }
         let side = Set(Zone.allCases).subtracting(Self.mainZones)
-        return (groups(Self.mainZones, grouping), groups(side, grouping == .tag ? .zone : grouping))
+        return (
+            groups([.avatar], .zone) + groups([.spellbook], grouping),
+            groups(side, grouping == .tag ? .zone : grouping))
     }
 }

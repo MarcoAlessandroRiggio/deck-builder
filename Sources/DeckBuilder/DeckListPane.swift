@@ -99,7 +99,7 @@ struct DeckListPane: View {
         .contentShape(.rect)
 
         if grouping == .tag, deck.tags.contains(group.title),
-            group.items.allSatisfy({ Deck.mainZones.contains($0.entry.zone) }) {
+            group.items.allSatisfy({ $0.entry.zone == .spellbook }) {
             label
                 // Trascinando una carta sull'intestazione le si assegna il tag.
                 .dropDestination(for: String.self) { slugs, _ in
@@ -134,7 +134,7 @@ struct DeckListPane: View {
             } else {
                 Label(item.name, systemImage: "questionmark.diamond")
             }
-            if grouping != .tag || !Deck.mainZones.contains(item.entry.zone) {
+            if grouping != .tag || item.entry.zone != .spellbook {
                 ForEach(deck.cardTags[item.entry.card] ?? [], id: \.self) { tag in
                     Text(tag)
                         .font(.caption2)
