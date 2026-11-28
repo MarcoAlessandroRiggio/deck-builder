@@ -4,40 +4,95 @@ import SwiftUI
 struct ImportSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var name = "Mazzo importato"
+    private static let defaultName = "Mazzo importato"
+    @State private var name = defaultName
     @State private var text = ""
+    @State private var download: Task<Void, Never>?
+    /// Mazzo letto dal link ma con carte da segnalare: serve una seconda conferma.
+    @State private var downloaded: Decklist.ImportResult?
+    @State private var failure: String?
 
     var body: some View {
-        let result = Decklist.parse(text, name: name, catalog: model.catalog)
+        let link = Curiosa.deckID(from: text)
+        let result = downloaded ?? Decklist.parse(link == nil ? text : "", name: name, catalog: model.catalog)
+        let count = result.deck.entries.reduce(0) { $0 + $1.count }
+
         VStack(alignment: .leading, spacing: 10) {
-            Text("Importa lista").font(.title2.bold())
-            Text("Una carta per riga, es. “4 Lightning Bolt”. “Sideboard” apre le carte della Collection.")
+            Text("Importa mazzo").font(.title2.bold())
+            Text("Incolla il link di un mazzo di Curiosa, oppure una lista con una carta per riga (“Sideboard” apre la Collection).")
                 .foregroundStyle(.secondary)
-            TextField("Nome del mazzo", text: $name)
+                .fixedSize(horizontal: false, vertical: true)
+            TextField(link == nil ? "Nome del mazzo" : "Nome del mazzo (vuoto: quello di Curiosa)", text: $name)
             TextEditor(text: $text)
                 .font(.body.monospaced())
                 .frame(height: 260)
                 .border(.separator)
-            if !result.unknown.isEmpty {
-                Text("Righe non riconosciute: \(result.unknown.joined(separator: " · "))")
+            if let failure {
+                Text(failure).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            } else if !result.unknown.isEmpty {
+                Text("Non riconosciuto: \(result.unknown.joined(separator: " · "))")
                     .foregroundStyle(.red)
                     .lineLimit(3)
             }
             HStack {
-                Text("\(result.deck.entries.reduce(0) { $0 + $1.count }) carte riconosciute")
-                    .foregroundStyle(.secondary)
+                if download != nil {
+                    ProgressView().controlSize(.small)
+                    Text("Carico il mazzo…").foregroundStyle(.secondary)
+                } else if link != nil && downloaded == nil {
+                    Text("Link di Curiosa riconosciuto").foregroundStyle(.secondary)
+                } else {
+                    Text("\(count) carte riconosciute").foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button("Annulla", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Importa") {
-                    model.insert(result.deck)
-                    dismiss()
+                    if let link, downloaded == nil {
+                        load(link)
+                    } else {
+                        insert(result.deck)
+                    }
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(result.deck.entries.isEmpty)
+                .disabled(download != nil || (link == nil && result.deck.entries.isEmpty))
             }
         }
         .padding(20)
         .frame(width: 520)
+        .onChange(of: text) {
+            download?.cancel()
+            download = nil
+            downloaded = nil
+            failure = nil
+            // Con un link il nome arriva dalla pagina, a meno che non se ne scriva uno.
+            if Curiosa.deckID(from: text) != nil, name == Self.defaultName { name = "" }
+        }
+        .onDisappear { download?.cancel() }
+    }
+
+    private func load(_ deckID: String) {
+        failure = nil
+        download = Task {
+            do {
+                let result = try await Curiosa.fetch(deckID: deckID, catalog: model.catalog)
+                try Task.checkCancellation()
+                if result.unknown.isEmpty {
+                    insert(result.deck)
+                } else {
+                    downloaded = result
+                }
+            } catch {
+                if !Task.isCancelled { failure = error.localizedDescription }
+            }
+            if !Task.isCancelled { download = nil }
+        }
+    }
+
+    private func insert(_ deck: Deck) {
+        var deck = deck
+        let chosen = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !chosen.isEmpty { deck.name = chosen }
+        model.insert(deck)
+        dismiss()
     }
 }
 
