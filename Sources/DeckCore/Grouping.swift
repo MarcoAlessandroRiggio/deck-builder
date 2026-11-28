@@ -25,6 +25,10 @@ public struct DeckGroup: Identifiable, Sendable {
     }
     public var title: String
     public var items: [Item]
+    public init(title: String, items: [Item]) {
+        self.title = title
+        self.items = items
+    }
     /// La zona distingue, per esempio, la sezione Avatar da un tag chiamato "Avatar".
     public var id: String { "\(title)|\(items.first?.entry.zone.rawValue ?? "")" }
     public var count: Int { items.reduce(0) { $0 + $1.entry.count } }
@@ -92,14 +96,16 @@ extension Deck {
     /// L'Avatar ha sempre la sua sezione in cima, con qualsiasi raggruppamento.
     /// Raggruppando per tag, la seconda parte resta divisa per zona.
     public func sections(by grouping: Grouping, catalog: CardCatalog) -> (main: [DeckGroup], side: [DeckGroup]) {
-        func groups(_ zones: Set<Zone>, _ grouping: Grouping) -> [DeckGroup] {
-            var part = self
-            part.entries = entries.filter { zones.contains($0.zone) }
-            return part.grouped(by: grouping, catalog: catalog)
-        }
         let side = Set(Zone.allCases).subtracting(Self.mainZones)
         return (
-            groups([.avatar], .zone) + groups([.spellbook], grouping),
-            groups(side, grouping == .tag ? .zone : grouping))
+            groups(in: [.avatar], by: .zone, catalog: catalog) + groups(in: [.spellbook], by: grouping, catalog: catalog),
+            groups(in: side, by: grouping == .tag ? .zone : grouping, catalog: catalog))
+    }
+
+    /// I gruppi delle sole voci che stanno nelle zone indicate.
+    public func groups(in zones: Set<Zone>, by grouping: Grouping, catalog: CardCatalog) -> [DeckGroup] {
+        var part = self
+        part.entries = entries.filter { zones.contains($0.zone) }
+        return part.grouped(by: grouping, catalog: catalog)
     }
 }

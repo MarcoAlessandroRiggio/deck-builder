@@ -102,16 +102,23 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         adjust(entry.card, in: zone, by: entry.count)
     }
 
-    /// Sposta per trascinamento una voce identificata da `DeckEntry.id`, fra Spellbook, Atlas,
-    /// Collection e Maybeboard. In Spellbook e Atlas entrano solo le carte di quel tipo;
-    /// l'Avatar non si sposta. Senza `copies` si spostano tutte.
+    /// Se la voce identificata da `DeckEntry.id` può essere trascinata nella zona: fra Spellbook,
+    /// Atlas, Collection e Maybeboard. In Spellbook e Atlas entrano solo le carte di quel tipo;
+    /// l'Avatar non si sposta.
+    public func canDrag(_ entryID: String, to zone: Zone, catalog: CardCatalog) -> Bool {
+        guard let entry = entries.first(where: { $0.id == entryID }),
+            entry.zone != zone, entry.zone != .avatar, zone != .avatar
+        else { return false }
+        return zone == .collection || zone == .maybeboard
+            || catalog[entry.card].map({ Zone.natural(for: $0) == zone }) == true
+    }
+
+    /// Sposta per trascinamento. Senza `copies` si spostano tutte.
     /// Restituisce false se lo spostamento non è possibile.
     @discardableResult
     public mutating func drag(_ entryID: String, to zone: Zone, catalog: CardCatalog, copies: Int? = nil) -> Bool {
-        guard let entry = entries.first(where: { $0.id == entryID }),
-            entry.zone != zone, entry.zone != .avatar, zone != .avatar,
-            zone == .collection || zone == .maybeboard
-                || catalog[entry.card].map({ Zone.natural(for: $0) == zone }) == true
+        guard canDrag(entryID, to: zone, catalog: catalog),
+            let entry = entries.first(where: { $0.id == entryID })
         else { return false }
         let moved = max(0, min(copies ?? entry.count, entry.count))
         guard moved > 0 else { return false }

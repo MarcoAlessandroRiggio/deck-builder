@@ -13,9 +13,13 @@ struct DeckListPane: View {
     @State private var tagName = ""
 
     var body: some View {
-        // Prima colonna Avatar e Spellbook, seconda tutto il resto.
-        let (main, side) = deck.sections(by: grouping, catalog: model.catalog)
-        let items = (main + side).flatMap(\.items)
+        // Prima colonna Avatar e Spellbook; seconda Atlas, Collection e Maybeboard, sempre presenti.
+        let main = deck.sections(by: grouping, catalog: model.catalog).main
+        let sideGrouping = grouping == .tag ? .zone : grouping
+        let side = [Zone.atlas, .collection, .maybeboard].map { zone in
+            (zone: zone, groups: deck.groups(in: [zone], by: sideGrouping, catalog: model.catalog))
+        }
+        let items = (main + side.flatMap(\.groups)).flatMap(\.items)
 
         Group {
             if items.isEmpty {
@@ -28,8 +32,15 @@ struct DeckListPane: View {
                 }
             } else {
                 HSplitView {
-                    column(main, all: items, empty: "Spellbook vuoto")
-                    column(side, all: items, empty: "Atlas e Collection vuoti")
+                    column(main, all: items, empty: "Trascina qui le carte dello Spellbook")
+                        .zoneDrop(.spellbook, deck: deck)
+                        .frame(minWidth: 240, maxWidth: .infinity, maxHeight: .infinity)
+                    VSplitView {
+                        ForEach(side, id: \.zone) { area in
+                            zoneArea(area.zone, area.groups, all: items)
+                        }
+                    }
+                    .frame(minWidth: 240, maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
         }
@@ -67,15 +78,24 @@ struct DeckListPane: View {
     }
 
     /// La selezione è condivisa: i menu agiscono sulle righe scelte in qualunque colonna.
-    private func column(_ groups: [DeckGroup], all items: [DeckGroup.Item], empty: String) -> some View {
+    private func column(
+        _ groups: [DeckGroup], all items: [DeckGroup.Item], empty: String, zoneTitle: String? = nil
+    ) -> some View {
         List(selection: $selected) {
             ForEach(groups) { group in
-                Section {
+                // Nei riquadri di zona il titolo c'è già: non va ripetuto.
+                if group.title == zoneTitle {
                     ForEach(group.items) { item in
                         row(item).tag(item.id)
                     }
-                } header: {
-                    header(group)
+                } else {
+                    Section {
+                        ForEach(group.items) { item in
+                            row(item).tag(item.id)
+                        }
+                    } header: {
+                        header(group)
+                    }
                 }
             }
         }
@@ -84,9 +104,28 @@ struct DeckListPane: View {
         }
         .onDeleteCommand { remove(items.filter { selected.contains($0.id) }.map(\.entry)) }
         .overlay {
-            if groups.isEmpty { Text(empty).foregroundStyle(.secondary) }
+            if groups.isEmpty { Text(empty).foregroundStyle(.secondary).allowsHitTesting(false) }
         }
-        .frame(minWidth: 240, maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Un riquadro della seconda colonna: resta visibile anche vuoto, per potervi trascinare.
+    private func zoneArea(_ zone: Zone, _ groups: [DeckGroup], all items: [DeckGroup.Item]) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(zone.label).font(.headline)
+                Text(zone == .collection
+                    ? "\(deck.total(in: zone))/\(DeckRules.maximumCollection)" : "\(deck.total(in: zone))")
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                Spacer()
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            Divider()
+            column(groups, all: items, empty: "Trascina qui", zoneTitle: zone.label)
+        }
+        .frame(maxWidth: .infinity, minHeight: 90, idealHeight: zone == .atlas ? 340 : 160, maxHeight: .infinity)
+        .zoneDrop(zone, deck: deck)
     }
 
     @ViewBuilder
@@ -149,7 +188,10 @@ struct DeckListPane: View {
         }
         .previewOnHover(item.entry.card)
         // itemProvider, e non draggable: sulle righe di una List non ostacola la selezione col clic.
-        .itemProvider { NSItemProvider(object: item.entry.id as NSString) }
+        .itemProvider {
+            model.draggingEntry = item.entry.id
+            return NSItemProvider(object: item.entry.id as NSString)
+        }
     }
 
     @ViewBuilder

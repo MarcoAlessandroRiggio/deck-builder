@@ -14,12 +14,14 @@ struct DeckGalleryView: View {
         let id: String
         let title: String
         let group: DeckGroup
+        /// Zona che riceve le carte rilasciate sulla sezione.
+        let zone: Zone
     }
 
     var body: some View {
         let sections = sections()
 
-        if sections.isEmpty {
+        if deck.entries.isEmpty {
             ContentUnavailableView {
                 Label("Mazzo vuoto", systemImage: "rectangle.stack.badge.plus")
             } description: {
@@ -40,9 +42,14 @@ struct DeckGalleryView: View {
                                     .font(.headline)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
-                                grid(section.group, available: available)
+                                if section.group.items.isEmpty {
+                                    emptyTarget
+                                } else {
+                                    grid(section.group, available: available)
+                                }
                             }
                             .fixedSize()
+                            .zoneDrop(section.zone, deck: deck)
                         }
                     }
                     .frame(width: available, alignment: .leading)
@@ -56,15 +63,37 @@ struct DeckGalleryView: View {
 
     private func sections() -> [GallerySection] {
         let parts = deck.sections(by: grouping, catalog: model.catalog)
-        let main = parts.main.map { GallerySection(id: "main/\($0.id)", title: $0.title, group: $0) }
+        let main = parts.main.map {
+            GallerySection(
+                id: "main/\($0.id)", title: $0.title, group: $0, zone: $0.items.first?.entry.zone ?? .spellbook)
+        }
         let side = parts.side.map { group in
             // In colonna unica, "Fuoco" dell'Atlas va distinto da "Fuoco" dello Spellbook.
             let inAtlas = group.items.allSatisfy { $0.entry.zone == .atlas }
             let needsPrefix = inAtlas && grouping != .zone && grouping != .tag
             return GallerySection(
-                id: "side/\(group.id)", title: needsPrefix ? "Atlas · \(group.title)" : group.title, group: group)
+                id: "side/\(group.id)", title: needsPrefix ? "Atlas · \(group.title)" : group.title, group: group,
+                zone: group.items.first?.entry.zone ?? .atlas)
         }
-        return main + side
+        // Le zone vuote restano visibili, per potervi trascinare.
+        let empty = [Zone.spellbook, .atlas, .collection, .maybeboard]
+            .filter { deck.total(in: $0) == 0 }
+            .map { zone in
+                GallerySection(
+                    id: "empty/\(zone.rawValue)", title: zone.label,
+                    group: DeckGroup(title: zone.label, items: []), zone: zone)
+            }
+        return main + side + empty
+    }
+
+    private var emptyTarget: some View {
+        Text("Trascina qui")
+            .foregroundStyle(.secondary)
+            .frame(width: 150, height: 100)
+            .overlay {
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5]))
+            }
     }
 
     private func grid(_ group: DeckGroup, available: CGFloat) -> some View {
@@ -83,7 +112,10 @@ struct DeckGalleryView: View {
             ForEach(group.items) { item in
                 if let card = item.card {
                     CardStack(card: card, count: item.entry.count, width: width)
-                        .onDrag { NSItemProvider(object: item.entry.id as NSString) }
+                        .onDrag {
+                            model.draggingEntry = item.entry.id
+                            return NSItemProvider(object: item.entry.id as NSString)
+                        }
                 } else {
                     Label(item.name, systemImage: "questionmark.diamond")
                 }

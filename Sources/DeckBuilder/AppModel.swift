@@ -29,6 +29,8 @@ final class AppModel {
     var hoverSlug: String?
     /// Carta selezionata: finché c'è, l'anteprima resta su di lei.
     var pinnedSlug: String?
+    /// `DeckEntry.id` della carta che si sta trascinando, per evidenziare solo le zone valide.
+    @ObservationIgnored var draggingEntry: String?
     /// Slug della carta mostrata nell'ispettore.
     var previewSlug: String? { pinnedSlug ?? hoverSlug }
 

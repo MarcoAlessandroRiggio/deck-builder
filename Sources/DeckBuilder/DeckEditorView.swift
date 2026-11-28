@@ -22,9 +22,6 @@ struct DeckEditorView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !deck.entries.isEmpty { DropZones(deck: deck) }
-            }
             .inspector(isPresented: $showInspector) {
                 InspectorPane()
                     .inspectorColumnWidth(min: 230, ideal: 280, max: 380)
