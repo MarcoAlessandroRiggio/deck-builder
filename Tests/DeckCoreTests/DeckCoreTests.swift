@@ -173,17 +173,23 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
     }
 }
 
-@Test func spellbookAndAtlasEntriesCanBeMovedToTheCollection() {
-    var deck = sampleDeck()
-    let one = deck.moveToCollection("spellbook/\(bolt.slug)", copies: 1)
+@Test func entriesCanBeMovedToCollectionAndMaybeboard() {
+    var deck = sampleDeck()  // il maybeboard ha già un Bolt, la Collection il bastone
+    let one = deck.moveOut("spellbook/\(bolt.slug)", to: .collection, copies: 1)
     #expect(one)
     #expect(deck.count(of: bolt.slug, in: .spellbook) == 3)
     #expect(deck.count(of: bolt.slug, in: .collection) == 1)
-    let all = deck.moveToCollection("atlas/\(tower.slug)")
-    #expect(all)
-    #expect(deck.total(in: .atlas) == 0 && deck.count(of: tower.slug, in: .collection) == 3)
+    let sites = deck.moveOut("atlas/\(tower.slug)", to: .maybeboard)
+    #expect(sites)
+    #expect(deck.total(in: .atlas) == 0 && deck.count(of: tower.slug, in: .maybeboard) == 3)
+    let across = deck.moveOut("maybeboard/\(bolt.slug)", to: .collection)
+    #expect(across)
+    #expect(deck.count(of: bolt.slug, in: .collection) == 2 && deck.count(of: bolt.slug, in: .maybeboard) == 0)
+
     let before = deck
-    let avatarMoved = deck.moveToCollection("avatar/\(avatar.slug)")
-    let junkMoved = deck.moveToCollection("testo qualsiasi")
-    #expect(!avatarMoved && !junkMoved && deck == before)
+    let avatarMoved = deck.moveOut("avatar/\(avatar.slug)", to: .maybeboard)
+    let samePlace = deck.moveOut("collection/\(bolt.slug)", to: .collection)
+    let intoDeck = deck.moveOut("collection/\(bolt.slug)", to: .spellbook)
+    let junk = deck.moveOut("testo qualsiasi", to: .collection)
+    #expect(!avatarMoved && !samePlace && !intoDeck && !junk && deck == before)
 }
