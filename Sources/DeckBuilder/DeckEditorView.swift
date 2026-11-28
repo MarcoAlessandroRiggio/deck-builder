@@ -1,17 +1,27 @@
 import DeckCore
 import SwiftUI
 
+enum DeckViewMode: String {
+    case list, gallery
+}
+
 struct DeckEditorView: View {
     let deckID: UUID
     @Environment(AppModel.self) private var model
     @AppStorage("grouping") private var grouping: Grouping = .type
     @AppStorage("showInspector") private var showInspector = true
+    @AppStorage("deckViewMode") private var viewMode = DeckViewMode.list
     @State private var showNotes = false
 
     var body: some View {
         if let deck = model.deck(deckID) {
-            DeckListPane(deck: deck, grouping: grouping)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Group {
+                switch viewMode {
+                case .list: DeckListPane(deck: deck, grouping: grouping)
+                case .gallery: DeckGalleryView(deck: deck, grouping: grouping)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .inspector(isPresented: $showInspector) {
                 InspectorPane()
                     .inspectorColumnWidth(min: 230, ideal: 280, max: 380)
@@ -23,6 +33,12 @@ struct DeckEditorView: View {
                 Button("Aggiungi carte", systemImage: "plus.rectangle.on.rectangle") { model.sheet = .addCards }
                     .labelStyle(.titleAndIcon)
                     .help("Aggiungi carte (⌘F)")
+                Picker("Vista", selection: $viewMode) {
+                    Label("Elenco", systemImage: "list.bullet").tag(DeckViewMode.list)
+                    Label("Immagini", systemImage: "square.grid.2x2").tag(DeckViewMode.gallery)
+                }
+                .pickerStyle(.segmented)
+                .help("Vista del mazzo: elenco o immagini")
                 Picker("Raggruppa per", selection: $grouping) {
                     ForEach(Grouping.allCases) { Text("Per \($0.label.lowercased())").tag($0) }
                 }

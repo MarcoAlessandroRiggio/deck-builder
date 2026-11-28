@@ -82,3 +82,20 @@ extension Deck {
             }
     }
 }
+
+extension Deck {
+    /// Zone raggruppate nella parte principale (le sole a cui si applica il raggruppamento per tag).
+    public static let mainZones: Set<Zone> = [.avatar, .spellbook]
+
+    /// Il mazzo diviso in due parti: Avatar e Spellbook, poi Atlas, Collection e Maybeboard.
+    /// Raggruppando per tag, la seconda parte resta divisa per zona.
+    public func sections(by grouping: Grouping, catalog: CardCatalog) -> (main: [DeckGroup], side: [DeckGroup]) {
+        func groups(_ zones: Set<Zone>, _ grouping: Grouping) -> [DeckGroup] {
+            var part = self
+            part.entries = entries.filter { zones.contains($0.zone) }
+            return part.grouped(by: grouping, catalog: catalog)
+        }
+        let side = Set(Zone.allCases).subtracting(Self.mainZones)
+        return (groups(Self.mainZones, grouping), groups(side, grouping == .tag ? .zone : grouping))
+    }
+}

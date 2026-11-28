@@ -14,9 +14,7 @@ struct DeckListPane: View {
 
     var body: some View {
         // Prima colonna Avatar e Spellbook, seconda tutto il resto.
-        let main = groups(in: [.avatar, .spellbook], by: grouping)
-        // Per tag si raggruppa solo la prima colonna: le altre zone restano come sono.
-        let side = groups(in: [.atlas, .collection, .maybeboard], by: grouping == .tag ? .zone : grouping)
+        let (main, side) = deck.sections(by: grouping, catalog: model.catalog)
         let items = (main + side).flatMap(\.items)
 
         Group {
@@ -68,14 +66,6 @@ struct DeckListPane: View {
         }
     }
 
-    private static let taggedZones: Set<Zone> = [.avatar, .spellbook]
-
-    private func groups(in zones: Set<Zone>, by grouping: Grouping) -> [DeckGroup] {
-        var part = deck
-        part.entries = deck.entries.filter { zones.contains($0.zone) }
-        return part.grouped(by: grouping, catalog: model.catalog)
-    }
-
     /// La selezione è condivisa: i menu agiscono sulle righe scelte in qualunque colonna.
     private func column(_ groups: [DeckGroup], all items: [DeckGroup.Item], empty: String) -> some View {
         List(selection: $selected) {
@@ -109,7 +99,7 @@ struct DeckListPane: View {
         .contentShape(.rect)
 
         if grouping == .tag, deck.tags.contains(group.title),
-            group.items.allSatisfy({ Self.taggedZones.contains($0.entry.zone) }) {
+            group.items.allSatisfy({ Deck.mainZones.contains($0.entry.zone) }) {
             label
                 // Trascinando una carta sull'intestazione le si assegna il tag.
                 .dropDestination(for: String.self) { slugs, _ in
@@ -144,7 +134,7 @@ struct DeckListPane: View {
             } else {
                 Label(item.name, systemImage: "questionmark.diamond")
             }
-            if grouping != .tag || !Self.taggedZones.contains(item.entry.zone) {
+            if grouping != .tag || !Deck.mainZones.contains(item.entry.zone) {
                 ForEach(deck.cardTags[item.entry.card] ?? [], id: \.self) { tag in
                     Text(tag)
                         .font(.caption2)

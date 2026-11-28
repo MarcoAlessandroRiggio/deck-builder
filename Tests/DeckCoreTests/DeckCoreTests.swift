@@ -151,3 +151,13 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
     let ambiguous = real.cards.filter { real.card(named: $0.name)?.slug != $0.slug }
     #expect(ambiguous.isEmpty, "\(ambiguous.map(\.name))")
 }
+
+@Test func sectionsSplitTheDeckAndKeepSideZonesWhenGroupingByTag() {
+    var deck = sampleDeck()
+    deck.setTag("Danno", on: [bolt.slug, tower.slug], enabled: true)
+    let tagged = deck.sections(by: .tag, catalog: catalog)
+    #expect(tagged.main.map(\.title) == ["Danno", Deck.untagged])
+    #expect(tagged.side.map(\.title) == ["Atlas", "Collection", "Maybeboard"])
+    let typed = deck.sections(by: .type, catalog: catalog)
+    #expect(typed.side.map(\.title) == ["Site", "Collection", "Maybeboard"])
+}
