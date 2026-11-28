@@ -92,6 +92,26 @@ enum Thumbnails {
     }
 }
 
+private struct PreviewOnHover: ViewModifier {
+    let slug: String
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content
+            // Tutta la riga reagisce, non solo il testo.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+            .onHover { inside in
+                // All'uscita resta l'ultima carta, così si può scorrere il testo nell'anteprima.
+                if inside { model.previewSlug = slug }
+            }
+    }
+}
+
+extension View {
+    func previewOnHover(_ slug: String) -> some View { modifier(PreviewOnHover(slug: slug)) }
+}
+
 struct CardImage: View {
     let card: Card
     var maxPixels = 760
@@ -120,11 +140,13 @@ struct CardImage: View {
         .clipShape(.rect(cornerRadius: 10))
         .accessibilityLabel(card.name)
         .task(id: url) {
-            image = nil
-            if let url {
-                image = await Thumbnails.image(at: url, maxPixels: maxPixels, landscape: card.engine.type == "Site")
+            guard let url else {
+                image = nil
+                return
             }
+            let loaded = await Thumbnails.image(at: url, maxPixels: maxPixels, landscape: card.engine.type == "Site")
+            // Passando veloci col mouse, un caricamento superato non deve sovrascrivere quello nuovo.
+            if !Task.isCancelled { image = loaded }
         }
-        .id(card.slug)
     }
 }

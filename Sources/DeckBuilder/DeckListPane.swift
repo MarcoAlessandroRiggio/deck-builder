@@ -119,6 +119,7 @@ struct DeckListPane: View {
             .controlSize(.small)
             .disabled(item.entry.zone == .avatar)
         }
+        .previewOnHover(item.entry.card)
         .draggable(item.entry.card)
     }
 

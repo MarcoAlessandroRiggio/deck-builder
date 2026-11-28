@@ -53,6 +53,7 @@ struct CatalogPane: View {
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
                 }
+                .previewOnHover(card.slug)
             }
             .contextMenu(forSelectionType: String.self) { slugs in
                 if let slug = slugs.first, let card = model.catalog[slug] {
