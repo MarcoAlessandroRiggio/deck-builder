@@ -30,6 +30,7 @@ struct DeckListPane: View {
                 HSplitView {
                     column(main, all: items, empty: "Spellbook vuoto")
                     column(side, all: items, empty: "Atlas e Collection vuoti")
+                        .safeAreaInset(edge: .bottom, spacing: 0) { CollectionDropZone(deck: deck) }
                 }
             }
         }
@@ -102,9 +103,10 @@ struct DeckListPane: View {
             group.items.allSatisfy({ $0.entry.zone == .spellbook }) {
             label
                 // Trascinando una carta sull'intestazione le si assegna il tag.
-                .dropDestination(for: String.self) { slugs, _ in
+                .dropDestination(for: String.self) { ids, _ in
+                    let slugs = deck.entries.filter { ids.contains($0.id) }.map(\.card)
                     change { $0.setTag(group.title, on: slugs, enabled: true) }
-                    return true
+                    return !slugs.isEmpty
                 }
                 .contextMenu {
                     Button("Rinomina tag…") {
@@ -148,7 +150,7 @@ struct DeckListPane: View {
         }
         .previewOnHover(item.entry.card)
         // itemProvider, e non draggable: sulle righe di una List non ostacola la selezione col clic.
-        .itemProvider { NSItemProvider(object: item.entry.card as NSString) }
+        .itemProvider { NSItemProvider(object: item.entry.id as NSString) }
     }
 
     @ViewBuilder

@@ -172,3 +172,18 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
         #expect(Set(main.map(\.id)).count == main.count, "\(grouping)")
     }
 }
+
+@Test func spellbookAndAtlasEntriesCanBeMovedToTheCollection() {
+    var deck = sampleDeck()
+    let one = deck.moveToCollection("spellbook/\(bolt.slug)", copies: 1)
+    #expect(one)
+    #expect(deck.count(of: bolt.slug, in: .spellbook) == 3)
+    #expect(deck.count(of: bolt.slug, in: .collection) == 1)
+    let all = deck.moveToCollection("atlas/\(tower.slug)")
+    #expect(all)
+    #expect(deck.total(in: .atlas) == 0 && deck.count(of: tower.slug, in: .collection) == 3)
+    let before = deck
+    let avatarMoved = deck.moveToCollection("avatar/\(avatar.slug)")
+    let junkMoved = deck.moveToCollection("testo qualsiasi")
+    #expect(!avatarMoved && !junkMoved && deck == before)
+}

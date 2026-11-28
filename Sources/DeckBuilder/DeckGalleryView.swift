@@ -49,6 +49,7 @@ struct DeckGalleryView: View {
                     .padding(Self.margin)
                 }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { CollectionDropZone(deck: deck) }
             .onExitCommand { model.pinnedSlug = nil }
             .onDisappear { model.pinnedSlug = nil }
         }
@@ -83,6 +84,7 @@ struct DeckGalleryView: View {
             ForEach(group.items) { item in
                 if let card = item.card {
                     CardStack(card: card, count: item.entry.count, width: width)
+                        .onDrag { NSItemProvider(object: item.entry.id as NSString) }
                 } else {
                     Label(item.name, systemImage: "questionmark.diamond")
                 }

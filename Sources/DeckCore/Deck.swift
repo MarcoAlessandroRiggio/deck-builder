@@ -102,6 +102,20 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         adjust(entry.card, in: zone, by: entry.count)
     }
 
+    /// Sposta in Collection una voce dello Spellbook o dell'Atlas, identificata da `DeckEntry.id`.
+    /// Senza `copies` si spostano tutte. Restituisce false se la voce non è spostabile.
+    @discardableResult
+    public mutating func moveToCollection(_ entryID: String, copies: Int? = nil) -> Bool {
+        guard let entry = entries.first(where: { $0.id == entryID }),
+            entry.zone == .spellbook || entry.zone == .atlas
+        else { return false }
+        let moved = max(0, min(copies ?? entry.count, entry.count))
+        guard moved > 0 else { return false }
+        adjust(entry.card, in: entry.zone, by: -moved)
+        adjust(entry.card, in: .collection, by: moved)
+        return true
+    }
+
     // MARK: Tag
 
     public mutating func addTag(_ name: String) {
