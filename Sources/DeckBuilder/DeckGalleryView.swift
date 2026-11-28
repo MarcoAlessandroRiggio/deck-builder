@@ -7,6 +7,9 @@ struct DeckGalleryView: View {
     let grouping: Grouping
     @Environment(AppModel.self) private var model
 
+    private static let margin: CGFloat = 20
+    private static let cardSpacing: CGFloat = 14
+
     private struct GallerySection: Identifiable {
         let id: String
         let title: String
@@ -25,20 +28,26 @@ struct DeckGalleryView: View {
                 Button("Aggiungi carte") { model.sheet = .addCards }.buttonStyle(.borderedProminent)
             }
         } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 28) {
-                    ForEach(sections) { section in
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("\(section.title) (\(section.group.count))")
-                                .textCase(.uppercase)
-                                .font(.headline)
-                                .foregroundStyle(.secondary)
-                            grid(section.group)
+            GeometryReader { geometry in
+                let available = max(geometry.size.width - 2 * Self.margin, 150)
+                ScrollView {
+                    // Le sezioni piccole si affiancano; quelle grandi occupano tutta la riga.
+                    FlowLayout(horizontalSpacing: 40, verticalSpacing: 28) {
+                        ForEach(sections) { section in
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text("\(section.title) (\(section.group.count))")
+                                    .textCase(.uppercase)
+                                    .font(.headline)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                grid(section.group, available: available)
+                            }
+                            .fixedSize()
                         }
                     }
+                    .frame(width: available, alignment: .leading)
+                    .padding(Self.margin)
                 }
-                .padding(20)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .onExitCommand { model.pinnedSlug = nil }
             .onDisappear { model.pinnedSlug = nil }
@@ -58,13 +67,17 @@ struct DeckGalleryView: View {
         return main + side
     }
 
-    private func grid(_ group: DeckGroup) -> some View {
+    private func grid(_ group: DeckGroup, available: CGFloat) -> some View {
         // I siti sono orizzontali: una sezione di soli siti usa colonne più larghe.
         let onlySites = group.items.allSatisfy { $0.card?.engine.type == "Site" }
         let width: CGFloat = onlySites ? 210 : 150
+        // Tante colonne quante le carte, fin dove arriva la finestra.
+        let fitting = Int((available + Self.cardSpacing) / (width + Self.cardSpacing))
+        let columns = max(1, min(group.items.count, fitting))
 
         return LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: width, maximum: width), spacing: 14, alignment: .top)],
+            columns: Array(
+                repeating: GridItem(.fixed(width), spacing: Self.cardSpacing, alignment: .top), count: columns),
             alignment: .leading, spacing: 18
         ) {
             ForEach(group.items) { item in
@@ -75,6 +88,7 @@ struct DeckGalleryView: View {
                 }
             }
         }
+        .frame(width: CGFloat(columns) * width + CGFloat(columns - 1) * Self.cardSpacing)
     }
 }
 
