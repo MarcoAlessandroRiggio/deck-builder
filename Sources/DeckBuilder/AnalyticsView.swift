@@ -85,7 +85,12 @@ struct DeckStatsView: View {
                     .font(.caption).foregroundStyle(.secondary)
                     ForEach(Element.allCases) { element in
                         GridRow {
-                            Label(element.label, systemImage: element.symbol).fixedSize()
+                            Label {
+                                Text(element.label)
+                            } icon: {
+                                element.icon.foregroundStyle(element.color)
+                            }
+                            .fixedSize()
                             Text("\(stats.elementCards[element] ?? 0)")
                             Text("\(stats.maxThreshold[element] ?? 0)")
                             Text("\(stats.siteThreshold[element] ?? 0)")

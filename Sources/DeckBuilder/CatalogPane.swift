@@ -29,7 +29,7 @@ struct CatalogPane: View {
                                 if on { filter.elements.insert(element) } else { filter.elements.remove(element) }
                             })
                         ) {
-                            Image(systemName: element.symbol).foregroundStyle(element.color).frame(width: 18)
+                            element.icon.foregroundStyle(element.color).frame(width: 18)
                         }
                         .toggleStyle(.button)
                         .help(element.label)

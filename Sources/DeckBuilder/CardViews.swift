@@ -3,15 +3,6 @@ import ImageIO
 import SwiftUI
 
 extension Element {
-    var symbol: String {
-        switch self {
-        case .air: "wind"
-        case .earth: "mountain.2.fill"
-        case .fire: "flame.fill"
-        case .water: "drop.fill"
-        }
-    }
-
     var color: Color {
         switch self {
         case .air: .indigo
@@ -30,7 +21,7 @@ struct Thresholds: View {
         HStack(spacing: 1) {
             ForEach(Element.allCases) { element in
                 ForEach(0..<card.threshold(element), id: \.self) { _ in
-                    Image(systemName: element.symbol).foregroundStyle(element.color)
+                    element.icon.foregroundStyle(element.color)
                 }
             }
         }
