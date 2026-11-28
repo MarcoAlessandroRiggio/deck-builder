@@ -25,8 +25,12 @@ final class AppModel {
     var sheet: ActiveSheet?
     /// Mazzo scelto nella sezione Analytics.
     var analyticsDeckID: UUID?
+    /// Ultima carta passata sotto il mouse.
+    var hoverSlug: String?
+    /// Carta selezionata: finché c'è, l'anteprima resta su di lei.
+    var pinnedSlug: String?
     /// Slug della carta mostrata nell'ispettore.
-    var previewSlug: String?
+    var previewSlug: String? { pinnedSlug ?? hoverSlug }
 
     var accounts: [String] {
         didSet { UserDefaults.standard.set(accounts, forKey: "accounts") }

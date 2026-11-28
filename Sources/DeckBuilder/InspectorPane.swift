@@ -9,6 +9,15 @@ struct InspectorPane: View {
         ScrollView {
             if let slug = model.previewSlug, let card = model.catalog[slug] {
                 VStack(alignment: .leading, spacing: 8) {
+                    if model.pinnedSlug != nil {
+                        HStack {
+                            Label("Carta bloccata", systemImage: "pin.fill").foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Sblocca") { model.pinnedSlug = nil }
+                                .help("L’anteprima torna a seguire il mouse (Esc)")
+                        }
+                        .font(.callout)
+                    }
                     CardImage(card: card)
                     Text(card.name).font(.title3.bold())
                     Text(card.typeline).foregroundStyle(.secondary)

@@ -170,7 +170,7 @@ struct CardSearchSheet: View {
 
     private func adjust(_ card: Card, by delta: Int) {
         let zone = destination.zone(for: card)
-        model.previewSlug = card.slug
+        model.hoverSlug = card.slug
         model.update(deckID, undo: undo) { deck in
             if delta > 0 { deck.add(card, to: zone) } else { deck.adjust(card.slug, in: zone, by: delta) }
         }

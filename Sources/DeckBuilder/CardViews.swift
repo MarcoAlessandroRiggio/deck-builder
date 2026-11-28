@@ -103,7 +103,7 @@ private struct PreviewOnHover: ViewModifier {
             .contentShape(.rect)
             .onHover { inside in
                 // All'uscita resta l'ultima carta, così si può scorrere il testo nell'anteprima.
-                if inside { model.previewSlug = slug }
+                if inside { model.hoverSlug = slug }
             }
     }
 }

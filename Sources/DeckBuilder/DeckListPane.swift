@@ -32,13 +32,22 @@ struct DeckListPane: View {
                     column(main, all: items, empty: "Spellbook vuoto")
                     column(side, all: items, empty: "Atlas e Collection vuoti")
                 }
-                .onChange(of: selected) {
-                    if let item = items.first(where: { selected.contains($0.id) }) {
-                        model.previewSlug = item.entry.card
-                    }
-                }
             }
         }
+        // La selezione blocca l'anteprima; senza selezione torna a seguire il mouse.
+        .onChange(of: selected) {
+            let slugs = items.filter { selected.contains($0.id) }.map(\.entry.card)
+            if let pinned = model.pinnedSlug, slugs.contains(pinned) { return }
+            model.pinnedSlug = slugs.first
+        }
+        // Sbloccando dall'ispettore si toglie anche l'evidenziazione.
+        .onChange(of: model.pinnedSlug) {
+            if model.pinnedSlug == nil, !selected.isEmpty { selected = [] }
+        }
+        // Righe sparite (rimosse, spostate o raggruppate diversamente) non restano selezionate.
+        .onChange(of: items.map(\.id)) { _, ids in selected.formIntersection(ids) }
+        .onExitCommand { selected = [] }
+        .onDisappear { model.pinnedSlug = nil }
         .alert("Nuovo tag", isPresented: $askingTag) {
             TextField("Es. Rimozioni", text: $tagName)
             Button("Annulla", role: .cancel) {}
@@ -144,7 +153,8 @@ struct DeckListPane: View {
             Spacer(minLength: 4)
         }
         .previewOnHover(item.entry.card)
-        .draggable(item.entry.card)
+        // itemProvider, e non draggable: sulle righe di una List non ostacola la selezione col clic.
+        .itemProvider { NSItemProvider(object: item.entry.card as NSString) }
     }
 
     @ViewBuilder
