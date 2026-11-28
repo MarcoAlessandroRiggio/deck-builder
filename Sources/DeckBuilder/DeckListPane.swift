@@ -13,8 +13,10 @@ struct DeckListPane: View {
     @State private var tagName = ""
 
     var body: some View {
-        let groups = deck.grouped(by: grouping, catalog: model.catalog)
-        let items = groups.flatMap(\.items)
+        // Prima colonna Avatar e Spellbook, seconda tutto il resto.
+        let main = groups(in: [.avatar, .spellbook])
+        let side = groups(in: [.atlas, .collection, .maybeboard])
+        let items = (main + side).flatMap(\.items)
 
         Group {
             if items.isEmpty {
@@ -26,21 +28,10 @@ struct DeckListPane: View {
                     Button("Aggiungi carte") { model.sheet = .addCards }.buttonStyle(.borderedProminent)
                 }
             } else {
-                List(selection: $selected) {
-                    ForEach(groups) { group in
-                        Section {
-                            ForEach(group.items) { item in
-                                row(item).tag(item.id)
-                            }
-                        } header: {
-                            header(group)
-                        }
-                    }
+                HSplitView {
+                    column(main, all: items, empty: "Spellbook vuoto")
+                    column(side, all: items, empty: "Atlas e Collection vuoti")
                 }
-                .contextMenu(forSelectionType: String.self) { ids in
-                    menu(for: items.filter { ids.contains($0.id) })
-                }
-                .onDeleteCommand { remove(items.filter { selected.contains($0.id) }.map(\.entry)) }
                 .onChange(of: selected) {
                     if let item = items.first(where: { selected.contains($0.id) }) {
                         model.previewSlug = item.entry.card
@@ -65,6 +56,35 @@ struct DeckListPane: View {
                 if let old = renamingTag { change { $0.renameTag(old, to: tagName) } }
             }
         }
+    }
+
+    private func groups(in zones: Set<Zone>) -> [DeckGroup] {
+        var part = deck
+        part.entries = deck.entries.filter { zones.contains($0.zone) }
+        return part.grouped(by: grouping, catalog: model.catalog)
+    }
+
+    /// La selezione è condivisa: i menu agiscono sulle righe scelte in qualunque colonna.
+    private func column(_ groups: [DeckGroup], all items: [DeckGroup.Item], empty: String) -> some View {
+        List(selection: $selected) {
+            ForEach(groups) { group in
+                Section {
+                    ForEach(group.items) { item in
+                        row(item).tag(item.id)
+                    }
+                } header: {
+                    header(group)
+                }
+            }
+        }
+        .contextMenu(forSelectionType: String.self) { ids in
+            menu(for: items.filter { ids.contains($0.id) })
+        }
+        .onDeleteCommand { remove(items.filter { selected.contains($0.id) }.map(\.entry)) }
+        .overlay {
+            if groups.isEmpty { Text(empty).foregroundStyle(.secondary) }
+        }
+        .frame(minWidth: 240, maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder
