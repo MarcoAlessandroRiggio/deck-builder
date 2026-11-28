@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.undoManager) private var undoManager
 
     var body: some View {
         @Bindable var model = model
@@ -28,6 +29,8 @@ struct ContentView: View {
         }
         .sheet(item: $model.sheet) { sheet in
             switch sheet {
+            case .addCards:
+                if let deck = model.selectedDeck { CardSearchSheet(deckID: deck.id, undo: undoManager) }
             case .importList: ImportSheet()
             case .publish: PublishSheet()
             case .sampleHand: SampleHandSheet()

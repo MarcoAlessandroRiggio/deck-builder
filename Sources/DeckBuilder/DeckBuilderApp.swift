@@ -31,6 +31,8 @@ struct DeckBuilderApp: App {
             }
             CommandMenu("Mazzo") {
                 Group {
+                    Button("Aggiungi carte…") { model.sheet = .addCards }
+                        .keyboardShortcut("f")
                     Button("Copia lista") { model.copySelectedList() }
                         .keyboardShortcut("c", modifiers: [.command, .shift])
                     Button("Carica su Play Sorcery Online…") { model.sheet = .publish }

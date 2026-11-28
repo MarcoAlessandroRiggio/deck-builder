@@ -20,7 +20,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun swift test
 
 ## Uso
 
-- **Aggiungere carte:** cerca e premi Invio, oppure `+`. Il menu contestuale sceglie Collection o Maybeboard.
+- **Aggiungere carte:** il bottone “Aggiungi carte” (⌘F) apre la ricerca con le anteprime. Sotto ogni carta aggiungi e regoli le copie, verso il mazzo, la Collection o il Maybeboard; Invio aggiunge il primo risultato.
 - **Tag:** seleziona una o più carte, clic destro ▸ Tag. Raggruppando per tag puoi trascinare una carta sull'intestazione.
 - **Immagini:** lette da `~/Library/Application Support/DeckBuilder/images` (o dalla cartella scelta in Impostazioni, ⌘,), con i nomi originali del [Drive ufficiale](https://drive.google.com/drive/folders/17IrJkRGmIU9fDSTU2JQEU9JlFzb5liLJ). Le immagini di carte nuove non si scaricano da sole. Senza immagine viene mostrato il testo della carta.
 - **Statistiche:** nella sezione Analytics, scegliendo il mazzo. Le note del mazzo sono nel pulsante in alto nell’editor.

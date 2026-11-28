@@ -10,7 +10,7 @@ public struct ImageIndex: Sendable {
     public init(folder: URL) {
         var found: [String: URL] = [:]
         let enumerator = FileManager.default.enumerator(
-            at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+            at: folder.resolvingSymlinksInPath(), includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
         while let url = enumerator?.nextObject() as? URL {
             if ["png", "jpg", "jpeg", "webp"].contains(url.pathExtension.lowercased()) {
                 found[url.deletingPathExtension().lastPathComponent.lowercased()] = url

@@ -18,9 +18,13 @@ struct DeckListPane: View {
 
         Group {
             if items.isEmpty {
-                ContentUnavailableView(
-                    "Mazzo vuoto", systemImage: "rectangle.stack.badge.plus",
-                    description: Text("Cerca una carta a sinistra e premi Invio o +."))
+                ContentUnavailableView {
+                    Label("Mazzo vuoto", systemImage: "rectangle.stack.badge.plus")
+                } description: {
+                    Text("Aggiungi le prime carte.")
+                } actions: {
+                    Button("Aggiungi carte") { model.sheet = .addCards }.buttonStyle(.borderedProminent)
+                }
             } else {
                 List(selection: $selected) {
                     ForEach(groups) { group in
@@ -94,6 +98,14 @@ struct DeckListPane: View {
     private func row(_ item: DeckGroup.Item) -> some View {
         HStack(spacing: 8) {
             Text("\(item.entry.count)").monospacedDigit().frame(width: 20, alignment: .trailing)
+            Stepper("Copie di \(item.name)") {
+                change { $0.adjust(item.entry.card, in: item.entry.zone, by: 1) }
+            } onDecrement: {
+                change { $0.adjust(item.entry.card, in: item.entry.zone, by: -1) }
+            }
+            .labelsHidden()
+            .controlSize(.small)
+            .disabled(item.entry.zone == .avatar)
             if let card = item.card {
                 CardRow(card: card, name: card.name)
             } else {
@@ -110,14 +122,6 @@ struct DeckListPane: View {
                 }
             }
             Spacer(minLength: 4)
-            Stepper("Copie di \(item.name)") {
-                change { $0.adjust(item.entry.card, in: item.entry.zone, by: 1) }
-            } onDecrement: {
-                change { $0.adjust(item.entry.card, in: item.entry.zone, by: -1) }
-            }
-            .labelsHidden()
-            .controlSize(.small)
-            .disabled(item.entry.zone == .avatar)
         }
         .previewOnHover(item.entry.card)
         .draggable(item.entry.card)

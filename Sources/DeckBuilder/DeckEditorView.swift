@@ -10,12 +10,8 @@ struct DeckEditorView: View {
 
     var body: some View {
         if let deck = model.deck(deckID) {
-            HSplitView {
-                CatalogPane(deck: deck)
-                    .frame(minWidth: 230, idealWidth: 280, maxWidth: 420, maxHeight: .infinity)
-                DeckListPane(deck: deck, grouping: grouping)
-                    .frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
-            }
+            DeckListPane(deck: deck, grouping: grouping)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             .inspector(isPresented: $showInspector) {
                 InspectorPane()
                     .inspectorColumnWidth(min: 230, ideal: 280, max: 380)
@@ -24,6 +20,9 @@ struct DeckEditorView: View {
             .navigationSubtitle(
                 "Spellbook \(deck.total(in: .spellbook)) · Atlas \(deck.total(in: .atlas)) · Collection \(deck.total(in: .collection))")
             .toolbar {
+                Button("Aggiungi carte", systemImage: "plus.rectangle.on.rectangle") { model.sheet = .addCards }
+                    .labelStyle(.titleAndIcon)
+                    .help("Aggiungi carte (⌘F)")
                 Picker("Raggruppa per", selection: $grouping) {
                     ForEach(Grouping.allCases) { Text("Per \($0.label.lowercased())").tag($0) }
                 }
