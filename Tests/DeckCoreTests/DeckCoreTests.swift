@@ -1,0 +1,153 @@
+import Foundation
+import Testing
+@testable import DeckCore
+
+private func card(
+    _ name: String, type: String = "Minion", category: String = "Spell", rarity: String? = "Ordinary",
+    cost: Int? = 2, fire: Int = 0, water: Int = 0, elements: [String] = []
+) -> Card {
+    let slug = name.lowercased().replacingOccurrences(of: " ", with: "_")
+    return Card(
+        name: name, slug: slug,
+        engine: .init(
+            type: type, category: category, rarity: rarity, rules: nil, cost: cost, attack: nil, defense: nil,
+            life: nil, water: water, earth: 0, fire: fire, air: 0, elements: elements, subtypes: [], keywords: []),
+        printings: [])
+}
+
+private let avatar = card("Flamecaller", type: "Avatar", category: "Avatar", rarity: nil, cost: nil)
+private let bolt = card("Lightning Bolt", type: "Magic", cost: 3, fire: 2, elements: ["Fire"])
+private let tower = card("Dark Tower", type: "Site", category: "Site", cost: nil, fire: 1)
+private let unique = card("Merlin's Staff", type: "Artifact", rarity: "Unique", cost: 9)
+private let catalog = CardCatalog(cards: [avatar, bolt, tower, unique])
+
+private func sampleDeck() -> Deck {
+    var deck = Deck(name: "Test")
+    deck.add(avatar)
+    deck.add(bolt, count: 4)
+    deck.add(tower, count: 3)
+    deck.add(unique, to: .collection)
+    deck.add(bolt, to: .maybeboard)
+    return deck
+}
+
+@Test func cardsGoToTheirNaturalZone() {
+    let deck = sampleDeck()
+    #expect(deck.total(in: .avatar) == 1)
+    #expect(deck.total(in: .spellbook) == 4)
+    #expect(deck.total(in: .atlas) == 3)
+}
+
+@Test func onlyOneAvatarAndRemovalAtZero() {
+    var deck = sampleDeck()
+    deck.add(avatar)
+    #expect(deck.total(in: .avatar) == 1)
+    deck.adjust(bolt.slug, in: .spellbook, by: -4)
+    #expect(deck.count(of: bolt.slug, in: .spellbook) == 0)
+    #expect(!deck.entries.contains { $0.zone == .spellbook })
+}
+
+@Test func exportPutsCollectionInSideboardAndSkipsMaybeboard() {
+    #expect(Decklist.export(sampleDeck(), catalog: catalog) == """
+        1 Flamecaller
+        4 Lightning Bolt
+        3 Dark Tower
+
+        Sideboard
+        1 Merlin's Staff
+        """)
+}
+
+@Test func exportThenImportKeepsTheSameList() {
+    let text = Decklist.export(sampleDeck(), catalog: catalog)
+    let result = Decklist.parse(text, name: "Copia", catalog: catalog)
+    #expect(result.unknown.isEmpty)
+    #expect(Decklist.export(result.deck, catalog: catalog) == text)
+}
+
+@Test func importIsTolerantAndReportsUnknownLines() {
+    let result = Decklist.parse(
+        "Spellbook (2)\n2x lightning bolt\nMerlins Staff\n1 Nessuna Carta\nMaybeboard:\n1 Dark Tower",
+        name: "x", catalog: catalog)
+    #expect(result.deck.count(of: bolt.slug, in: .spellbook) == 2)
+    #expect(result.deck.count(of: unique.slug, in: .spellbook) == 1)
+    #expect(result.deck.count(of: tower.slug, in: .maybeboard) == 1)
+    #expect(result.unknown == ["1 Nessuna Carta"])
+}
+
+@Test func fingerprintIgnoresTagsAndMaybeboard() {
+    var deck = sampleDeck()
+    let before = Decklist.fingerprint(deck, catalog: catalog)
+    deck.setTag("Rimozioni", on: [bolt.slug], enabled: true)
+    deck.add(unique, to: .maybeboard)
+    #expect(Decklist.fingerprint(deck, catalog: catalog) == before)
+    deck.add(bolt)
+    #expect(Decklist.fingerprint(deck, catalog: catalog) != before)
+}
+
+@Test func tagsGroupCardsAndCanBeRenamedAndDeleted() {
+    var deck = sampleDeck()
+    deck.setTag("Rimozioni", on: [bolt.slug], enabled: true)
+    deck.setTag("Danno", on: [bolt.slug], enabled: true)
+    let groups = deck.grouped(by: .tag, catalog: catalog)
+    #expect(groups.map(\.title) == ["Rimozioni", "Danno", Deck.untagged, "Collection", "Maybeboard"])
+    #expect(Set(groups.flatMap(\.items).map(\.id)).count == groups.flatMap(\.items).count)
+
+    deck.renameTag("Danno", to: "Rimozioni")
+    #expect(deck.tags == ["Rimozioni"])
+    #expect(deck.cardTags[bolt.slug] == ["Rimozioni"])
+    deck.deleteTag("Rimozioni")
+    #expect(deck.tags.isEmpty && deck.cardTags.isEmpty)
+}
+
+@Test func statsAndRules() {
+    var deck = sampleDeck()
+    deck.add(unique, count: 2)
+    let stats = DeckStats(deck: deck, catalog: catalog)
+    #expect(stats.manaCurve == [3: 4, 7: 2])
+    #expect(stats.maxThreshold[.fire] == 2)
+    #expect(stats.siteThreshold[.fire] == 3)
+    let issues = DeckRules.issues(for: deck, catalog: catalog)
+    #expect(issues.contains { $0.contains("Merlin's Staff: 3 copie") })
+    #expect(!issues.contains { $0.contains("Lightning Bolt") })  // il maybeboard non conta
+}
+
+@Test func filtersCombine() {
+    var filter = CardFilter()
+    filter.text = "bolt"
+    filter.elements = [.fire]
+    #expect(catalog.search(filter) == [bolt])
+    filter = CardFilter()
+    filter.cost = 7
+    #expect(catalog.search(filter) == [unique])
+}
+
+@Test func sampleHandDrawsThreeAndThree() {
+    var hand = SampleHand(deck: sampleDeck())
+    #expect(hand.hand.count == 6)
+    #expect(hand.remaining(.spellbook) == 1)
+    hand.draw(.atlas)  // atlas esaurito
+    #expect(hand.hand.count == 6)
+}
+
+@Test func decksSurviveARoundTripOnDisk() throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let storage = DeckStorage(folder: folder)
+    let deck = sampleDeck()
+    try storage.save(deck)
+    try Data("rotto".utf8).write(to: folder.appending(path: "rotto.json"))
+    let loaded = storage.load()
+    #expect(loaded.decks == [deck])
+    #expect(loaded.unreadable == ["rotto.json"])
+}
+
+/// Con SORCERY_CARDS=/percorso/cards.json verifica il modello sui dati reali dell'API.
+@Test(.enabled(if: ProcessInfo.processInfo.environment["SORCERY_CARDS"] != nil))
+func realCatalogDecodesAndNamesRoundTrip() throws {
+    let path = try #require(ProcessInfo.processInfo.environment["SORCERY_CARDS"])
+    let real = try CardCatalog.decode(Data(contentsOf: URL(filePath: path)))
+    #expect(real.cards.count > 1000)
+    let ambiguous = real.cards.filter { real.card(named: $0.name)?.slug != $0.slug }
+    #expect(ambiguous.isEmpty, "\(ambiguous.map(\.name))")
+}

@@ -1,0 +1,170 @@
+import DeckCore
+import SwiftUI
+
+struct DeckListPane: View {
+    let deck: Deck
+    let grouping: Grouping
+    @Environment(AppModel.self) private var model
+    @Environment(\.undoManager) private var undoManager
+    @State private var selected: Set<String> = []
+    @State private var tagTargets: [String] = []
+    @State private var askingTag = false
+    @State private var renamingTag: String?
+    @State private var tagName = ""
+
+    var body: some View {
+        let groups = deck.grouped(by: grouping, catalog: model.catalog)
+        let items = groups.flatMap(\.items)
+
+        Group {
+            if items.isEmpty {
+                ContentUnavailableView(
+                    "Mazzo vuoto", systemImage: "rectangle.stack.badge.plus",
+                    description: Text("Cerca una carta a sinistra e premi Invio o +."))
+            } else {
+                List(selection: $selected) {
+                    ForEach(groups) { group in
+                        Section {
+                            ForEach(group.items) { item in
+                                row(item).tag(item.id)
+                            }
+                        } header: {
+                            header(group)
+                        }
+                    }
+                }
+                .contextMenu(forSelectionType: String.self) { ids in
+                    menu(for: items.filter { ids.contains($0.id) })
+                }
+                .onDeleteCommand { remove(items.filter { selected.contains($0.id) }.map(\.entry)) }
+                .onChange(of: selected) {
+                    if let item = items.first(where: { selected.contains($0.id) }) {
+                        model.previewSlug = item.entry.card
+                    }
+                }
+            }
+        }
+        .alert("Nuovo tag", isPresented: $askingTag) {
+            TextField("Es. Rimozioni", text: $tagName)
+            Button("Annulla", role: .cancel) {}
+            Button("Aggiungi") {
+                let tag = tagName.trimmingCharacters(in: .whitespaces)
+                if !tag.isEmpty { change { $0.setTag(tag, on: tagTargets, enabled: true) } }
+            }
+        }
+        .alert("Rinomina tag", isPresented: Binding(
+            get: { renamingTag != nil }, set: { if !$0 { renamingTag = nil } })
+        ) {
+            TextField("Nome", text: $tagName)
+            Button("Annulla", role: .cancel) {}
+            Button("Rinomina") {
+                if let old = renamingTag { change { $0.renameTag(old, to: tagName) } }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func header(_ group: DeckGroup) -> some View {
+        let label = HStack {
+            Text(group.title)
+            Text("\(group.count)").foregroundStyle(.secondary).monospacedDigit()
+            Spacer()
+        }
+        .contentShape(.rect)
+
+        if grouping == .tag, deck.tags.contains(group.title) {
+            label
+                // Trascinando una carta sull'intestazione le si assegna il tag.
+                .dropDestination(for: String.self) { slugs, _ in
+                    change { $0.setTag(group.title, on: slugs, enabled: true) }
+                    return true
+                }
+                .contextMenu {
+                    Button("Rinomina tag…") {
+                        tagName = group.title
+                        renamingTag = group.title
+                    }
+                    Button("Elimina tag", role: .destructive) { change { $0.deleteTag(group.title) } }
+                }
+        } else {
+            label
+        }
+    }
+
+    private func row(_ item: DeckGroup.Item) -> some View {
+        HStack(spacing: 8) {
+            Text("\(item.entry.count)").monospacedDigit().frame(width: 20, alignment: .trailing)
+            if let card = item.card {
+                CardRow(card: card, name: card.name)
+            } else {
+                Label(item.name, systemImage: "questionmark.diamond")
+            }
+            if grouping != .tag {
+                ForEach(deck.cardTags[item.entry.card] ?? [], id: \.self) { tag in
+                    Text(tag)
+                        .font(.caption2)
+                        .lineLimit(1)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(.quaternary, in: .capsule)
+                }
+            }
+            Spacer(minLength: 4)
+            Stepper("Copie di \(item.name)") {
+                change { $0.adjust(item.entry.card, in: item.entry.zone, by: 1) }
+            } onDecrement: {
+                change { $0.adjust(item.entry.card, in: item.entry.zone, by: -1) }
+            }
+            .labelsHidden()
+            .controlSize(.small)
+            .disabled(item.entry.zone == .avatar)
+        }
+        .draggable(item.entry.card)
+    }
+
+    @ViewBuilder
+    private func menu(for items: [DeckGroup.Item]) -> some View {
+        if !items.isEmpty {
+            let slugs = Array(Set(items.map(\.entry.card)))
+            Menu("Tag") {
+                ForEach(allTags, id: \.self) { tag in
+                    let tagged = slugs.allSatisfy { deck.cardTags[$0]?.contains(tag) == true }
+                    Toggle(tag, isOn: Binding(
+                        get: { tagged },
+                        set: { on in change { $0.setTag(tag, on: slugs, enabled: on) } }))
+                }
+                if !allTags.isEmpty { Divider() }
+                Button("Nuovo tag…") {
+                    tagTargets = slugs
+                    tagName = ""
+                    askingTag = true
+                }
+            }
+            Menu("Sposta in") {
+                ForEach(Zone.allCases) { zone in
+                    if items.allSatisfy({ $0.card.map { Zone.allowed(for: $0).contains(zone) } == true }) {
+                        Button(zone.label) { change { deck in items.forEach { deck.move($0.entry, to: zone) } } }
+                    }
+                }
+            }
+            Divider()
+            Button("Rimuovi dal mazzo", role: .destructive) { remove(items.map(\.entry)) }
+        }
+    }
+
+    /// Prima i tag del mazzo, poi quelli già usati altrove, per riusarli.
+    private var allTags: [String] {
+        let others = Set(model.decks.flatMap(\.tags)).subtracting(deck.tags)
+        return deck.tags + others.sorted()
+    }
+
+    private func remove(_ entries: [DeckEntry]) {
+        let ids = Set(entries.map(\.id))
+        change { $0.entries.removeAll { ids.contains($0.id) } }
+        selected = []
+    }
+
+    private func change(_ body: (inout Deck) -> Void) {
+        model.update(deck.id, undo: undoManager, body)
+    }
+}

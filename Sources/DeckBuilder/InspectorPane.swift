@@ -1,0 +1,31 @@
+import DeckCore
+import SwiftUI
+
+/// Mostra solo la carta selezionata: ciò che riguarda il mazzo sta altrove.
+struct InspectorPane: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ScrollView {
+            if let slug = model.previewSlug, let card = model.catalog[slug] {
+                VStack(alignment: .leading, spacing: 8) {
+                    CardImage(card: card)
+                    Text(card.name).font(.title3.bold())
+                    Text(card.typeline).foregroundStyle(.secondary)
+                    if let rules = card.engine.rules { Text(rules).textSelection(.enabled) }
+                    Text(card.setNames.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
+                    if model.images.count == 0 {
+                        Button("Scegli cartella immagini…") { model.chooseImageFolder() }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+            } else {
+                Text("Seleziona una carta")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 40)
+            }
+        }
+    }
+}

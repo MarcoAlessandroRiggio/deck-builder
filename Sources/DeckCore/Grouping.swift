@@ -1,0 +1,84 @@
+import Foundation
+
+public enum Grouping: String, CaseIterable, Sendable, Identifiable {
+    case zone, tag, type, cost, element, rarity
+    public var id: String { rawValue }
+    public var label: String {
+        switch self {
+        case .zone: "Zona"
+        case .tag: "Tag"
+        case .type: "Tipo"
+        case .cost: "Costo"
+        case .element: "Elemento"
+        case .rarity: "Rarità"
+        }
+    }
+}
+
+public struct DeckGroup: Identifiable, Sendable {
+    public struct Item: Identifiable, Sendable {
+        public var entry: DeckEntry
+        public var card: Card?
+        /// Unico anche quando la stessa carta compare in più gruppi (più tag).
+        public var id: String
+        public var name: String { card?.name ?? entry.card }
+    }
+    public var title: String
+    public var items: [Item]
+    public var id: String { title }
+    public var count: Int { items.reduce(0) { $0 + $1.entry.count } }
+}
+
+extension Deck {
+    public static let untagged = "Senza tag"
+
+    public func grouped(by grouping: Grouping, catalog: CardCatalog) -> [DeckGroup] {
+        var buckets: [String: (order: Int, items: [DeckGroup.Item])] = [:]
+
+        for entry in entries {
+            let card = catalog[entry.card]
+            // Raggruppando per altro che la zona, le carte fuori dal mazzo restano separate.
+            let outside = entry.zone == .collection || entry.zone == .maybeboard
+            let keys: [(String, Int)]
+            if grouping == .zone || outside {
+                let order = Zone.allCases.firstIndex(of: entry.zone)!
+                keys = [(entry.zone.label, grouping == .zone ? order : 10_000 + order)]
+            } else {
+                switch grouping {
+                case .tag:
+                    let assigned = cardTags[entry.card] ?? []
+                    keys = assigned.isEmpty
+                        ? [(Self.untagged, 9_999)]
+                        : assigned.map { ($0, tags.firstIndex(of: $0) ?? 9_998) }
+                case .type:
+                    keys = [(card?.engine.type ?? "Sconosciuto", 0)]
+                case .cost:
+                    keys = [card?.cost.map { ("Costo \($0)", $0) } ?? ("Senza costo", 9_999)]
+                case .element:
+                    let elements = card?.elements ?? []
+                    keys = elements.count > 1
+                        ? [("Multi-elemento", 10)]
+                        : [elements.first.map { ($0.label, Element.allCases.firstIndex(of: $0)!) } ?? ("Neutre", 11)]
+                case .rarity:
+                    let order = ["Unique", "Elite", "Exceptional", "Ordinary"]
+                    let rarity = card?.rarity ?? "Senza rarità"
+                    keys = [(rarity, order.firstIndex(of: rarity) ?? 9_999)]
+                case .zone:
+                    keys = []
+                }
+            }
+            for (title, order) in keys {
+                let item = DeckGroup.Item(entry: entry, card: card, id: "\(title)|\(entry.id)")
+                buckets[title, default: (order, [])].items.append(item)
+            }
+        }
+
+        return buckets
+            .sorted { ($0.value.order, $0.key) < ($1.value.order, $1.key) }
+            .map { title, bucket in
+                DeckGroup(title: title, items: bucket.items.sorted {
+                    ($0.card?.cost ?? -1, $0.name) < ($1.card?.cost ?? -1, $1.name)
+                })
+            }
+    }
+}

@@ -1,0 +1,44 @@
+# Deck Builder per Sorcery: Contested Realm
+
+Client macOS in Swift e SwiftUI.
+
+## Compilare e avviare
+
+```bash
+./build-app.sh
+```
+
+```bash
+open build/DeckBuilder.app
+```
+
+Per sviluppare, apri `Package.swift` in Xcode. Test:
+
+```bash
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun swift test
+```
+
+## Uso
+
+- **Aggiungere carte:** cerca e premi Invio, oppure `+`. Il menu contestuale sceglie Collection o Maybeboard.
+- **Tag:** seleziona una o più carte, clic destro ▸ Tag. Raggruppando per tag puoi trascinare una carta sull'intestazione.
+- **Immagini:** lette da `~/Library/Application Support/DeckBuilder/images` (o dalla cartella scelta in Impostazioni, ⌘,), con i nomi originali del [Drive ufficiale](https://drive.google.com/drive/folders/17IrJkRGmIU9fDSTU2JQEU9JlFzb5liLJ). Le immagini di carte nuove non si scaricano da sole. Senza immagine viene mostrato il testo della carta.
+- **Statistiche:** nella sezione Analytics, scegliendo il mazzo. Le note del mazzo sono nel pulsante in alto nell’editor.
+- **Carte:** copia locale dell'[API ufficiale](https://api.sorcerytcg.com/), aggiornata all'avvio se più vecchia di 7 giorni.
+- **Dati:** un file JSON per mazzo in `~/Library/Application Support/DeckBuilder/decks`.
+
+## Play Sorcery Online
+
+Il caricamento è manuale: Mazzo ▸ Carica su Play Sorcery Online, copia la lista e incollala in *Import a deck*. Per ogni account (aggiunto nelle Impostazioni) l'app ricorda se la versione caricata è aggiornata.
+
+Non è automatico perché l'[API pubblica](https://playsorceryonline.com/analytics-developers) non permette di salvare mazzi e i [termini](https://playsorceryonline.com/terms) vietano l'accesso automatico senza il permesso di un admin (verificato il 28/11/2026). Importare di nuovo una lista di testo dovrebbe creare una copia del mazzo su PSO, non aggiornare quello esistente.
+
+## Struttura
+
+- `Sources/DeckCore`: modello, catalogo, liste, statistiche, salvataggio (testato, senza interfaccia).
+- `Sources/DeckBuilder`: interfaccia SwiftUI.
+
+## Da fare
+
+- Sezione Analytics (dati PSO in sola lettura, chiave nel Portachiavi, citando PSO).
+- Caricamento automatico, solo se PSO concede il permesso.
