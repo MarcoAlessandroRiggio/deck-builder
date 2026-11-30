@@ -91,6 +91,8 @@ struct CardSearchSheet: View {
     private func cell(_ card: Card) -> some View {
         let zone = destination.zone(for: card)
         let copies = model.deck(deckID)?.count(of: card.slug, in: zone) ?? 0
+        let full = model.deck(deckID)?.room(for: card, in: zone) == 0
+        let limit = DeckRules.copyLimit(for: card).map { "Massimo \($0) per le carte \(card.rarity ?? "")" } ?? ""
 
         return VStack(spacing: 8) {
             CardImage(card: card, maxPixels: 420)
@@ -98,7 +100,12 @@ struct CardSearchSheet: View {
                 .frame(height: 250)
                 .help(card.name)
             Text(card.name).font(.callout).lineLimit(1)
-            if copies == 0 {
+            if copies == 0, full {
+                // Le copie consentite sono già in un'altra zona.
+                Button("Limite raggiunto") {}
+                    .disabled(true)
+                    .help(limit)
+            } else if copies == 0 {
                 Button("Aggiungi", systemImage: "plus") { adjust(card, by: 1) }
                     .accessibilityLabel("Aggiungi \(card.name)")
             } else if zone == .avatar {
@@ -108,6 +115,8 @@ struct CardSearchSheet: View {
                     Button("Togli una copia di \(card.name)", systemImage: "minus") { adjust(card, by: -1) }
                     Text("\(copies)").font(.headline).monospacedDigit().frame(minWidth: 22)
                     Button("Aggiungi una copia di \(card.name)", systemImage: "plus") { adjust(card, by: 1) }
+                        .disabled(full)
+                        .help(full ? limit : "")
                 }
                 .labelStyle(.iconOnly)
             }
@@ -172,6 +181,8 @@ struct CardSearchSheet: View {
         let zone = destination.zone(for: card)
         model.hoverSlug = card.slug
         model.update(deckID, undo: undo) { deck in
+            // Vale anche per l'Invio dalla ricerca.
+            if delta > 0, deck.room(for: card, in: zone) == 0 { return }
             if delta > 0 { deck.add(card, to: zone) } else { deck.adjust(card.slug, in: zone, by: delta) }
         }
     }

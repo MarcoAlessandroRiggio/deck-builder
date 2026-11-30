@@ -159,13 +159,15 @@ struct DeckListPane: View {
     }
 
     private func row(_ item: DeckGroup.Item) -> some View {
-        HStack(spacing: 8) {
+        // Al limite di copie per rarità la freccia in su si spegne.
+        let full = item.card.map { deck.room(for: $0, in: item.entry.zone) == 0 } ?? false
+        let increment = { change { $0.adjust(item.entry.card, in: item.entry.zone, by: 1) } }
+
+        return HStack(spacing: 8) {
             Text("\(item.entry.count)").monospacedDigit().frame(width: 20, alignment: .trailing)
-            Stepper("Copie di \(item.name)") {
-                change { $0.adjust(item.entry.card, in: item.entry.zone, by: 1) }
-            } onDecrement: {
-                change { $0.adjust(item.entry.card, in: item.entry.zone, by: -1) }
-            }
+            Stepper(
+                "Copie di \(item.name)", onIncrement: full ? nil : increment,
+                onDecrement: { change { $0.adjust(item.entry.card, in: item.entry.zone, by: -1) } })
             .labelsHidden()
             .controlSize(.small)
             .disabled(item.entry.zone == .avatar)
@@ -215,7 +217,7 @@ struct DeckListPane: View {
             Menu("Sposta in") {
                 ForEach(Zone.allCases) { zone in
                     if items.allSatisfy({ $0.card.map { Zone.allowed(for: $0).contains(zone) } == true }) {
-                        Button(zone.label) { change { deck in items.forEach { deck.move($0.entry, to: zone) } } }
+                        Button(zone.label) { change { deck in items.forEach { deck.move($0.entry, to: zone, catalog: model.catalog) } } }
                     }
                 }
             }

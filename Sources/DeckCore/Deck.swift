@@ -75,6 +75,20 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         entries.filter { $0.zone == zone }.reduce(0) { $0 + $1.count }
     }
 
+    /// Quante copie si possono ancora mettere nella zona secondo la rarità; nil se non c'è limite.
+    /// Il Maybeboard è fuori dal mazzo: non ha limiti e non conta.
+    public func room(for card: Card, in zone: Zone) -> Int? {
+        guard zone != .maybeboard, let limit = DeckRules.copyLimit(for: card) else { return nil }
+        let used = entries.filter { $0.card == card.slug && $0.zone != .maybeboard }.reduce(0) { $0 + $1.count }
+        return max(0, limit - used)
+    }
+
+    /// Quante delle `copies` possono passare da una zona all'altra. Fra zone del mazzo il totale non cambia.
+    private func movable(_ copies: Int, of slug: String, from: Zone, to: Zone, catalog: CardCatalog) -> Int {
+        guard from == .maybeboard, let card = catalog[slug], let room = room(for: card, in: to) else { return copies }
+        return min(copies, room)
+    }
+
     /// Aggiunge (o toglie, con `delta` negativo) copie; a zero la voce sparisce.
     public mutating func adjust(_ slug: String, in zone: Zone, by delta: Int) {
         if let i = entries.firstIndex(where: { $0.card == slug && $0.zone == zone }) {
@@ -96,10 +110,13 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         }
     }
 
-    public mutating func move(_ entry: DeckEntry, to zone: Zone) {
+    /// Sposta tutte le copie; dal Maybeboard solo quelle che il limite consente.
+    public mutating func move(_ entry: DeckEntry, to zone: Zone, catalog: CardCatalog) {
         guard entry.zone != zone else { return }
-        entries.removeAll { $0.id == entry.id }
-        adjust(entry.card, in: zone, by: entry.count)
+        let moved = movable(entry.count, of: entry.card, from: entry.zone, to: zone, catalog: catalog)
+        guard moved > 0 else { return }
+        adjust(entry.card, in: entry.zone, by: -moved)
+        adjust(entry.card, in: zone, by: moved)
     }
 
     /// Se la voce identificata da `DeckEntry.id` può essere trascinata nella zona: fra Spellbook,
@@ -109,6 +126,7 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         guard let entry = entries.first(where: { $0.id == entryID }),
             entry.zone != zone, entry.zone != .avatar, zone != .avatar
         else { return false }
+        guard movable(1, of: entry.card, from: entry.zone, to: zone, catalog: catalog) > 0 else { return false }
         return zone == .collection || zone == .maybeboard
             || catalog[entry.card].map({ Zone.natural(for: $0) == zone }) == true
     }
@@ -120,7 +138,8 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         guard canDrag(entryID, to: zone, catalog: catalog),
             let entry = entries.first(where: { $0.id == entryID })
         else { return false }
-        let moved = max(0, min(copies ?? entry.count, entry.count))
+        let wanted = max(0, min(copies ?? entry.count, entry.count))
+        let moved = movable(wanted, of: entry.card, from: entry.zone, to: zone, catalog: catalog)
         guard moved > 0 else { return false }
         adjust(entry.card, in: entry.zone, by: -moved)
         adjust(entry.card, in: zone, by: moved)

@@ -45,6 +45,13 @@ public enum DeckRules {
     public static let maximumCollection = 10
     public static let copyLimits = ["Ordinary": 4, "Exceptional": 3, "Elite": 2, "Unique": 1]
 
+    /// Copie consentite fuori dal Maybeboard; nil se non c'è limite.
+    /// Alcune carte (per esempio Grey Wolves) lo tolgono nel proprio testo.
+    public static func copyLimit(for card: Card) -> Int? {
+        if card.engine.rules?.localizedCaseInsensitiveContains("may include any number of") == true { return nil }
+        return card.rarity.flatMap { copyLimits[$0] }
+    }
+
     public static func issues(for deck: Deck, catalog: CardCatalog) -> [String] {
         var issues: [String] = []
         if deck.total(in: .avatar) != 1 { issues.append("Serve un Avatar.") }
@@ -66,7 +73,7 @@ public enum DeckRules {
                 issues.append("Carta non presente nel catalogo: \(slug).")
                 continue
             }
-            if let rarity = card.rarity, let limit = copyLimits[rarity], count > limit {
+            if let rarity = card.rarity, let limit = copyLimit(for: card), count > limit {
                 issues.append("\(card.name): \(count) copie, massimo \(limit) (\(rarity)).")
             }
         }

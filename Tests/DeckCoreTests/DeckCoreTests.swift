@@ -175,11 +175,12 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
 
 @Test func entriesCanBeDraggedOutOfTheDeckAndBack() {
     var deck = sampleDeck()  // il maybeboard ha già un Bolt, la Collection il bastone
+    deck.adjust(bolt.slug, in: .spellbook, by: -1)  // entro il limite di 4 anche col Bolt del maybeboard
     func drag(_ id: String, _ zone: Zone, _ copies: Int? = nil) -> Bool {
         deck.drag(id, to: zone, catalog: catalog, copies: copies)
     }
     let out = drag("spellbook/\(bolt.slug)", .collection, 1)
-    #expect(out && deck.count(of: bolt.slug, in: .spellbook) == 3)
+    #expect(out && deck.count(of: bolt.slug, in: .spellbook) == 2)
     let sites = drag("atlas/\(tower.slug)", .maybeboard)
     #expect(sites && deck.total(in: .atlas) == 0)
     let across = drag("maybeboard/\(bolt.slug)", .collection)
@@ -196,7 +197,7 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
     let siteBack = drag("maybeboard/\(tower.slug)", .atlas)
     #expect(siteBack && deck.total(in: .atlas) == 3)
     let spellBack = drag("collection/\(bolt.slug)", .spellbook)
-    #expect(spellBack && deck.count(of: bolt.slug, in: .spellbook) == 5)
+    #expect(spellBack && deck.count(of: bolt.slug, in: .spellbook) == 4)
 }
 
 @Test func decksAreGroupedByAvatarWithTheRestLast() {
@@ -216,4 +217,25 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
 
 @Test func eachCardLinksToItsCuriosaPage() {
     #expect(bolt.pageURL.absoluteString == "https://curiosa.io/cards/lightning_bolt")
+}
+
+@Test func rarityLimitsTheCopiesOutsideTheMaybeboard() {
+    var deck = Deck(name: "Limiti")
+    deck.add(unique, to: .maybeboard, count: 3)
+    #expect(deck.room(for: unique, in: .spellbook) == 1)
+    #expect(deck.room(for: unique, in: .maybeboard) == nil)
+    deck.move(deck.entries[0], to: .spellbook, catalog: catalog)
+    #expect(deck.count(of: unique.slug, in: .spellbook) == 1)
+    #expect(deck.count(of: unique.slug, in: .maybeboard) == 2)
+    #expect(deck.room(for: unique, in: .collection) == 0)
+
+    let blocked = deck.drag("maybeboard/\(unique.slug)", to: .collection, catalog: catalog)
+    let within = deck.drag("spellbook/\(unique.slug)", to: .collection, catalog: catalog)
+    #expect(!blocked && within && deck.count(of: unique.slug, in: .collection) == 1)
+
+    var many = card("Grey Wolves")
+    many.engine.rules = "Your spellbook may include any number of Grey Wolves."
+    #expect(DeckRules.copyLimit(for: many) == nil)
+    #expect(DeckRules.copyLimit(for: bolt) == 4)
+    #expect(DeckRules.copyLimit(for: avatar) == nil)
 }
