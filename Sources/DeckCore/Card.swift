@@ -43,6 +43,9 @@ public struct Card: Codable, Identifiable, Hashable, Sendable {
     /// Lo slug è l'identificatore stabile usato nei mazzi salvati.
     public var id: String { slug }
 
+    /// Pagina della carta su Curiosa, con le FAQ. L'app la apre nel browser, non la legge.
+    public var pageURL: URL { URL(string: "https://curiosa.io/cards")!.appending(path: slug) }
+
     public var rarity: String? { engine.rarity }
     public var cost: Int? { engine.cost }
     public var typeline: String { printings.lazy.compactMap(\.meta.typeline).first ?? engine.type }

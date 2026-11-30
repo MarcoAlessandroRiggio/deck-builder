@@ -23,6 +23,10 @@ struct InspectorPane: View {
                     Text(card.typeline).foregroundStyle(.secondary)
                     if let rules = card.engine.rules { Text(rules).textSelection(.enabled) }
                     Text(card.setNames.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
+                    Link(destination: card.pageURL) {
+                        Label("Apri le FAQ", systemImage: "questionmark.circle")
+                    }
+                    .help("Apre la pagina della carta su Curiosa, nel browser")
                     if model.images.count == 0 {
                         Button("Scegli cartella immagini…") { model.chooseImageFolder() }
                     }

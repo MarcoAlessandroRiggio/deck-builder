@@ -28,6 +28,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun swift test
 - **Spostare le carte:** trascinale direttamente sulla zona di arrivo: la colonna dello Spellbook o i riquadri Atlas, Collection e Maybeboard (nelle immagini, sulle sezioni). Si sposta una copia; con ⌘ tutte. In Spellbook e Atlas entrano solo le carte di quel tipo.
 - **Vista a immagini:** il selettore in alto passa dall’elenco alle pile di carte, divise secondo lo stesso raggruppamento. Quantità e tag si cambiano dall’elenco.
 - **Anteprima:** segue il mouse. Selezionando una carta resta bloccata su quella; Esc, il bottone “Sblocca” o un clic su uno spazio vuoto la liberano.
+- **FAQ:** l’API non le fornisce. “Apri le FAQ”, sotto l’anteprima, apre nel browser la pagina della carta su Curiosa; conviene prima selezionare la carta, così l’anteprima non cambia.
 - **Statistiche:** nella sezione Analytics, scegliendo il mazzo. Le note del mazzo sono nel pulsante in alto nell’editor.
 - **Carte:** copia locale dell'[API ufficiale](https://api.sorcerytcg.com/), aggiornata all'avvio se più vecchia di 7 giorni.
 - **Dati:** un file JSON per mazzo in `~/Library/Application Support/DeckBuilder/decks`.

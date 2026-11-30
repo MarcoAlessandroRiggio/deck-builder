@@ -213,3 +213,7 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
     #expect(groups.map(\.title) == ["Archimago", "Flamecaller", AvatarGroup.none])
     #expect(groups.map { $0.decks.map(\.name) } == [["Secondo"], ["Primo", "Terzo"], ["Vuoto"]])
 }
+
+@Test func eachCardLinksToItsCuriosaPage() {
+    #expect(bolt.pageURL.absoluteString == "https://curiosa.io/cards/lightning_bolt")
+}
