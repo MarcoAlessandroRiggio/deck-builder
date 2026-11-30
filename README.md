@@ -21,6 +21,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun swift test
 ## Uso
 
 - **Aggiungere carte:** il bottone “Aggiungi carte” (⌘F) apre la ricerca con le anteprime. Sotto ogni carta aggiungi e regoli le copie, verso il mazzo, la Collection o il Maybeboard; Invio aggiunge il primo risultato.
+- **Mazzi:** nella barra laterale sono divisi per Avatar, in ordine alfabetico; quelli senza Avatar stanno in fondo. Ogni gruppo si può chiudere.
 - **Tag:** seleziona una o più carte, clic destro ▸ Tag. Raggruppando per tag puoi trascinare una carta sull'intestazione.
 - **Immagini:** lette da `~/Library/Application Support/DeckBuilder/images` (o dalla cartella scelta in Impostazioni, ⌘,), con i nomi originali del [Drive ufficiale](https://drive.google.com/drive/folders/17IrJkRGmIU9fDSTU2JQEU9JlFzb5liLJ). Le immagini di carte nuove non si scaricano da sole. Senza immagine viene mostrato il testo della carta.
 - **Importare:** File ▸ Importa lista (⇧⌘I), con il link di un mazzo pubblico di Curiosa o con una lista di testo. Nota: i [termini](https://sorcerytcg.com/terms) di sorcerytcg.com vietano l’accesso automatico; l’app legge solo la pagina del link, una volta per importazione. Se il sito cambia, la lettura può smettere di funzionare.

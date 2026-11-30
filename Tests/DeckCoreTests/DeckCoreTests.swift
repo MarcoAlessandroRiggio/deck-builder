@@ -198,3 +198,18 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
     let spellBack = drag("collection/\(bolt.slug)", .spellbook)
     #expect(spellBack && deck.count(of: bolt.slug, in: .spellbook) == 5)
 }
+
+@Test func decksAreGroupedByAvatarWithTheRestLast() {
+    let other = card("Archimago", type: "Avatar", category: "Avatar", rarity: nil, cost: nil)
+    let cards = CardCatalog(cards: [avatar, other])
+    var first = Deck(name: "Primo")
+    first.add(avatar)
+    var second = Deck(name: "Secondo")
+    second.add(other)
+    var third = Deck(name: "Terzo")
+    third.add(avatar)
+    let empty = Deck(name: "Vuoto")
+    let groups = AvatarGroup.group([empty, first, second, third], catalog: cards)
+    #expect(groups.map(\.title) == ["Archimago", "Flamecaller", AvatarGroup.none])
+    #expect(groups.map { $0.decks.map(\.name) } == [["Secondo"], ["Primo", "Terzo"], ["Vuoto"]])
+}

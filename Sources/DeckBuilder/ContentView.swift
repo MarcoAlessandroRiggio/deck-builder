@@ -52,28 +52,45 @@ struct SidebarView: View {
     @State private var renaming: Deck?
     @State private var newName = ""
     @State private var deleting: Deck?
+    /// Gruppi di Avatar chiusi.
+    @State private var collapsed: Set<String> = []
+
+    private func expanded(_ group: String) -> Binding<Bool> {
+        Binding(
+            get: { !collapsed.contains(group) },
+            set: { if $0 { collapsed.remove(group) } else { collapsed.insert(group) } })
+    }
+
+    private func row(_ deck: Deck) -> some View {
+        Label(deck.name, systemImage: "rectangle.stack")
+            .tag(SidebarItem.deck(deck.id))
+            .contextMenu {
+                Button("Rinomina…") {
+                    newName = deck.name
+                    renaming = deck
+                }
+                Button("Duplica") { model.duplicate(deck) }
+                Divider()
+                Button("Sposta nel Cestino…", role: .destructive) { deleting = deck }
+            }
+    }
 
     var body: some View {
         @Bindable var model = model
         List(selection: $model.selection) {
-            Section("Mazzi") {
-                ForEach(model.decks) { deck in
-                    Label(deck.name, systemImage: "rectangle.stack")
-                        .tag(SidebarItem.deck(deck.id))
-                        .contextMenu {
-                            Button("Rinomina…") {
-                                newName = deck.name
-                                renaming = deck
-                            }
-                            Button("Duplica") { model.duplicate(deck) }
-                            Divider()
-                            Button("Sposta nel Cestino…", role: .destructive) { deleting = deck }
-                        }
+            ForEach(AvatarGroup.group(model.decks, catalog: model.catalog)) { group in
+                Section(group.title, isExpanded: expanded(group.id)) {
+                    ForEach(group.decks) { row($0) }
                 }
             }
             Section("Strumenti") {
                 Label("Analytics", systemImage: "chart.bar.xaxis").tag(SidebarItem.analytics)
             }
+        }
+        // Il mazzo appena scelto (nuovo, importato, duplicato) deve vedersi anche se il suo gruppo era chiuso.
+        .onChange(of: model.selection) {
+            guard let deck = model.selectedDeck else { return }
+            collapsed.remove(deck.entries.first { $0.zone == .avatar }?.card ?? "")
         }
         .toolbar {
             Button("Nuovo mazzo", systemImage: "plus") { model.newDeck() }
