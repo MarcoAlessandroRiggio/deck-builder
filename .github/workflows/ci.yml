@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un nuovo push annulla la corsa precedente dello stesso ramo: i minuti macOS costano.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Test e build
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Versione di Swift
+        run: xcrun swift --version
+      - name: Test
+        run: xcrun swift test
+      - name: Crea DeckBuilder.app
+        run: ./build-app.sh

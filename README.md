@@ -18,6 +18,8 @@ Per sviluppare, apri `Package.swift` in Xcode. Test:
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun swift test
 ```
 
+A ogni push su `main` e a ogni pull request, GitHub Actions esegue i test e crea l’app (`.github/workflows/ci.yml`).
+
 ## Uso
 
 - **Aggiungere carte:** il bottone “Aggiungi carte” (⌘F) apre la ricerca con le anteprime. Sotto ogni carta aggiungi e regoli le copie, verso il mazzo, la Collection o il Maybeboard; Invio aggiunge il primo risultato.
