@@ -17,7 +17,8 @@ concurrency:
 jobs:
   build:
     name: Test e build
-    runs-on: macos-26
+    # Stessa versione di Xcode usata in locale; su macos-26 non veniva assegnato un runner.
+    runs-on: xcode-27
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
