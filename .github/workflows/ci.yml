@@ -28,3 +28,12 @@ jobs:
         run: xcrun swift test
       - name: Crea DeckBuilder.app
         run: ./build-app.sh
+      - name: Crea il DMG
+        run: ./make-dmg.sh
+      - name: Carica il DMG
+        uses: actions/upload-artifact@v7
+        with:
+          name: DeckBuilder-${{ github.sha }}
+          path: build/DeckBuilder.dmg
+          if-no-files-found: error
+          retention-days: 30
