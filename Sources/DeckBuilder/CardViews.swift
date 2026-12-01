@@ -32,20 +32,16 @@ struct Thresholds: View {
     }
 }
 
-struct CardRow: View {
+/// Il costo di mana in un cerchio; un trattino per le carte senza costo.
+struct CostBadge: View {
     let card: Card
-    let name: String
 
     var body: some View {
-        HStack(spacing: 6) {
-            Text(card.cost.map(String.init) ?? "–")
-                .font(.caption.monospacedDigit())
-                .frame(width: 18, height: 18)
-                .background(.quaternary, in: .circle)
-                .accessibilityLabel(card.cost.map { "Costo \($0)" } ?? "Senza costo")
-            Text(name).lineLimit(1)
-            Thresholds(card: card)
-        }
+        Text(card.cost.map(String.init) ?? "–")
+            .font(.caption.monospacedDigit())
+            .frame(width: 18, height: 18)
+            .background(.quaternary, in: .circle)
+            .accessibilityLabel(card.cost.map { "Costo \($0)" } ?? "Senza costo")
     }
 }
 

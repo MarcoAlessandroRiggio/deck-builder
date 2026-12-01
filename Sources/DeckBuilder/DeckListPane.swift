@@ -35,12 +35,8 @@ struct DeckListPane: View {
                     column(main, all: items, empty: "Trascina qui le carte dello Spellbook")
                         .zoneDrop(.spellbook, deck: deck)
                         .frame(minWidth: 240, maxWidth: .infinity, maxHeight: .infinity)
-                    VSplitView {
-                        ForEach(side, id: \.zone) { area in
-                            zoneArea(area.zone, area.groups, all: items)
-                        }
-                    }
-                    .frame(minWidth: 240, maxWidth: .infinity, maxHeight: .infinity)
+                    sideColumn(side, all: items)
+                        .frame(minWidth: 240, maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
         }
@@ -108,6 +104,33 @@ struct DeckListPane: View {
         }
     }
 
+    /// La seconda colonna: le altezze seguono il contenuto, con la precedenza ad Atlas e Collection.
+    private func sideColumn(
+        _ side: [(zone: Zone, groups: [DeckGroup])], all items: [DeckGroup.Item]
+    ) -> some View {
+        GeometryReader { geometry in
+            let heights = ZoneHeights.share(
+                geometry.size.height - 2,  // le due linee di separazione
+                atlas: wantedHeight(.atlas, side[0].groups),
+                collection: wantedHeight(.collection, side[1].groups),
+                minimum: 90)
+            VStack(spacing: 0) {
+                zoneArea(.atlas, side[0].groups, all: items).frame(height: heights.atlas)
+                Divider()
+                zoneArea(.collection, side[1].groups, all: items).frame(height: heights.collection)
+                Divider()
+                zoneArea(.maybeboard, side[2].groups, all: items).frame(height: heights.maybeboard)
+            }
+        }
+    }
+
+    /// Altezza che serve a un riquadro per mostrare tutto senza scorrere.
+    private func wantedHeight(_ zone: Zone, _ groups: [DeckGroup]) -> Double {
+        let rows = groups.reduce(0) { $0 + $1.items.count }
+        let sections = groups.filter { $0.title != zone.label }.count
+        return Double(34 + 20 + 26 * rows + 28 * sections)
+    }
+
     /// Un riquadro della seconda colonna: resta visibile anche vuoto, per potervi trascinare.
     private func zoneArea(_ zone: Zone, _ groups: [DeckGroup], all items: [DeckGroup.Item]) -> some View {
         VStack(spacing: 0) {
@@ -124,7 +147,7 @@ struct DeckListPane: View {
             Divider()
             column(groups, all: items, empty: "Trascina qui", zoneTitle: zone.label)
         }
-        .frame(maxWidth: .infinity, minHeight: 90, idealHeight: zone == .atlas ? 340 : 160, maxHeight: .infinity)
+        .frame(maxWidth: .infinity)
         .zoneDrop(zone, deck: deck)
     }
 
@@ -172,7 +195,7 @@ struct DeckListPane: View {
             .controlSize(.small)
             .disabled(item.entry.zone == .avatar)
             if let card = item.card {
-                CardRow(card: card, name: card.name)
+                Text(card.name).lineLimit(1)
             } else {
                 Label(item.name, systemImage: "questionmark.diamond")
             }
@@ -187,6 +210,10 @@ struct DeckListPane: View {
                 }
             }
             Spacer(minLength: 4)
+            if let card = item.card {
+                Thresholds(card: card)
+                CostBadge(card: card)
+            }
         }
         .previewOnHover(item.entry.card)
         // itemProvider, e non draggable: sulle righe di una List non ostacola la selezione col clic.

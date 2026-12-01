@@ -239,3 +239,16 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
     #expect(DeckRules.copyLimit(for: bolt) == 4)
     #expect(DeckRules.copyLimit(for: avatar) == nil)
 }
+
+@Test func atlasAndCollectionTakeSpaceBeforeTheMaybeboard() {
+    func share(_ atlas: Double, _ collection: Double, in available: Double = 600) -> [Double] {
+        let result = ZoneHeights.share(available, atlas: atlas, collection: collection, minimum: 100)
+        return [result.atlas, result.collection, result.maybeboard]
+    }
+    #expect(share(250, 150) == [250, 150, 200])  // ci stanno: l'avanzo va al maybeboard
+    #expect(share(900, 150) == [350, 150, 100])  // l'atlas prende ciò che la Collection non usa
+    #expect(share(120, 900) == [120, 380, 100])
+    #expect(share(900, 900) == [250, 250, 100])
+    #expect(share(0, 0) == [100, 100, 400])
+    #expect(share(900, 900, in: 240) == [80, 80, 80])
+}
