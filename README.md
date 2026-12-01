@@ -22,13 +22,25 @@ A ogni push su `main` e a ogni pull request, GitHub Actions esegue i test e crea
 
 ## Installare dalla CI
 
-1. Su GitHub, in *Actions*, apri l’ultima corsa riuscita e scarica l’artefatto `DeckBuilder-…` (resta disponibile 30 giorni).
-2. Apri lo zip, poi `DeckBuilder.dmg`, e trascina l’app in *Applicazioni*.
+1. Su GitHub, in *Releases*, scarica `DeckBuilder.dmg` dall’ultima versione.
+2. Apri `DeckBuilder.dmg`, e trascina l’app in *Applicazioni*.
 3. L’app non è notarizzata da Apple, quindi al primo avvio macOS la blocca: vai in *Impostazioni di Sistema ▸ Privacy e sicurezza* e scegli *Apri comunque*.
 
 Serve un Mac con Apple Silicon e macOS 15 o successivo. Il DMG non contiene le immagini delle carte: vedi *Immagini* qui sotto.
 
 In locale il DMG si crea con `./build-app.sh` seguito da `./make-dmg.sh`.
+
+## Aggiornamenti automatici
+
+Ogni push su `main` che passa i test pubblica una release `build-N`. L’app installata la cerca all’avvio e quando ci torni (al massimo una volta l’ora), chiede conferma, si sostituisce e si riavvia. Si può cercare a mano con *Deck Builder ▸ Cerca aggiornamenti…*. Le compilazioni locali (build 0) non cercano da sole.
+
+Il repository è privato, quindi serve un token GitHub da inserire una volta in *Impostazioni ▸ Aggiornamenti*:
+
+1. Lo crea il proprietario del repository: GitHub ▸ *Settings ▸ Developer settings ▸ Fine-grained tokens*.
+2. *Only select repositories*: `deck-builder`. Permessi: solo *Contents: Read-only*.
+3. Va passato all’amico con un gestore di password. Alla scadenza se ne crea uno nuovo.
+
+L’app non è firmata con un certificato Apple: dopo un aggiornamento macOS può richiedere di nuovo il permesso di leggere il Portachiavi.
 
 ## Uso
 

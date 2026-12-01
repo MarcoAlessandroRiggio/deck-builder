@@ -211,6 +211,7 @@ struct SettingsView: View {
                     string: "https://drive.google.com/drive/folders/17IrJkRGmIU9fDSTU2JQEU9JlFzb5liLJ")!)
             }
             CloudSettings()
+            UpdateSettings()
             Section("Account Play Sorcery Online") {
                 ForEach(model.accounts, id: \.self) { account in
                     LabeledContent(account) {

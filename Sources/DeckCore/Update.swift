@@ -1,0 +1,148 @@
+import Foundation
+
+/// Una versione pubblicata dalla CI: il tag è `build-N`, l'app sta nell'allegato `DeckBuilder.zip`.
+public struct AppUpdate: Equatable, Sendable {
+    public static let assetName = "DeckBuilder.zip"
+
+    public var build: Int
+    /// Indirizzo API dell'allegato.
+    public var asset: URL
+
+    public init(build: Int, asset: URL) {
+        self.build = build
+        self.asset = asset
+    }
+
+    /// nil se la risposta di GitHub non è una versione installabile.
+    public static func decode(_ data: Data) throws -> AppUpdate? {
+        struct Release: Decodable {
+            struct Asset: Decodable {
+                var name: String
+                var url: URL
+            }
+            var tag_name: String
+            var assets: [Asset]
+        }
+        let release = try JSONDecoder().decode(Release.self, from: data)
+        guard release.tag_name.hasPrefix("build-"), let build = Int(release.tag_name.dropFirst(6)),
+            let asset = release.assets.first(where: { $0.name == assetName })
+        else { return nil }
+        return AppUpdate(build: build, asset: asset.url)
+    }
+}
+
+public enum UpdateError: LocalizedError, Equatable {
+    case unauthorized, notFound, http(Int), notWritable, invalidPackage(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .unauthorized: "GitHub rifiuta il token: forse è scaduto."
+        case .notFound: "Nessuna versione trovata: non ce ne sono ancora, o il token non vede il repository."
+        case .http(let code): "GitHub ha risposto \(code)."
+        case .notWritable: "Non posso sostituire l’app dove si trova: spostala in Applicazioni e riaprila."
+        case .invalidPackage(let reason): "L’aggiornamento scaricato non è valido: \(reason)."
+        }
+    }
+}
+
+/// Le release del repository privato, lette con un token di sola lettura.
+public struct UpdateSource: Sendable {
+    public static let host = "api.github.com"
+    static let latestURL = URL(string: "https://\(host)/repos/MarcoAlessandroRiggio/deck-builder/releases/latest")!
+
+    let token: String
+
+    public init(token: String) { self.token = token }
+
+    func request(_ url: URL, accept: String) throws -> URLRequest {
+        // Il token va solo a GitHub, qualunque indirizzo dica la risposta.
+        guard url.scheme == "https", url.host() == Self.host else {
+            throw UpdateError.invalidPackage("indirizzo inatteso")
+        }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue(accept, forHTTPHeaderField: "Accept")
+        return request
+    }
+
+    public func latest() async throws -> AppUpdate? {
+        let request = try request(Self.latestURL, accept: "application/vnd.github+json")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try check(response)
+        return try AppUpdate.decode(data)
+    }
+
+    /// Scarica lo zip in un file temporaneo.
+    public func download(_ update: AppUpdate) async throws -> URL {
+        let request = try request(update.asset, accept: "application/octet-stream")
+        let (file, response) = try await URLSession.shared.download(for: request, delegate: DropTokenOnRedirect())
+        try check(response)
+        let zip = FileManager.default.temporaryDirectory.appending(path: "DeckBuilder-\(update.build).zip")
+        try? FileManager.default.removeItem(at: zip)
+        try FileManager.default.moveItem(at: file, to: zip)
+        return zip
+    }
+
+    private func check(_ response: URLResponse) throws {
+        switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
+        case 200: return
+        case 401, 403: throw UpdateError.unauthorized
+        case 404: throw UpdateError.notFound
+        case let code: throw UpdateError.http(code)
+        }
+    }
+}
+
+/// Il download rimanda a un indirizzo firmato su un altro host: lì il token non deve arrivare.
+final class DropTokenOnRedirect: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(Self.redirected(request))
+    }
+
+    static func redirected(_ request: URLRequest) -> URLRequest {
+        var request = request
+        if request.url?.host() != UpdateSource.host { request.setValue(nil, forHTTPHeaderField: "Authorization") }
+        return request
+    }
+}
+
+public enum UpdateInstaller {
+    /// Sostituisce `app` con quella contenuta nello zip, se è la stessa app, più recente e integra.
+    public static func install(zip: URL, over app: URL, bundleID: String, newerThan build: Int) throws {
+        let files = FileManager.default
+        guard files.isWritableFile(atPath: app.deletingLastPathComponent().path), !app.path.contains("/AppTranslocation/")
+        else { throw UpdateError.notWritable }
+
+        let folder = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: app, create: true)
+        defer { try? files.removeItem(at: folder) }
+        try run("/usr/bin/ditto", ["-x", "-k", zip.path, folder.path], failure: "lo zip non si apre")
+
+        let new = folder.appending(path: "DeckBuilder.app")
+        guard let data = try? Data(contentsOf: new.appending(path: "Contents/Info.plist")),
+            let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        else { throw UpdateError.invalidPackage("manca l’app") }
+        guard info["CFBundleIdentifier"] as? String == bundleID else {
+            throw UpdateError.invalidPackage("è un’altra app")
+        }
+        guard let newBuild = (info["CFBundleVersion"] as? String).flatMap(Int.init), newBuild > build else {
+            throw UpdateError.invalidPackage("non è più recente")
+        }
+        try run("/usr/bin/codesign", ["--verify", "--strict", new.path], failure: "la firma non torna")
+
+        _ = try files.replaceItemAt(app, withItemAt: new)
+    }
+
+    private static func run(_ tool: String, _ arguments: [String], failure: String) throws {
+        let process = Process()
+        process.executableURL = URL(filePath: tool)
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { throw UpdateError.invalidPackage(failure) }
+    }
+}

@@ -13,16 +13,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct DeckBuilderApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel()
+    @State private var updater = Updater()
 
     var body: some Scene {
         Window("Deck Builder", id: "main") {
             ContentView()
+                .modifier(UpdateAlerts())
                 .environment(model)
+                .environment(updater)
                 .frame(minWidth: 940, minHeight: 600)
         }
         .defaultSize(width: 1320, height: 820)
         .commands {
             SidebarCommands()
+            CommandGroup(after: .appInfo) {
+                Button("Cerca aggiornamenti…") { Task { await updater.check() } }
+                    .disabled(updater.isChecking || updater.isInstalling)
+            }
             CommandGroup(replacing: .newItem) {
                 Button("Nuovo mazzo") { model.newDeck() }
                     .keyboardShortcut("n")
@@ -51,7 +58,7 @@ struct DeckBuilderApp: App {
         }
 
         Settings {
-            SettingsView().environment(model)
+            SettingsView().environment(model).environment(updater)
         }
     }
 }

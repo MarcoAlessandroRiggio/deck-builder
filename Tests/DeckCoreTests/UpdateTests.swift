@@ -1,0 +1,75 @@
+import Foundation
+import Testing
+@testable import DeckCore
+
+@Test func readsTheBuildAndTheZipFromARelease() throws {
+    func release(tag: String, asset: String) throws -> AppUpdate? {
+        try AppUpdate.decode(Data("""
+            {"tag_name":"\(tag)","assets":[{"name":"\(asset)","url":"https://api.github.com/x/assets/1"}]}
+            """.utf8))
+    }
+    let update = try release(tag: "build-12", asset: "DeckBuilder.zip")
+    #expect(update == AppUpdate(build: 12, asset: URL(string: "https://api.github.com/x/assets/1")!))
+    #expect(try release(tag: "v1.0", asset: "DeckBuilder.zip") == nil)
+    #expect(try release(tag: "build-12", asset: "DeckBuilder.dmg") == nil)
+}
+
+@Test func theTokenOnlyGoesToGitHub() throws {
+    let source = UpdateSource(token: "segreto")
+    let request = try source.request(URL(string: "https://api.github.com/a")!, accept: "application/json")
+    #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer segreto")
+    #expect(throws: UpdateError.self) { try source.request(URL(string: "https://example.com/a")!, accept: "*/*") }
+    #expect(throws: UpdateError.self) { try source.request(URL(string: "http://api.github.com/a")!, accept: "*/*") }
+
+    var redirect = request
+    redirect.url = URL(string: "https://objects.example.com/file?firma=1")
+    #expect(DropTokenOnRedirect.redirected(redirect).value(forHTTPHeaderField: "Authorization") == nil)
+}
+
+@Test func installsOnlyANewerCopyOfTheSameApp() throws {
+    let files = FileManager.default
+    let root = files.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? files.removeItem(at: root) }
+
+    func makeApp(in folder: String, build: Int, bundleID: String = "local.test") throws -> URL {
+        let app = root.appending(path: "\(folder)/DeckBuilder.app")
+        let macOS = app.appending(path: "Contents/MacOS")
+        try files.createDirectory(at: macOS, withIntermediateDirectories: true)
+        try files.copyItem(at: URL(filePath: "/usr/bin/true"), to: macOS.appending(path: "DeckBuilder"))
+        let info = ["CFBundleIdentifier": bundleID, "CFBundleVersion": "\(build)", "CFBundleExecutable": "DeckBuilder",
+            "CFBundlePackageType": "APPL"]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: app.appending(path: "Contents/Info.plist"))
+        try run("/usr/bin/codesign", ["--force", "--sign", "-", app.path])
+        return app
+    }
+    func zip(_ app: URL) throws -> URL {
+        let zip = app.deletingLastPathComponent().appending(path: "DeckBuilder.zip")
+        try run("/usr/bin/ditto", ["-c", "-k", "--keepParent", app.path, zip.path])
+        return zip
+    }
+    func run(_ tool: String, _ arguments: [String]) throws {
+        let process = try Process.run(URL(filePath: tool), arguments: arguments)
+        process.waitUntilExit()
+        try #require(process.terminationStatus == 0)
+    }
+    func installedBuild(_ app: URL) throws -> String? {
+        let data = try Data(contentsOf: app.appending(path: "Contents/Info.plist"))
+        let info = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        return info?["CFBundleVersion"] as? String
+    }
+
+    let installed = try makeApp(in: "installata", build: 5)
+    let older = try zip(makeApp(in: "vecchia", build: 4))
+    let other = try zip(makeApp(in: "altra", build: 9, bundleID: "local.altro"))
+    for package in [older, other] {
+        #expect(throws: UpdateError.self) {
+            try UpdateInstaller.install(zip: package, over: installed, bundleID: "local.test", newerThan: 5)
+        }
+    }
+    #expect(try installedBuild(installed) == "5")
+
+    let newer = try zip(makeApp(in: "nuova", build: 6))
+    try UpdateInstaller.install(zip: newer, over: installed, bundleID: "local.test", newerThan: 5)
+    #expect(try installedBuild(installed) == "6")
+}

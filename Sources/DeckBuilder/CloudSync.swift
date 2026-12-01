@@ -3,36 +3,54 @@ import Foundation
 import Security
 import SwiftUI
 
-/// Le chiavi AWS stanno solo nel Portachiavi.
+/// Le chiavi AWS e il token degli aggiornamenti stanno solo nel Portachiavi.
 enum Keychain {
-    private static var query: [String: Any] {
-        [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "local.deckbuilder.aws",
-        kSecAttrAccount as String: "credentials",
-        ]
-    }
+    private static let aws = (service: "local.deckbuilder.aws", account: "credentials")
+    private static let updates = (service: "local.deckbuilder.updates", account: "github-token")
 
     static func load() -> AWSCredentials? {
-        var search = query
-        search[kSecReturnData as String] = true
-        var result: CFTypeRef?
-        guard SecItemCopyMatching(search as CFDictionary, &result) == errSecSuccess, let data = result as? Data
-        else { return nil }
-        return try? JSONDecoder().decode(AWSCredentials.self, from: data)
+        read(aws).flatMap { try? JSONDecoder().decode(AWSCredentials.self, from: $0) }
     }
 
     static func save(_ credentials: AWSCredentials) throws {
-        delete()
-        var item = query
-        item[kSecValueData as String] = try JSONEncoder().encode(credentials)
-        let status = SecItemAdd(item as CFDictionary, nil)
+        try write(JSONEncoder().encode(credentials), to: aws)
+    }
+
+    static func delete() { remove(aws) }
+
+    static func loadUpdateToken() -> String? { read(updates).flatMap { String(data: $0, encoding: .utf8) } }
+    static func saveUpdateToken(_ token: String) throws { try write(Data(token.utf8), to: updates) }
+    static func deleteUpdateToken() { remove(updates) }
+
+    private static func query(_ item: (service: String, account: String)) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: item.service,
+            kSecAttrAccount as String: item.account,
+        ]
+    }
+
+    private static func read(_ item: (service: String, account: String)) -> Data? {
+        var search = query(item)
+        search[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(search as CFDictionary, &result) == errSecSuccess else { return nil }
+        return result as? Data
+    }
+
+    private static func write(_ data: Data, to item: (service: String, account: String)) throws {
+        remove(item)
+        var new = query(item)
+        new[kSecValueData as String] = data
+        let status = SecItemAdd(new as CFDictionary, nil)
         guard status == errSecSuccess else {
             throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
         }
     }
 
-    static func delete() { SecItemDelete(query as CFDictionary) }
+    private static func remove(_ item: (service: String, account: String)) {
+        SecItemDelete(query(item) as CFDictionary)
+    }
 }
 
 extension AppModel {
