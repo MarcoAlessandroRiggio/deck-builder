@@ -44,7 +44,20 @@ In locale il DMG si crea con `./build-app.sh` seguito da `./make-dmg.sh`.
 - **FAQ:** l’API non le fornisce. “Apri le FAQ”, sotto l’anteprima, apre nel browser la pagina della carta su Curiosa; conviene prima selezionare la carta, così l’anteprima non cambia.
 - **Statistiche:** nella sezione Analytics, scegliendo il mazzo. Le note del mazzo sono nel pulsante in alto nell’editor.
 - **Carte:** copia locale dell'[API ufficiale](https://api.sorcerytcg.com/), aggiornata all'avvio se più vecchia di 7 giorni.
-- **Dati:** un file JSON per mazzo in `~/Library/Application Support/DeckBuilder/decks`.
+- **Dati:** un file JSON per mazzo in `~/Library/Application Support/DeckBuilder/decks`, copiato su DynamoDB se colleghi l’account (sotto).
+
+## Sincronizzazione
+
+I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-infra](https://github.com/MarcoAlessandroRiggio/deck-builder-infra). È facoltativa: senza account l’app lavora solo in locale.
+
+1. Crea una chiave di accesso per il tuo utente IAM (console AWS ▸ IAM ▸ Users ▸ `deckbuilder-<nome>` ▸ *Security credentials*).
+2. Nelle Impostazioni (⌘,), sotto *Sincronizzazione*, incolla Access key ID e Secret, poi *Collega*. Restano nel Portachiavi.
+
+- I mazzi sono **personali** finché non scegli *Condividi* dal menu sul mazzo. I condivisi (icona con due persone) li vedono, modificano ed eliminano tutti gli utenti.
+- L’allineamento avviene all’avvio, tornando all’app, pochi secondi dopo una modifica e con ⌘R.
+- Se lo stesso mazzo cambia in due posti, **vince la modifica più recente** e l’altra va persa.
+- Un mazzo eliminato altrove finisce nel Cestino.
+- Dopo un aggiornamento dell’app macOS può chiedere di nuovo il permesso di leggere il Portachiavi.
 
 ## Play Sorcery Online
 
@@ -54,7 +67,7 @@ Non è automatico perché l'[API pubblica](https://playsorceryonline.com/analyti
 
 ## Struttura
 
-- `Sources/DeckCore`: modello, catalogo, liste, statistiche, salvataggio (testato, senza interfaccia).
+- `Sources/DeckCore`: modello, catalogo, liste, statistiche, salvataggio, client AWS e sincronizzazione (testato, senza interfaccia).
 - `Sources/DeckBuilder`: interfaccia SwiftUI.
 
 ## Da fare

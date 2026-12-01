@@ -210,6 +210,7 @@ struct SettingsView: View {
                 Link("Apri il Drive ufficiale", destination: URL(
                     string: "https://drive.google.com/drive/folders/17IrJkRGmIU9fDSTU2JQEU9JlFzb5liLJ")!)
             }
+            CloudSettings()
             Section("Account Play Sorcery Online") {
                 ForEach(model.accounts, id: \.self) { account in
                     LabeledContent(account) {

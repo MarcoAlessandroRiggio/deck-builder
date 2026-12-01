@@ -53,6 +53,8 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
     /// Account -> impronta della lista caricata l'ultima volta.
     public var published: [String: String]
     public var updatedAt: Date
+    /// true se il mazzo è condiviso con gli altri utenti; assente (nil) se è personale.
+    public var shared: Bool?
 
     public init(name: String) {
         id = UUID()

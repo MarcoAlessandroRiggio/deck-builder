@@ -39,6 +39,25 @@ final class AppModel {
     }
     private(set) var imageFolder: URL?
 
+    // MARK: Stato della sincronizzazione (vedi CloudSync.swift)
+
+    /// Utente IAM collegato; nil se la sincronizzazione non è configurata.
+    var cloudUser: String? {
+        didSet { if allowsCloud { UserDefaults.standard.set(cloudUser, forKey: "cloudUser") } }
+    }
+    var cloudError: String?
+    var lastSync: Date?
+    var isCloudSyncing = false
+    /// Falso nelle istanze di prova (DECKBUILDER_DATA).
+    let allowsCloud = ProcessInfo.processInfo.environment["DECKBUILDER_DATA"] == nil
+    @ObservationIgnored var cloudCredentials: AWSCredentials?
+    @ObservationIgnored var pendingSync: Task<Void, Never>?
+    /// Mazzi eliminati qui e non ancora comunicati alla tabella.
+    @ObservationIgnored private(set) var deletions: [UUID: Date] = [:]
+    /// Mazzi il cui file non si legge: la sincronizzazione non deve sovrascriverli.
+    @ObservationIgnored private(set) var unreadableDecks: Set<UUID> = []
+    private var deletionsFile: URL { dataFolder.appending(path: "deletions.json") }
+
     private let dataFolder: URL
     private let storage: DeckStorage
     private var cardsCache: URL { dataFolder.appending(path: "cards.json") }
@@ -56,6 +75,11 @@ final class AppModel {
             errorMessage = "Mazzi non leggibili (lasciati intatti): \(loaded.unreadable.joined(separator: ", "))"
         }
         selection = decks.first.map { .deck($0.id) }
+        unreadableDecks = Set(loaded.unreadable.compactMap { UUID(uuidString: String($0.dropLast(5))) })
+        if let data = try? Data(contentsOf: deletionsFile) {
+            deletions = (try? JSONDecoder().decode([UUID: Date].self, from: data)) ?? [:]
+        }
+        if allowsCloud { cloudUser = UserDefaults.standard.string(forKey: "cloudUser") }
 
         // La cartella scelta nelle Impostazioni, altrimenti quella predefinita nei dati dell'app.
         if let path = UserDefaults.standard.string(forKey: "imageFolder") {
@@ -131,14 +155,16 @@ final class AppModel {
         copy.id = UUID()
         copy.name += " (copia)"
         copy.published = [:]
+        copy.shared = nil
         insert(copy)
     }
 
     func trash(_ deck: Deck) {
         do {
-            try storage.trash(deck)
-            decks.removeAll { $0.id == deck.id }
-            if selection == .deck(deck.id) { selection = decks.first.map { .deck($0.id) } }
+            try remove(deck)
+            deletions[deck.id] = .now
+            saveDeletions()
+            scheduleSync()
         } catch {
             errorMessage = "Impossibile spostare il mazzo nel Cestino: \(error.localizedDescription)"
         }
@@ -161,7 +187,43 @@ final class AppModel {
         }
     }
 
+    private func remove(_ deck: Deck) throws {
+        try storage.trash(deck)
+        decks.removeAll { $0.id == deck.id }
+        if selection == .deck(deck.id) { selection = decks.first.map { .deck($0.id) } }
+    }
+
+    /// Porta in locale il risultato della sincronizzazione, saltando i mazzi cambiati nel frattempo.
+    func apply(_ plan: SyncPlan, snapshot: [UUID: Date]) throws {
+        for deck in plan.downloads where self.deck(deck.id)?.updatedAt == snapshot[deck.id] {
+            // Eliminato mentre si sincronizzava: l'eliminazione è più recente.
+            if snapshot[deck.id] != nil || (deletions[deck.id] ?? .distantPast) < deck.updatedAt {
+                try storage.save(deck)
+                if let i = decks.firstIndex(where: { $0.id == deck.id }) { decks[i] = deck } else { decks.append(deck) }
+            }
+        }
+        for id in plan.removals {
+            if let deck = deck(id), deck.updatedAt == snapshot[id] { try remove(deck) }
+        }
+        if selection == nil { selection = decks.first.map { .deck($0.id) } }
+    }
+
+    func forget(deletions done: [UUID: Date]) {
+        for (id, date) in done where deletions[id] == date { deletions[id] = nil }
+        saveDeletions()
+    }
+
+    private func saveDeletions() {
+        do {
+            try FileManager.default.createDirectory(at: dataFolder, withIntermediateDirectories: true)
+            try JSONEncoder().encode(deletions).write(to: deletionsFile, options: .atomic)
+        } catch {
+            errorMessage = "Salvataggio non riuscito: \(error.localizedDescription)"
+        }
+    }
+
     private func persist(_ deck: Deck) {
+        defer { scheduleSync() }
         do { try storage.save(deck) } catch {
             errorMessage = "Salvataggio non riuscito: \(error.localizedDescription)"
         }

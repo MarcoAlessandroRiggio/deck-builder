@@ -42,6 +42,9 @@ struct DeckBuilderApp: App {
                 }
                 .disabled(model.selectedDeck == nil)
                 Divider()
+                Button("Sincronizza mazzi") { Task { await model.syncDecks() } }
+                    .keyboardShortcut("r")
+                    .disabled(model.cloudUser == nil || model.isCloudSyncing)
                 Button("Aggiorna carte") { Task { await model.syncCards() } }
                     .disabled(model.isSyncing)
             }

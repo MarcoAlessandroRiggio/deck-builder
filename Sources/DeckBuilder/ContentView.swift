@@ -36,6 +36,11 @@ struct ContentView: View {
             case .sampleHand: SampleHandSheet()
             }
         }
+        // All'avvio e tornando all'app si prendono le modifiche fatte altrove.
+        .task { await model.syncDecks() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await model.syncDecks() }
+        }
         .alert("Attenzione", isPresented: Binding(
             get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
         ) {
@@ -62,7 +67,8 @@ struct SidebarView: View {
     }
 
     private func row(_ deck: Deck) -> some View {
-        Label(deck.name, systemImage: "rectangle.stack")
+        Label(deck.name, systemImage: deck.shared == true ? "person.2" : "rectangle.stack")
+            .help(deck.shared == true ? "Mazzo condiviso" : "")
             .tag(SidebarItem.deck(deck.id))
             .contextMenu {
                 Button("Rinomina…") {
@@ -70,6 +76,13 @@ struct SidebarView: View {
                     renaming = deck
                 }
                 Button("Duplica") { model.duplicate(deck) }
+                if deck.shared == true {
+                    Button("Rendi personale (sparisce agli altri)") {
+                        model.update(deck.id, undo: undoManager) { $0.shared = nil }
+                    }
+                } else if model.cloudUser != nil {
+                    Button("Condividi") { model.update(deck.id, undo: undoManager) { $0.shared = true } }
+                }
                 Divider()
                 Button("Sposta nel Cestino…", role: .destructive) { deleting = deck }
             }
@@ -99,6 +112,8 @@ struct SidebarView: View {
         .safeAreaInset(edge: .bottom) {
             if model.isSyncing {
                 ProgressView("Aggiorno le carte…").controlSize(.small).padding(8)
+            } else {
+                SyncStatus()
             }
         }
         .alert("Rinomina mazzo", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
@@ -118,6 +133,8 @@ struct SidebarView: View {
             Button("Sposta nel Cestino", role: .destructive) {
                 if let deck = deleting { model.trash(deck) }
             }
+        } message: {
+            if deleting?.shared == true { Text("Il mazzo è condiviso: sparirà anche agli altri.") }
         }
     }
 }
