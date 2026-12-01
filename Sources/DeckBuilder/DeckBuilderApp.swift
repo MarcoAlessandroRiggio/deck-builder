@@ -21,7 +21,7 @@ struct DeckBuilderApp: App {
                 .modifier(UpdateAlerts())
                 .environment(model)
                 .environment(updater)
-                .frame(minWidth: 940, minHeight: 600)
+                .frame(minWidth: 1100, minHeight: 600)
         }
         .defaultSize(width: 1320, height: 820)
         .commands {

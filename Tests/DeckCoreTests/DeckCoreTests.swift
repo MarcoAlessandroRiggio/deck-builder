@@ -219,11 +219,11 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
     #expect(bolt.pageURL.absoluteString == "https://curiosa.io/cards/lightning_bolt")
 }
 
-@Test func rarityLimitsTheCopiesOutsideTheMaybeboard() {
+@Test func rarityLimitsTheCopiesInTheDeckAndInTheMaybeboardSeparately() {
     var deck = Deck(name: "Limiti")
     deck.add(unique, to: .maybeboard, count: 3)
     #expect(deck.room(for: unique, in: .spellbook) == 1)
-    #expect(deck.room(for: unique, in: .maybeboard) == nil)
+    #expect(deck.room(for: unique, in: .maybeboard) == 0)
     deck.move(deck.entries[0], to: .spellbook, catalog: catalog)
     #expect(deck.count(of: unique.slug, in: .spellbook) == 1)
     #expect(deck.count(of: unique.slug, in: .maybeboard) == 2)
@@ -233,6 +233,16 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
     let within = deck.drag("spellbook/\(unique.slug)", to: .collection, catalog: catalog)
     #expect(!blocked && within && deck.count(of: unique.slug, in: .collection) == 1)
 
+    // Il Maybeboard ha il suo limite: verso di esso si sposta solo ciò che ci sta.
+    var candidates = Deck(name: "Candidate")
+    candidates.add(bolt, count: 3)
+    candidates.add(bolt, to: .maybeboard, count: 3)
+    #expect(candidates.room(for: bolt, in: .maybeboard) == 1)
+    let toMaybeboard = candidates.drag("spellbook/\(bolt.slug)", to: .maybeboard, catalog: catalog)
+    #expect(toMaybeboard)
+    #expect(candidates.count(of: bolt.slug, in: .maybeboard) == 4 && candidates.count(of: bolt.slug, in: .spellbook) == 2)
+    #expect(!candidates.canDrag("spellbook/\(bolt.slug)", to: .maybeboard, catalog: catalog))
+
     var many = card("Grey Wolves")
     many.engine.rules = "Your spellbook may include any number of Grey Wolves."
     #expect(DeckRules.copyLimit(for: many) == nil)
@@ -240,15 +250,20 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
     #expect(DeckRules.copyLimit(for: avatar) == nil)
 }
 
-@Test func atlasAndCollectionTakeSpaceBeforeTheMaybeboard() {
-    func share(_ atlas: Double, _ collection: Double, in available: Double = 600) -> [Double] {
-        let result = ZoneHeights.share(available, atlas: atlas, collection: collection, minimum: 100)
-        return [result.atlas, result.collection, result.maybeboard]
+@Test func theCollectionTakesSpaceBeforeTheMaybeboard() {
+    func share(_ collection: Double, in available: Double = 500) -> [Double] {
+        let result = ZoneHeights.share(available, collection: collection, minimum: 100)
+        return [result.collection, result.maybeboard]
     }
-    #expect(share(250, 150) == [250, 150, 200])  // ci stanno: l'avanzo va al maybeboard
-    #expect(share(900, 150) == [350, 150, 100])  // l'atlas prende ciò che la Collection non usa
-    #expect(share(120, 900) == [120, 380, 100])
-    #expect(share(900, 900) == [250, 250, 100])
-    #expect(share(0, 0) == [100, 100, 400])
-    #expect(share(900, 900, in: 240) == [80, 80, 80])
+    #expect(share(150) == [150, 350])  // ci sta: il resto va al maybeboard
+    #expect(share(900) == [400, 100])  // il maybeboard resta almeno al minimo
+    #expect(share(0) == [100, 400])
+    #expect(share(900, in: 150) == [75, 75])
+}
+
+@Test func sectionsOverflowIntoTheNextColumnOnlyWhenTheyDoNotFit() {
+    #expect(ColumnFlow.fitting([74, 200, 500, 300], capacity: 700) == 2)
+    #expect(ColumnFlow.fitting([74, 200], capacity: 700) == 2)
+    #expect(ColumnFlow.fitting([900, 100], capacity: 700) == 1)  // almeno una, anche se da sola non ci sta
+    #expect(ColumnFlow.fitting([], capacity: 700) == 0)
 }

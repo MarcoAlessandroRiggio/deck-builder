@@ -11,13 +11,16 @@ struct DeckListPane: View {
     @State private var askingTag = false
     @State private var renamingTag: String?
     @State private var tagName = ""
+    @AppStorage("collectionSplit") private var storedSplit = ""
+    @State private var dragStart: Double?
 
     var body: some View {
         // Prima colonna Avatar e Spellbook; seconda Atlas, Collection e Maybeboard, sempre presenti.
         let main = deck.sections(by: grouping, catalog: model.catalog).main
         let sideGrouping = grouping == .tag ? .zone : grouping
         let side = [Zone.atlas, .collection, .maybeboard].map { zone in
-            (zone: zone, groups: deck.groups(in: [zone], by: sideGrouping, catalog: model.catalog))
+            let groups = deck.groups(in: [zone], by: sideGrouping, catalog: model.catalog)
+            return (zone: zone, groups: zone == .maybeboard ? separatedByKind(groups) : groups)
         }
         let items = (main + side.flatMap(\.groups)).flatMap(\.items)
 
@@ -31,12 +34,23 @@ struct DeckListPane: View {
                     Button("Aggiungi carte") { model.sheet = .addCards }.buttonStyle(.borderedProminent)
                 }
             } else {
-                HSplitView {
-                    column(main, all: items, empty: "Trascina qui le carte dello Spellbook")
-                        .zoneDrop(.spellbook, deck: deck)
-                        .frame(minWidth: 240, maxWidth: .infinity, maxHeight: .infinity)
-                    sideColumn(side, all: items)
-                        .frame(minWidth: 240, maxWidth: .infinity, maxHeight: .infinity)
+                // Tre colonne: Spellbook, Atlas, e Collection sopra Maybeboard. Se lo Spellbook non sta
+                // nella prima, le sezioni che avanzano passano in cima alla seconda, sopra l'Atlas.
+                GeometryReader { geometry in
+                    let height = geometry.size.height
+                    let fit = ColumnFlow.fitting(main.map(Self.sectionHeight), capacity: height - 16)
+                    HSplitView {
+                        column(Array(main.prefix(fit)), all: items, empty: "Trascina qui le carte dello Spellbook")
+                            .zoneDrop(.spellbook, deck: deck)
+                            .frame(minWidth: 200, idealWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
+                        atlasColumn(
+                            spill: Array(main.dropFirst(fit)), atlas: side[0].groups, all: items, height: height
+                        )
+                        .frame(minWidth: 200, idealWidth: 300, maxWidth: .infinity, maxHeight: .infinity)
+                        outsideColumn(Array(side.dropFirst()), all: items)
+                            .frame(minWidth: 200, idealWidth: 300, maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .frame(width: geometry.size.width, height: height)
                 }
             }
         }
@@ -104,24 +118,85 @@ struct DeckListPane: View {
         }
     }
 
-    /// La seconda colonna: le altezze seguono il contenuto, con la precedenza ad Atlas e Collection.
-    private func sideColumn(
-        _ side: [(zone: Zone, groups: [DeckGroup])], all items: [DeckGroup.Item]
+    /// Il Maybeboard raccoglie carte di ogni tipo: spell e siti stanno in due sezioni.
+    private func separatedByKind(_ groups: [DeckGroup]) -> [DeckGroup] {
+        let items = groups.flatMap(\.items)
+        let sites = items.filter { $0.card.map { Zone.natural(for: $0) == .atlas } == true }
+        let spells = items.filter { item in !sites.contains { $0.id == item.id } }
+        return [("Spell", spells), ("Site", sites)].filter { !$0.1.isEmpty }.map { DeckGroup(title: $0.0, items: $0.1) }
+    }
+
+    /// Altezza di una sezione dell'elenco: intestazione, spazi e righe.
+    private static func sectionHeight(_ group: DeckGroup) -> Double { 50 + 26 * Double(group.items.count) }
+
+    /// La seconda colonna: l'Atlas e, sopra, le sezioni dello Spellbook che non stanno nella prima.
+    private func atlasColumn(
+        spill: [DeckGroup], atlas: [DeckGroup], all items: [DeckGroup.Item], height: Double
+    ) -> some View {
+        VStack(spacing: 0) {
+            if !spill.isEmpty {
+                let wanted = spill.reduce(16) { $0 + Self.sectionHeight($1) }
+                column(spill, all: items, empty: "")
+                    .zoneDrop(.spellbook, deck: deck)
+                    .frame(height: min(wanted, max(height - 140, 0)))
+                Divider()
+            }
+            zoneArea(.atlas, atlas, all: items)
+        }
+    }
+
+    private static let handleHeight: Double = 7
+    private static let minimumHeight: Double = 48
+
+    /// La terza colonna: Collection sopra Maybeboard. Le altezze seguono il contenuto, con la precedenza
+    /// alla Collection, finché non si trascina la linea in mezzo (doppio clic per tornare).
+    private func outsideColumn(
+        _ areas: [(zone: Zone, groups: [DeckGroup])], all items: [DeckGroup.Item]
     ) -> some View {
         GeometryReader { geometry in
-            let heights = ZoneHeights.share(
-                geometry.size.height - 2,  // le due linee di separazione
-                atlas: wantedHeight(.atlas, side[0].groups),
-                collection: wantedHeight(.collection, side[1].groups),
-                minimum: 90)
+            let available = geometry.size.height - Self.handleHeight
+            let collection = collectionHeight(available, wanted: wantedHeight(.collection, areas[0].groups))
             VStack(spacing: 0) {
-                zoneArea(.atlas, side[0].groups, all: items).frame(height: heights.atlas)
-                Divider()
-                zoneArea(.collection, side[1].groups, all: items).frame(height: heights.collection)
-                Divider()
-                zoneArea(.maybeboard, side[2].groups, all: items).frame(height: heights.maybeboard)
+                zoneArea(.collection, areas[0].groups, all: items).frame(height: collection)
+                handle(available: available, collection: collection)
+                zoneArea(.maybeboard, areas[1].groups, all: items).frame(height: available - collection)
             }
         }
+    }
+
+    /// Posizione scelta a mano, come frazione dell'altezza (così segue la finestra); nil = automatica.
+    private var manualSplit: Double? {
+        Double(storedSplit).flatMap { 0 < $0 && $0 < 1 ? $0 : nil }
+    }
+
+    private func collectionHeight(_ available: Double, wanted: Double) -> Double {
+        let floor = min(Self.minimumHeight, available / 2)
+        guard let split = manualSplit else {
+            return ZoneHeights.share(available, collection: wanted, minimum: 90).collection
+        }
+        return min(max(split * available, floor), available - floor)
+    }
+
+    /// Linea di separazione che si trascina.
+    private func handle(available: Double, collection: Double) -> some View {
+        Divider()
+            .frame(height: Self.handleHeight)
+            .frame(maxWidth: .infinity)
+            .contentShape(.rect)
+            .pointerStyle(.rowResize)
+            .help("Trascina per ridimensionare; doppio clic per l’altezza automatica")
+            .onTapGesture(count: 2) { storedSplit = "" }
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { drag in
+                        // Il punto di partenza si fissa una volta: la maniglia si muove con il trascinamento.
+                        let start = dragStart ?? collection
+                        dragStart = start
+                        let floor = min(Self.minimumHeight, available / 2)
+                        let height = min(max(start + drag.translation.height, floor), available - floor)
+                        storedSplit = "\(height / available)"
+                    }
+                    .onEnded { _ in dragStart = nil })
     }
 
     /// Altezza che serve a un riquadro per mostrare tutto senza scorrere.

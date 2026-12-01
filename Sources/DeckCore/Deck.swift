@@ -78,16 +78,21 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
     }
 
     /// Quante copie si possono ancora mettere nella zona secondo la rarità; nil se non c'è limite.
-    /// Il Maybeboard è fuori dal mazzo: non ha limiti e non conta.
+    /// Il limite vale per le copie del mazzo (Spellbook, Atlas e Collection insieme) e, a parte,
+    /// per quelle del Maybeboard.
     public func room(for card: Card, in zone: Zone) -> Int? {
-        guard zone != .maybeboard, let limit = DeckRules.copyLimit(for: card) else { return nil }
-        let used = entries.filter { $0.card == card.slug && $0.zone != .maybeboard }.reduce(0) { $0 + $1.count }
+        guard let limit = DeckRules.copyLimit(for: card) else { return nil }
+        let outside = zone == .maybeboard
+        let used = entries.filter { $0.card == card.slug && ($0.zone == .maybeboard) == outside }
+            .reduce(0) { $0 + $1.count }
         return max(0, limit - used)
     }
 
     /// Quante delle `copies` possono passare da una zona all'altra. Fra zone del mazzo il totale non cambia.
     private func movable(_ copies: Int, of slug: String, from: Zone, to: Zone, catalog: CardCatalog) -> Int {
-        guard from == .maybeboard, let card = catalog[slug], let room = room(for: card, in: to) else { return copies }
+        guard (from == .maybeboard) != (to == .maybeboard), let card = catalog[slug],
+            let room = room(for: card, in: to)
+        else { return copies }
         return min(copies, room)
     }
 
@@ -112,7 +117,7 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         }
     }
 
-    /// Sposta tutte le copie; dal Maybeboard solo quelle che il limite consente.
+    /// Sposta tutte le copie; da e verso il Maybeboard solo quelle che il limite consente.
     public mutating func move(_ entry: DeckEntry, to zone: Zone, catalog: CardCatalog) {
         guard entry.zone != zone else { return }
         let moved = movable(entry.count, of: entry.card, from: entry.zone, to: zone, catalog: catalog)

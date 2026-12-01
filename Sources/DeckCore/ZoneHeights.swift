@@ -1,29 +1,27 @@
-/// Altezze dei riquadri Atlas, Collection e Maybeboard nella colonna destra dell'elenco.
+/// Altezze di Collection e Maybeboard, impilati nella terza colonna dell'elenco.
 public enum ZoneHeights {
-    /// Atlas e Collection hanno la precedenza e, se lo spazio non basta, se lo dividono alla pari
-    /// (chi ne chiede meno cede l'avanzo all'altro). Il Maybeboard prende quello che resta.
-    /// Nessun riquadro scende sotto `minimum`, finché c'è posto per tutti e tre.
+    /// La Collection ha la precedenza: prende ciò che le serve e il Maybeboard il resto,
+    /// ma nessuno dei due scende sotto `minimum`, finché c'è posto per tutti e due.
     public static func share(
-        _ available: Double, atlas: Double, collection: Double, minimum: Double
-    ) -> (atlas: Double, collection: Double, maybeboard: Double) {
-        let rest = available - 3 * minimum
-        guard rest > 0 else {
-            let third = max(0, available / 3)
-            return (third, third, third)
+        _ available: Double, collection: Double, minimum: Double
+    ) -> (collection: Double, maybeboard: Double) {
+        guard available > 2 * minimum else { return (max(0, available / 2), max(0, available / 2)) }
+        let height = min(max(collection, minimum), available - minimum)
+        return (height, available - height)
+    }
+}
+
+/// Sezioni dello Spellbook distribuite fra la prima colonna e la seconda.
+public enum ColumnFlow {
+    /// Quante sezioni, a partire dalla prima, stanno in `capacity` senza scorrere; almeno una.
+    public static func fitting(_ heights: [Double], capacity: Double) -> Int {
+        var used = 0.0
+        var count = 0
+        for height in heights {
+            if count > 0, used + height > capacity { break }
+            used += height
+            count += 1
         }
-        let first = max(0, atlas - minimum)
-        let second = max(0, collection - minimum)
-        var extra = (first, second)
-        if first + second > rest {
-            let half = rest / 2
-            if first <= half {
-                extra = (first, rest - first)
-            } else if second <= half {
-                extra = (rest - second, second)
-            } else {
-                extra = (half, half)
-            }
-        }
-        return (minimum + extra.0, minimum + extra.1, minimum + rest - extra.0 - extra.1)
+        return count
     }
 }
