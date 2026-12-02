@@ -1,0 +1,99 @@
+import Foundation
+import Testing
+@testable import DeckCore
+
+private func folder() -> URL {
+    FileManager.default.temporaryDirectory.appending(path: "library-\(UUID())")
+}
+
+@MainActor @Test func editsAreSavedAndSurviveAReload() {
+    let root = folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let library = DeckLibrary(folder: root)
+    var deck = Deck(name: "Fuoco")
+    deck.addTag("Rimozioni")
+    library.insert(deck)
+    library.update(deck.id) { $0.name = "Fuoco 2" }
+
+    let reloaded = DeckLibrary(folder: root)
+    #expect(reloaded.decks.map(\.name) == ["Fuoco 2"])
+    #expect(reloaded.decks.first?.tags == ["Rimozioni"])
+}
+
+@MainActor @Test func aChangeThatChangesNothingIsNotSavedOrReported() {
+    let library = DeckLibrary(folder: folder())
+    let deck = Deck(name: "A")
+    library.insert(deck)
+    var changes = 0
+    library.didChange = { changes += 1 }
+    library.update(deck.id) { _ in }
+    library.update(UUID()) { $0.name = "x" }
+    #expect(changes == 0)
+    library.update(deck.id) { $0.notes = "n" }
+    #expect(changes == 1)
+}
+
+@MainActor @Test func undoRestoresThePreviousDeck() {
+    let library = DeckLibrary(folder: folder())
+    let undo = UndoManager()
+    undo.groupsByEvent = false
+    let deck = Deck(name: "Prima")
+    library.insert(deck)
+    undo.beginUndoGrouping()
+    library.update(deck.id, undo: undo) { $0.name = "Dopo" }
+    undo.endUndoGrouping()
+    #expect(library.deck(deck.id)?.name == "Dopo")
+    undo.undo()
+    #expect(library.deck(deck.id)?.name == "Prima")
+}
+
+@MainActor @Test func deletingRemovesTheFileAndRemembersTheDeletion() {
+    let root = folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let library = DeckLibrary(folder: root)
+    let deck = Deck(name: "Da eliminare")
+    library.insert(deck)
+    library.trash(deck)
+    #expect(library.decks.isEmpty)
+    #expect(library.deletions[deck.id] != nil)
+
+    let reloaded = DeckLibrary(folder: root)
+    #expect(reloaded.decks.isEmpty)
+    #expect(reloaded.deletions[deck.id] != nil)
+}
+
+@MainActor @Test func duplicatingCreatesAnIndependentPersonalCopy() {
+    let library = DeckLibrary(folder: folder())
+    var deck = Deck(name: "Base")
+    deck.shared = true
+    deck.published = ["Bar": "x"]
+    library.insert(deck)
+    let copy = library.duplicate(deck)
+    #expect(copy.id != deck.id)
+    #expect(copy.name == "Base (copia)")
+    #expect(copy.shared == nil && copy.published.isEmpty)
+    #expect(library.decks.count == 2)
+}
+
+@MainActor @Test func unreadableFilesAreLeftAloneAndReported() throws {
+    let root = folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let decks = root.appending(path: "decks")
+    try FileManager.default.createDirectory(at: decks, withIntermediateDirectories: true)
+    let id = UUID()
+    try Data("non è json".utf8).write(to: decks.appending(path: "\(id.uuidString).json"))
+    let library = DeckLibrary(folder: root)
+    #expect(library.decks.isEmpty)
+    #expect(library.unreadable == [id])
+    #expect(library.errorMessage != nil)
+}
+
+@MainActor @Test func theSyncPlanDownloadsNewDecksAndSkipsDeletedOnes() throws {
+    let library = DeckLibrary(folder: folder())
+    let remoteDeck = Deck(name: "Remoto")
+    let item = try RemoteDeck(deck: remoteDeck, partition: RemoteDeck.sharedPartition)
+    let plan = try SyncPlan(local: [], deletions: [:], remote: [item], user: "u")
+    try library.apply(plan, snapshot: [:])
+    #expect(library.decks.map(\.name) == ["Remoto"])
+    #expect(library.deck(remoteDeck.id)?.shared == true)
+}

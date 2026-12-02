@@ -8,7 +8,7 @@ public struct DeckStorage: Sendable {
         self.folder = folder
     }
 
-    private func url(for id: UUID) -> URL { folder.appending(path: "\(id.uuidString).json") }
+    public func url(for id: UUID) -> URL { folder.appending(path: "\(id.uuidString).json") }
 
     /// `unreadable` elenca i file che non si riescono a leggere; non vengono toccati.
     public func load() -> (decks: [Deck], unreadable: [String]) {
