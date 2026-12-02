@@ -48,7 +48,8 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `DeckStorage.swift` | un file JSON per mazzo |
 | `DeckSync.swift`, `AWS.swift` | piano di sincronizzazione con DynamoDB; firma SigV4, STS e DynamoDB senza SDK |
 | `Update.swift` | `UpdateSource` (release GitHub e download), `DropTokenOnRedirect`, `UpdateInstaller` |
-| `ImageIndex.swift` | indice delle immagini scaricate dal Drive |
+| `ImageIndex.swift` | indice delle immagini della cartella locale (Drive) |
+| `RemoteImages.swift` | indirizzi delle immagini nel repo `sorcery-tcg-cards-db` (tabella set → cartella/prefisso) e `RemoteImageStore`, scaricamento su richiesta con cache su disco |
 | `ZoneHeights.swift`, `ViewLogic.swift` | altezze e colonne; decisioni delle schermate: `CollapsedGroups`, `TagDestination`, `Selection`, `Names`, `PublishStatus`, `SyncPlan.downloadsToApply/removalsToApply`, `Deck.searchAdjust`, `gallerySections` |
 
 ### DeckBuilder
@@ -81,6 +82,8 @@ un mazzo passa da `AppModel.update(_:undo:_:)`, che salva, registra l'annullamen
 - **Nessuna dipendenza esterna** nel `Package.swift`: AWS (SigV4, STS, DynamoDB) è scritto a mano. Non aggiungerne.
 
 ## Vincoli da non aggirare
+
+- **Immagini scaricate**: vengono dal repo `doppiam/sorcery-tcg-cards-db` (di un amico del proprietario, che ne è contributor), che a sua volta copia il Drive ufficiale. Non ha licenza: va bene per 2–3 persone, non per una distribuzione pubblica. L'indirizzo base è `RemoteImages.defaultBase`; un nuovo set va aggiunto alla tabella in `RemoteImages.swift`. Non scaricare in blocco.
 
 - **Curiosa (sorcerytcg.com)**: i termini vietano l'accesso automatico. L'utente ha accettato solo l'import da link:
   la pagina pubblica `/decks/{id}` incollata, **una richiesta per import**. Niente `/api/` (robots.txt lo vieta),

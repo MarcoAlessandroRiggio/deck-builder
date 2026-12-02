@@ -68,7 +68,7 @@ struct DeckListPane: View {
         .onExitCommand { selected = [] }
         .onDisappear { model.pinnedSlug = nil }
         .alert("Nuovo tag", isPresented: $askingTag) {
-            TextField("Es. Rimozioni", text: $tagName)
+            TextField("Es. Rimozioni", text: $tagName).accessibilityLabel("Nome del tag")
             Button("Annulla", role: .cancel) {}
             Button("Aggiungi") {
                 let tag = tagName.trimmingCharacters(in: .whitespaces)
@@ -78,7 +78,7 @@ struct DeckListPane: View {
         .alert("Rinomina tag", isPresented: Binding(
             get: { renamingTag != nil }, set: { if !$0 { renamingTag = nil } })
         ) {
-            TextField("Nome", text: $tagName)
+            TextField("Nome", text: $tagName).accessibilityLabel("Nuovo nome del tag")
             Button("Annulla", role: .cancel) {}
             Button("Rinomina") {
                 if let old = renamingTag { change { $0.renameTag(old, to: tagName) } }
@@ -257,6 +257,8 @@ struct DeckListPane: View {
             .labelsHidden()
             .controlSize(.small)
             .disabled(item.entry.zone == .avatar)
+            .accessibilityLabel("Copie di \(item.name)")
+            .accessibilityValue("\(item.entry.count)")
             if let card = item.card {
                 Text(card.name).lineLimit(1)
             } else {

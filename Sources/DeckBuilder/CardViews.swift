@@ -112,10 +112,23 @@ struct CardImage: View {
     let card: Card
     var maxPixels = 760
     @Environment(AppModel.self) private var model
+    @AppStorage("remoteImages") private var downloads = true
     @State private var image: NSImage?
 
+    /// Cosa serve a caricare l'immagine: se cambia, si ricarica.
+    private struct Request: Hashable {
+        var local: URL?
+        var downloads: Bool
+        var slug: String
+        var maxPixels: Int
+    }
+
+    /// Fino a questa misura basta la miniatura (300 px); oltre serve l'immagine intera.
+    private static let thumbnailLimit = 450
+
     var body: some View {
-        let url = model.images.url(for: card)
+        let local = model.images.url(for: card)
+        let request = Request(local: local, downloads: downloads, slug: card.slug, maxPixels: maxPixels)
         Group {
             if let image {
                 Image(nsImage: image).resizable().scaledToFit()
@@ -135,8 +148,16 @@ struct CardImage: View {
         }
         .clipShape(.rect(cornerRadius: 10))
         .accessibilityLabel(card.name)
-        .task(id: url) {
-            guard let url else {
+        .task(id: request) {
+            // La cartella locale ha la precedenza; altrimenti si scarica (e si tiene su disco).
+            var found = local
+            if found == nil, downloads {
+                let small = RemoteImages().urls(for: card, size: .thumbnail)
+                let full = RemoteImages().urls(for: card, size: .full)
+                found = await model.remoteImages.file(
+                    for: maxPixels <= Self.thumbnailLimit ? small + full : full + small)
+            }
+            guard let url = found else {
                 image = nil
                 return
             }

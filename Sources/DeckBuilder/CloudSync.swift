@@ -162,8 +162,8 @@ struct CloudSettings: View {
                         .help("Toglie le chiavi da questo Mac. I mazzi restano, qui e in tabella.")
                 }
             } else {
-                TextField("Access key ID", text: $accessKeyID)
-                SecureField("Secret access key", text: $secret)
+                TextField("Access key ID", text: $accessKeyID).accessibilityLabel("Access key ID")
+                SecureField("Secret access key", text: $secret).accessibilityLabel("Secret access key")
                 HStack {
                     Button("Collega", action: connect)
                         .disabled(connecting || accessKeyID.isEmpty || secret.isEmpty || !model.allowsCloud)

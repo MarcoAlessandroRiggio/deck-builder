@@ -105,6 +105,10 @@ struct SidebarView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(group.title)
+                    .accessibilityValue(collapsed.contains(group.id) ? "chiuso" : "aperto")
+                    .accessibilityHint("Mostra o nasconde i mazzi del gruppo")
+                    .accessibilityAddTraits(.isHeader)
                 }
             }
             Section("Strumenti") {
@@ -128,7 +132,7 @@ struct SidebarView: View {
             }
         }
         .alert("Rinomina mazzo", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField("Nome", text: $newName)
+            TextField("Nome", text: $newName).accessibilityLabel("Nome del mazzo")
             Button("Annulla", role: .cancel) {}
             Button("Rinomina") {
                 let name = newName.trimmingCharacters(in: .whitespaces)

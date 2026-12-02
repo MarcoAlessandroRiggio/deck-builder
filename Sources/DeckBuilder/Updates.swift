@@ -149,6 +149,7 @@ struct UpdateSettings: View {
     @Environment(Updater.self) private var updater
     @State private var token = ""
     @State private var saving = false
+    @State private var confirmingRemoval = false
 
     var body: some View {
         Section("Aggiornamenti") {
@@ -157,10 +158,17 @@ struct UpdateSettings: View {
                 HStack {
                     Button("Cerca aggiornamenti") { Task { await updater.check() } }.disabled(updater.isChecking)
                     Spacer()
-                    Button("Rimuovi token") { updater.removeToken() }
+                    Button("Rimuovi token", role: .destructive) { confirmingRemoval = true }
+                        .confirmationDialog(
+                            "Rimuovere il token?", isPresented: $confirmingRemoval, titleVisibility: .visible
+                        ) {
+                            Button("Rimuovi token", role: .destructive) { updater.removeToken() }
+                        } message: {
+                            Text("Senza token l'app non cerca più aggiornamenti, finché non lo inserisci di nuovo.")
+                        }
                 }
             } else {
-                SecureField("Token GitHub", text: $token)
+                SecureField("Token GitHub", text: $token).accessibilityLabel("Token GitHub")
                 HStack {
                     Button("Salva") {
                         saving = true

@@ -54,6 +54,7 @@ struct CardSearchSheet: View {
     private func header(_ results: [Card]) -> some View {
         VStack(spacing: 10) {
             TextField("Cerca carta, testo, sottotipo", text: $filter.text)
+                .accessibilityLabel("Cerca carta")
                 .textFieldStyle(.roundedBorder)
                 .controlSize(.large)
                 .focused($searching)

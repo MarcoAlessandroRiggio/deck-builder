@@ -61,6 +61,8 @@ final class AppModel {
     private var deletionsFile: URL { dataFolder.appending(path: "deletions.json") }
 
     private let dataFolder: URL
+    /// Immagini scaricate al primo bisogno, quando non ci sono nella cartella locale.
+    let remoteImages: RemoteImageStore
     private let storage: DeckStorage
     private var cardsCache: URL { dataFolder.appending(path: "cards.json") }
 
@@ -69,6 +71,7 @@ final class AppModel {
         dataFolder = ProcessInfo.processInfo.environment["DECKBUILDER_DATA"].map { URL(filePath: $0) }
             ?? URL.applicationSupportDirectory.appending(path: "DeckBuilder")
         storage = DeckStorage(folder: dataFolder.appending(path: "decks"))
+        remoteImages = RemoteImageStore(folder: dataFolder.appending(path: "image-cache"))
         accounts = UserDefaults.standard.stringArray(forKey: "accounts") ?? []
 
         let loaded = storage.load()

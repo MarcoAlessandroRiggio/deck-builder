@@ -23,7 +23,9 @@ struct ImportSheet: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             TextField(link == nil ? "Nome del mazzo" : "Nome del mazzo (vuoto: quello di Curiosa)", text: $name)
+                .accessibilityLabel("Nome del mazzo")
             TextEditor(text: $text)
+                .accessibilityLabel("Link o lista da importare")
                 .font(.body.monospaced())
                 .frame(height: 260)
                 .border(.separator)
@@ -193,6 +195,8 @@ struct SampleHandSheet: View {
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var newAccount = ""
+    @AppStorage("remoteImages") private var downloadImages = true
+    @State private var cacheSize = 0
 
     var body: some View {
         Form {
@@ -207,6 +211,19 @@ struct SettingsView: View {
                 Button("Scegli cartella…") { model.chooseImageFolder() }
                 Link("Apri il Drive ufficiale", destination: URL(
                     string: "https://drive.google.com/drive/folders/17IrJkRGmIU9fDSTU2JQEU9JlFzb5liLJ")!)
+                Toggle("Scarica le immagini mancanti", isOn: $downloadImages)
+                Text("Quelle che non trovi nella cartella si scaricano da internet al primo uso (repository sorcery-tcg-cards-db) e restano su disco.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if downloadImages || cacheSize > 0 {
+                    LabeledContent("Immagini scaricate", value: cacheSize.formatted(.byteCount(style: .file)))
+                    Button("Elimina le immagini scaricate") {
+                        Task {
+                            await model.remoteImages.clear()
+                            cacheSize = await model.remoteImages.size()
+                        }
+                    }
+                    .disabled(cacheSize == 0)
+                }
             }
             CloudSettings()
             UpdateSettings()
@@ -214,17 +231,19 @@ struct SettingsView: View {
                 ForEach(model.accounts, id: \.self) { account in
                     LabeledContent(account) {
                         Button("Rimuovi") { model.accounts.removeAll { $0 == account } }
+                            .accessibilityLabel("Rimuovi l'account \(account)")
                     }
                 }
                 HStack {
-                    TextField("Nome account", text: $newAccount).onSubmit(addAccount)
+                    TextField("Nome account", text: $newAccount).onSubmit(addAccount).accessibilityLabel("Nome account")
                     Button("Aggiungi", action: addAccount)
                 }
                 Text("Solo un'etichetta: non servono password né chiavi.").font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 520)
+        .task { cacheSize = await model.remoteImages.size() }
+        .frame(width: 460, height: 760)
     }
 
     private func addAccount() {

@@ -1,4 +1,5 @@
 import AppKit
+import DeckCore
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -26,6 +27,7 @@ struct DeckBuilderApp: App {
         .defaultSize(width: 1320, height: 820)
         .commands {
             SidebarCommands()
+            ViewCommands(model: model)
             CommandGroup(after: .appInfo) {
                 Button("Cerca aggiornamenti…") { Task { await updater.check() } }
                     .disabled(updater.isChecking || updater.isInstalling)
@@ -59,6 +61,35 @@ struct DeckBuilderApp: App {
 
         Settings {
             SettingsView().environment(model).environment(updater)
+        }
+    }
+}
+
+/// Le scelte della barra degli strumenti del mazzo, anche nel menu Vista. Leggono le stesse preferenze
+/// dell'editor (`@AppStorage`), quindi restano allineate.
+struct ViewCommands: Commands {
+    let model: AppModel
+    @AppStorage("grouping") private var grouping: Grouping = .type
+    @AppStorage("showInspector") private var showInspector = true
+    @AppStorage("deckViewMode") private var viewMode = DeckViewMode.list
+
+    var body: some Commands {
+        CommandGroup(before: .sidebar) {
+            Group {
+                Picker("Vista del mazzo", selection: $viewMode) {
+                    Text("Elenco").tag(DeckViewMode.list)
+                    Text("Immagini").tag(DeckViewMode.gallery)
+                }
+                .pickerStyle(.inline)
+                Picker("Raggruppa per", selection: $grouping) {
+                    ForEach(Grouping.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.menu)
+                Toggle("Anteprima carta", isOn: $showInspector)
+                    .keyboardShortcut("i", modifiers: [.command, .option])
+            }
+            .disabled(model.selectedDeck == nil)
+            Divider()
         }
     }
 }
