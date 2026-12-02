@@ -168,7 +168,9 @@ struct UpdateSettings: View {
                         }
                 }
             } else {
-                SecureField("Token GitHub", text: $token).accessibilityLabel("Token GitHub")
+                SecureField("Token GitHub", text: $token)
+                    .textContentType(.password)
+                    .accessibilityLabel("Token GitHub")
                 HStack {
                     Button("Salva") {
                         saving = true
@@ -181,7 +183,7 @@ struct UpdateSettings: View {
                     .disabled(saving || token.isEmpty)
                     if saving { ProgressView().controlSize(.small) }
                 }
-                Text("Token di sola lettura sul repository, conservato nel Portachiavi.")
+                Text("Token di sola lettura sul repository, conservato nel Portachiavi. Puoi salvarlo nelle Password e sceglierlo da lì: tasto destro sul campo ▸ Password.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

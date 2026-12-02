@@ -39,6 +39,7 @@ Il repository è privato, quindi serve un token GitHub da inserire una volta in 
 1. Lo crea il proprietario del repository: GitHub ▸ *Settings ▸ Developer settings ▸ Fine-grained tokens*.
 2. *Only select repositories*: `deck-builder`. Permessi: solo *Contents: Read-only*.
 3. Va passato all’amico con un gestore di password. Alla scadenza se ne crea uno nuovo.
+4. Chi lo riceve può salvarlo nelle Password di Apple e sceglierlo da lì nel campo (tasto destro ▸ Password), senza incollarlo ogni volta. Serve solo sul Mac: l'app per iPhone non si aggiorna da GitHub.
 
 L’app non è firmata con un certificato Apple: dopo un aggiornamento macOS può richiedere di nuovo il permesso di leggere il Portachiavi.
 
@@ -63,7 +64,7 @@ L’app non è firmata con un certificato Apple: dopo un aggiornamento macOS pu�
 I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-infra](https://github.com/MarcoAlessandroRiggio/deck-builder-infra). È facoltativa: senza account l’app lavora solo in locale.
 
 1. Crea una chiave di accesso per il tuo utente IAM (console AWS ▸ IAM ▸ Users ▸ `deckbuilder-<nome>` ▸ *Security credentials*).
-2. Nelle Impostazioni (⌘,), sotto *Sincronizzazione*, incolla Access key ID e Secret, poi *Collega*. Restano nel Portachiavi.
+2. Nelle Impostazioni (⌘,), sotto *Sincronizzazione*, incolla Access key ID e Secret (o sceglile dalle Password di Apple, se le hai salvate lì con l'Access key ID come nome utente), poi *Collega*. Restano nel Portachiavi.
 
 - I mazzi sono **personali** finché non scegli *Condividi* dal menu sul mazzo. I condivisi (icona con due persone) li vedono, modificano ed eliminano tutti gli utenti.
 - L’allineamento avviene all’avvio, tornando all’app, pochi secondi dopo una modifica e con ⌘R.

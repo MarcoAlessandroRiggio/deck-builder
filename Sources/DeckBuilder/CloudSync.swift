@@ -162,15 +162,19 @@ struct CloudSettings: View {
                         .help("Toglie le chiavi da questo Mac. I mazzi restano, qui e in tabella.")
                 }
             } else {
-                TextField("Access key ID", text: $accessKeyID).accessibilityLabel("Access key ID")
-                SecureField("Secret access key", text: $secret).accessibilityLabel("Secret access key")
+                TextField("Access key ID", text: $accessKeyID)
+                    .textContentType(.username)
+                    .accessibilityLabel("Access key ID")
+                SecureField("Secret access key", text: $secret)
+                    .textContentType(.password)
+                    .accessibilityLabel("Secret access key")
                 HStack {
                     Button("Collega", action: connect)
                         .disabled(connecting || accessKeyID.isEmpty || secret.isEmpty || !model.allowsCloud)
                     if connecting { ProgressView().controlSize(.small) }
                 }
                 if !failure.isEmpty { Text(failure).font(.caption).foregroundStyle(.red) }
-                Text("Le chiavi del tuo utente IAM restano nel Portachiavi di questo Mac.")
+                Text("Le chiavi del tuo utente IAM restano nel Portachiavi di questo Mac. Puoi salvarle nelle Password (nome utente = Access key ID) e sceglierle da lì.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
