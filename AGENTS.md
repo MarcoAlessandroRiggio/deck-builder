@@ -78,6 +78,10 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
 - Solo in Debug, per provare senza toccare lo schermo: variabili d'ambiente `PHONE_DATA` (cartella dati; disattiva
   anche la sincronizzazione), `PHONE_OPEN` (nome mazzo), `PHONE_ZONE`, `PHONE_VIEW=gallery|list`, `PHONE_SEARCH`,
   `PHONE_CARD` (slug della carta), `PHONE_SETTINGS`. Con `simctl`: prefisso `SIMCTL_CHILD_`.
+- Rinnovo della firma gratuita (7 giorni): `iPhone/scripts/reinstall.sh` (compila e installa con `devicectl`, solo se
+  l'ultima installazione ha più di `MAX_AGE_DAYS`) e `install-agent.sh` (agente `launchd` ogni 6 ore). Stato in
+  `~/Library/Application Support/DeckBuilderPhone`, log in `~/Library/Logs/DeckBuilderPhone`. Non toccare l'agente
+  dell'utente senza che lo chieda.
 - L'app Mac non usa ancora `DeckLibrary`: ha la sua copia in `AppModel`. Da unificare quando conviene.
 - Non verificato a mano: tocchi, swipe e tastiera (gli strumenti non li simulano); i test coprono la logica.
 

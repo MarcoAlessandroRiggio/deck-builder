@@ -72,6 +72,8 @@ Non è distribuita: ognuno la compila e la installa dal proprio Mac, con un Appl
 
 Con l'account gratuito l'app **scade dopo 7 giorni**: va reinstallata. Non ha aggiornamenti automatici.
 
+**Rinnovo automatico dal Mac.** Dopo la prima installazione con il cavo, in Xcode (*Window ▸ Devices and Simulators*) spunta *Connect via network* per il telefono. Poi lancia una volta `./iPhone/scripts/install-agent.sh`: ogni 6 ore (e ad ogni accesso) il Mac guarda se l'ultima installazione ha più di 4 giorni e, se l'iPhone è raggiungibile (stessa rete Wi-Fi, sbloccato o in carica), ricompila e reinstalla, ripartendo dai 7 giorni. Se il telefono non si trova e la firma sta per scadere (5 giorni) arriva una notifica sul Mac. `FORCE=1 ./iPhone/scripts/reinstall.sh` rinnova subito; `./iPhone/scripts/install-agent.sh --remove` toglie l'agente. Log in `~/Library/Logs/DeckBuilderPhone/`. Non è garantito: il Mac deve essere acceso (non in stop) e il telefono sulla stessa rete almeno una volta ogni pochi giorni. Le immagini si scaricano al primo uso, come sul Mac.
+
 ## Sincronizzazione
 
 I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-infra](https://github.com/MarcoAlessandroRiggio/deck-builder-infra). È facoltativa: senza account l’app lavora solo in locale.
