@@ -59,7 +59,7 @@ struct CardSearchSheet: View {
                 .focused($searching)
                 // Invio aggiunge il risultato migliore, per inserire le carte da tastiera.
                 .onSubmit {
-                    if let card = best(in: results) { adjust(card, by: 1) }
+                    if let card = CardCatalog.best(in: results, for: filter.text) { adjust(card, by: 1) }
                     searching = true
                 }
             HStack(spacing: 4) {
@@ -168,22 +168,12 @@ struct CardSearchSheet: View {
         .accessibilityLabel("Filtri")
     }
 
-    /// Nome esatto, poi nome che inizia col testo, poi il primo risultato.
-    private func best(in results: [Card]) -> Card? {
-        let query = CardCatalog.normalize(filter.text)
-        guard !query.isEmpty else { return nil }
-        return results.first { CardCatalog.normalize($0.name) == query }
-            ?? results.first { CardCatalog.normalize($0.name).hasPrefix(query) }
-            ?? results.first
-    }
-
     private func adjust(_ card: Card, by delta: Int) {
         let zone = destination.zone(for: card)
         model.hoverSlug = card.slug
         model.update(deckID, undo: undo) { deck in
             // Vale anche per l'Invio dalla ricerca.
-            if delta > 0, deck.room(for: card, in: zone) == 0 { return }
-            if delta > 0 { deck.add(card, to: zone) } else { deck.adjust(card.slug, in: zone, by: delta) }
+            deck.searchAdjust(card, in: zone, by: delta)
         }
     }
 }

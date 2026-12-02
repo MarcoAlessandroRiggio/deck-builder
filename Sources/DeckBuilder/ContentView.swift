@@ -58,7 +58,7 @@ struct SidebarView: View {
     @State private var newName = ""
     @State private var deleting: Deck?
     /// Gruppi di Avatar chiusi.
-    @State private var collapsed: Set<String> = []
+    @State private var collapsed = CollapsedGroups()
 
     private func row(_ deck: Deck) -> some View {
         Label(deck.name, systemImage: deck.shared == true ? "person.2" : "rectangle.stack")
@@ -94,7 +94,7 @@ struct SidebarView: View {
                     }
                 } header: {
                     Button {
-                        if collapsed.contains(group.id) { collapsed.remove(group.id) } else { collapsed.insert(group.id) }
+                        collapsed.toggle(group.id)
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "chevron.right")
@@ -114,7 +114,7 @@ struct SidebarView: View {
         // Il mazzo appena scelto (nuovo, importato, duplicato) deve vedersi anche se il suo gruppo era chiuso.
         .onChange(of: model.selection) {
             guard let deck = model.selectedDeck else { return }
-            collapsed.remove(deck.entries.first { $0.zone == .avatar }?.card ?? "")
+            collapsed.reveal(deck)
         }
         .toolbar {
             Button("Nuovo mazzo", systemImage: "plus") { model.newDeck() }

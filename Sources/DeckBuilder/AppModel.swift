@@ -197,15 +197,13 @@ final class AppModel {
 
     /// Porta in locale il risultato della sincronizzazione, saltando i mazzi cambiati nel frattempo.
     func apply(_ plan: SyncPlan, snapshot: [UUID: Date]) throws {
-        for deck in plan.downloads where self.deck(deck.id)?.updatedAt == snapshot[deck.id] {
-            // Eliminato mentre si sincronizzava: l'eliminazione è più recente.
-            if snapshot[deck.id] != nil || (deletions[deck.id] ?? .distantPast) < deck.updatedAt {
-                try storage.save(deck)
-                if let i = decks.firstIndex(where: { $0.id == deck.id }) { decks[i] = deck } else { decks.append(deck) }
-            }
+        let local = Dictionary(decks.map { ($0.id, $0.updatedAt) }, uniquingKeysWith: { first, _ in first })
+        for deck in plan.downloadsToApply(local: local, snapshot: snapshot, deletions: deletions) {
+            try storage.save(deck)
+            if let i = decks.firstIndex(where: { $0.id == deck.id }) { decks[i] = deck } else { decks.append(deck) }
         }
-        for id in plan.removals {
-            if let deck = deck(id), deck.updatedAt == snapshot[id] { try remove(deck) }
+        for id in plan.removalsToApply(local: local, snapshot: snapshot) {
+            if let deck = deck(id) { try remove(deck) }
         }
         if selection == nil { selection = decks.first.map { .deck($0.id) } }
     }

@@ -20,7 +20,7 @@ struct DeckListPane: View {
         let sideGrouping = grouping == .tag ? .zone : grouping
         let side = [Zone.atlas, .collection, .maybeboard].map { zone in
             let groups = deck.groups(in: [zone], by: sideGrouping, catalog: model.catalog)
-            return (zone: zone, groups: zone == .maybeboard ? separatedByKind(groups) : groups)
+            return (zone: zone, groups: zone == .maybeboard ? DeckGroup.separatedByKind(groups) : groups)
         }
         let items = (main + side.flatMap(\.groups)).flatMap(\.items)
 
@@ -38,7 +38,7 @@ struct DeckListPane: View {
                 // nella prima, le sezioni che avanzano passano in cima alla seconda, sopra l'Atlas.
                 GeometryReader { geometry in
                     let height = geometry.size.height
-                    let fit = ColumnFlow.fitting(main.map(Self.sectionHeight), capacity: height - 16)
+                    let fit = ColumnFlow.fitting(main.map { ZoneHeights.sectionHeight(rows: $0.items.count) }, capacity: height - 16)
                     HSplitView {
                         column(Array(main.prefix(fit)), all: items, empty: "Trascina qui le carte dello Spellbook")
                             .zoneDrop(.spellbook, deck: deck)
@@ -57,8 +57,7 @@ struct DeckListPane: View {
         // La selezione blocca l'anteprima; senza selezione torna a seguire il mouse.
         .onChange(of: selected) {
             let slugs = items.filter { selected.contains($0.id) }.map(\.entry.card)
-            if let pinned = model.pinnedSlug, slugs.contains(pinned) { return }
-            model.pinnedSlug = slugs.first
+            model.pinnedSlug = Selection.pinned(current: model.pinnedSlug, selected: slugs)
         }
         // Sbloccando dall'ispettore si toglie anche l'evidenziazione.
         .onChange(of: model.pinnedSlug) {
@@ -118,24 +117,13 @@ struct DeckListPane: View {
         }
     }
 
-    /// Il Maybeboard raccoglie carte di ogni tipo: spell e siti stanno in due sezioni.
-    private func separatedByKind(_ groups: [DeckGroup]) -> [DeckGroup] {
-        let items = groups.flatMap(\.items)
-        let sites = items.filter { $0.card.map { Zone.natural(for: $0) == .atlas } == true }
-        let spells = items.filter { item in !sites.contains { $0.id == item.id } }
-        return [("Spell", spells), ("Site", sites)].filter { !$0.1.isEmpty }.map { DeckGroup(title: $0.0, items: $0.1) }
-    }
-
-    /// Altezza di una sezione dell'elenco: intestazione, spazi e righe.
-    private static func sectionHeight(_ group: DeckGroup) -> Double { 50 + 26 * Double(group.items.count) }
-
     /// La seconda colonna: l'Atlas e, sopra, le sezioni dello Spellbook che non stanno nella prima.
     private func atlasColumn(
         spill: [DeckGroup], atlas: [DeckGroup], all items: [DeckGroup.Item], height: Double
     ) -> some View {
         VStack(spacing: 0) {
             if !spill.isEmpty {
-                let wanted = spill.reduce(16) { $0 + Self.sectionHeight($1) }
+                let wanted = spill.reduce(16) { $0 + ZoneHeights.sectionHeight(rows: $1.items.count) }
                 column(spill, all: items, empty: "")
                     .zoneDrop(.spellbook, deck: deck)
                     .frame(height: min(wanted, max(height - 140, 0)))
@@ -146,7 +134,6 @@ struct DeckListPane: View {
     }
 
     private static let handleHeight: Double = 7
-    private static let minimumHeight: Double = 48
 
     /// La terza colonna: Collection sopra Maybeboard. Le altezze seguono il contenuto, con la precedenza
     /// alla Collection, finché non si trascina la linea in mezzo (doppio clic per tornare).
@@ -155,7 +142,7 @@ struct DeckListPane: View {
     ) -> some View {
         GeometryReader { geometry in
             let available = geometry.size.height - Self.handleHeight
-            let collection = collectionHeight(available, wanted: wantedHeight(.collection, areas[0].groups))
+            let collection = collectionHeight(available, wanted: ZoneHeights.wanted(for: .collection, groups: areas[0].groups))
             VStack(spacing: 0) {
                 zoneArea(.collection, areas[0].groups, all: items).frame(height: collection)
                 handle(available: available, collection: collection)
@@ -166,15 +153,11 @@ struct DeckListPane: View {
 
     /// Posizione scelta a mano, come frazione dell'altezza (così segue la finestra); nil = automatica.
     private var manualSplit: Double? {
-        Double(storedSplit).flatMap { 0 < $0 && $0 < 1 ? $0 : nil }
+        ZoneHeights.manualSplit(storedSplit)
     }
 
     private func collectionHeight(_ available: Double, wanted: Double) -> Double {
-        let floor = min(Self.minimumHeight, available / 2)
-        guard let split = manualSplit else {
-            return ZoneHeights.share(available, collection: wanted, minimum: 90).collection
-        }
-        return min(max(split * available, floor), available - floor)
+        ZoneHeights.collectionHeight(available: available, wanted: wanted, split: manualSplit)
     }
 
     /// Linea di separazione che si trascina.
@@ -192,18 +175,11 @@ struct DeckListPane: View {
                         // Il punto di partenza si fissa una volta: la maniglia si muove con il trascinamento.
                         let start = dragStart ?? collection
                         dragStart = start
-                        let floor = min(Self.minimumHeight, available / 2)
-                        let height = min(max(start + drag.translation.height, floor), available - floor)
+                        let height = ZoneHeights.dragged(
+                            start: start, translation: drag.translation.height, available: available)
                         storedSplit = "\(height / available)"
                     }
                     .onEnded { _ in dragStart = nil })
-    }
-
-    /// Altezza che serve a un riquadro per mostrare tutto senza scorrere.
-    private func wantedHeight(_ zone: Zone, _ groups: [DeckGroup]) -> Double {
-        let rows = groups.reduce(0) { $0 + $1.items.count }
-        let sections = groups.filter { $0.title != zone.label }.count
-        return Double(34 + 20 + 26 * rows + 28 * sections)
     }
 
     /// Un riquadro della seconda colonna: resta visibile anche vuoto, per potervi trascinare.
@@ -228,14 +204,12 @@ struct DeckListPane: View {
 
     /// Dove finiscono le carte rilasciate sulla sezione: nella vista per tag, un tag o "Senza tag".
     private func tagTarget(_ group: DeckGroup) -> TagTarget? {
-        guard grouping == .tag, group.items.allSatisfy({ $0.entry.zone == .spellbook }) else { return nil }
-        if deck.tags.contains(group.title) { return TagTarget(name: group.title) }
-        return group.title == Deck.untagged ? TagTarget(name: nil) : nil
+        deck.tagDestination(of: group, grouping: grouping).map { TagTarget(name: $0.name) }
     }
 
     /// Sposta le carte nel tag; con ⌥ ne restano anche nel tag d'origine.
     private func dropOnTag(_ ids: [String], _ target: TagTarget) -> Bool {
-        let slugs = deck.entries.filter { ids.contains($0.id) }.map(\.card)
+        let slugs = deck.cards(ofEntries: ids)
         guard !slugs.isEmpty else { return false }
         let source = model.draggingTag
         let keep = NSEvent.modifierFlags.contains(.option)
@@ -332,9 +306,10 @@ struct DeckListPane: View {
                     askingTag = true
                 }
             }
+            let movable = Zone.allowed(forAll: items.map(\.card))
             Menu("Sposta in") {
                 ForEach(Zone.allCases) { zone in
-                    if items.allSatisfy({ $0.card.map { Zone.allowed(for: $0).contains(zone) } == true }) {
+                    if movable.contains(zone) {
                         Button(zone.label) { change { deck in items.forEach { deck.move($0.entry, to: zone, catalog: model.catalog) } } }
                     }
                 }
@@ -345,14 +320,11 @@ struct DeckListPane: View {
     }
 
     /// Prima i tag del mazzo, poi quelli già usati altrove, per riusarli.
-    private var allTags: [String] {
-        let others = Set(model.decks.flatMap(\.tags)).subtracting(deck.tags)
-        return deck.tags + others.sorted()
-    }
+    private var allTags: [String] { deck.tagSuggestions(among: model.decks) }
 
     private func remove(_ entries: [DeckEntry]) {
         let ids = Set(entries.map(\.id))
-        change { $0.entries.removeAll { ids.contains($0.id) } }
+        change { $0.removeEntries(ids) }
         selected = []
     }
 

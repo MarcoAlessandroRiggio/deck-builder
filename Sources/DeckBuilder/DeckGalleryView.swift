@@ -10,16 +10,8 @@ struct DeckGalleryView: View {
     private static let margin: CGFloat = 20
     private static let cardSpacing: CGFloat = 14
 
-    private struct GallerySection: Identifiable {
-        let id: String
-        let title: String
-        let group: DeckGroup
-        /// Zona che riceve le carte rilasciate sulla sezione.
-        let zone: Zone
-    }
-
     var body: some View {
-        let sections = sections()
+        let sections = deck.gallerySections(by: grouping, catalog: model.catalog)
 
         if deck.entries.isEmpty {
             ContentUnavailableView {
@@ -59,31 +51,6 @@ struct DeckGalleryView: View {
             .onExitCommand { model.pinnedSlug = nil }
             .onDisappear { model.pinnedSlug = nil }
         }
-    }
-
-    private func sections() -> [GallerySection] {
-        let parts = deck.sections(by: grouping, catalog: model.catalog)
-        let main = parts.main.map {
-            GallerySection(
-                id: "main/\($0.id)", title: $0.title, group: $0, zone: $0.items.first?.entry.zone ?? .spellbook)
-        }
-        let side = parts.side.map { group in
-            // In colonna unica, "Fuoco" dell'Atlas va distinto da "Fuoco" dello Spellbook.
-            let inAtlas = group.items.allSatisfy { $0.entry.zone == .atlas }
-            let needsPrefix = inAtlas && grouping != .zone && grouping != .tag
-            return GallerySection(
-                id: "side/\(group.id)", title: needsPrefix ? "Atlas · \(group.title)" : group.title, group: group,
-                zone: group.items.first?.entry.zone ?? .atlas)
-        }
-        // Le zone vuote restano visibili, per potervi trascinare.
-        let empty = [Zone.spellbook, .atlas, .collection, .maybeboard]
-            .filter { deck.total(in: $0) == 0 }
-            .map { zone in
-                GallerySection(
-                    id: "empty/\(zone.rawValue)", title: zone.label,
-                    group: DeckGroup(title: zone.label, items: []), zone: zone)
-            }
-        return main + side + empty
     }
 
     private var emptyTarget: some View {

@@ -89,8 +89,7 @@ struct ImportSheet: View {
 
     private func insert(_ deck: Deck) {
         var deck = deck
-        let chosen = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !chosen.isEmpty { deck.name = chosen }
+        deck.name = Names.chosen(name, fallback: deck.name)
         model.insert(deck)
         dismiss()
     }
@@ -154,8 +153,7 @@ struct PublishSheet: View {
     }
 
     private func status(_ saved: String?, _ current: String) -> String {
-        guard let saved else { return "Mai caricato" }
-        return saved == current ? "Aggiornato" : "Modificato dopo il caricamento"
+        PublishStatus.text(saved: saved, current: current)
     }
 }
 
@@ -230,8 +228,7 @@ struct SettingsView: View {
     }
 
     private func addAccount() {
-        let name = newAccount.trimmingCharacters(in: .whitespaces)
-        if !name.isEmpty, !model.accounts.contains(name) { model.accounts.append(name) }
+        model.accounts = Names.adding(newAccount, to: model.accounts)
         newAccount = ""
     }
 }
