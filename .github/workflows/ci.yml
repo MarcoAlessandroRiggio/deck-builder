@@ -29,6 +29,8 @@ jobs:
       - name: DeckCore compila per iPhone
         # Solo la compilazione (il simulatore da usare dipende dal runner); i test girano in locale.
         run: xcodebuild -scheme DeckCoreTests -destination 'generic/platform=iOS Simulator' build-for-testing
+      - name: App iPhone compila (senza firma)
+        run: xcodebuild -project iPhone/DeckBuilderPhone.xcodeproj -scheme DeckBuilderPhone -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
       - name: Crea DeckBuilder.app
         run: ./build-app.sh
         env:

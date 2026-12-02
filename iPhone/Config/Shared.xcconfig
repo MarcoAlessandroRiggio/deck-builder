@@ -1,0 +1,5 @@
+// Impostazioni comuni. Ognuno mette le proprie (team Apple e prefisso del bundle id) in Local.xcconfig,
+// che non è versionato: vedi Local.xcconfig.example.
+BUNDLE_ID_PREFIX = local
+DEVELOPMENT_TEAM =
+#include? "Local.xcconfig"

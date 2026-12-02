@@ -1,0 +1,19 @@
+import DeckCore
+import SwiftUI
+
+@main
+struct DeckBuilderPhoneApp: App {
+    @State private var model = PhoneModel()
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some Scene {
+        WindowGroup {
+            DeckListView()
+                .environment(model)
+        }
+        // Tornando all'app si riallinea con la tabella.
+        .onChange(of: scenePhase) {
+            if scenePhase == .active { Task { await model.sync() } }
+        }
+    }
+}

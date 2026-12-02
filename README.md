@@ -59,6 +59,19 @@ L’app non è firmata con un certificato Apple: dopo un aggiornamento macOS pu�
 - **Carte:** copia locale dell'[API ufficiale](https://api.sorcerytcg.com/), aggiornata all'avvio se più vecchia di 7 giorni.
 - **Dati:** un file JSON per mazzo in `~/Library/Application Support/DeckBuilder/decks`, copiato su DynamoDB se colleghi l’account (sotto).
 
+## App per iPhone
+
+Un'app a parte (`iPhone/`) per vedere e modificare i mazzi dal telefono: elenco per Avatar, una zona per volta (Spellbook, Atlas, Collection, Maybeboard) come elenco o immagini, ricerca e aggiunta carte, copie e tag, annulla (scuoti il telefono), copia della lista. Usa gli stessi dati, le stesse regole e la stessa sincronizzazione dell'app Mac. Non ha analytics, import, mano di prova né caricamento su PSO.
+
+Non è distribuita: ognuno la compila e la installa dal proprio Mac, con un Apple ID anche gratuito.
+
+1. Serve Xcode, un iPhone con iOS 18 e la *Modalità sviluppatore* attiva (Impostazioni ▸ Privacy e sicurezza).
+2. Copia `iPhone/Config/Local.xcconfig.example` in `iPhone/Config/Local.xcconfig` e metti il tuo *Team* e un prefisso del bundle id **tutto tuo** (con l'account gratuito due persone non possono usare lo stesso).
+3. Apri `iPhone/DeckBuilderPhone.xcodeproj`, scegli il tuo iPhone e premi Esegui (alla prima volta, sul telefono: Impostazioni ▸ Generali ▸ VPN e gestione dispositivo ▸ fidati del tuo profilo).
+4. Nelle impostazioni dell'app inserisci la chiave AWS del tuo utente (come sul Mac): i mazzi arrivano con la sincronizzazione. Per non riscriverla: salvala nelle app Password di Apple (o nel tuo gestore) con *Access key ID* come nome utente e *Secret* come password, poi dalla tastiera dell'iPhone scegli la voce e i due campi si compilano.
+
+Con l'account gratuito l'app **scade dopo 7 giorni**: va reinstallata. Non ha aggiornamenti automatici.
+
 ## Sincronizzazione
 
 I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-infra](https://github.com/MarcoAlessandroRiggio/deck-builder-infra). È facoltativa: senza account l’app lavora solo in locale.
@@ -81,7 +94,8 @@ Non è automatico perché l'[API pubblica](https://playsorceryonline.com/analyti
 ## Struttura
 
 - `Sources/DeckCore`: modello, catalogo, liste, statistiche, salvataggio, client AWS e sincronizzazione (testato, senza interfaccia).
-- `Sources/DeckBuilder`: interfaccia SwiftUI.
+- `Sources/DeckBuilder`: interfaccia SwiftUI per Mac.
+- `iPhone`: progetto Xcode dell'app per iPhone (dipende da `DeckCore`).
 
 Per chi sviluppa (anche agenti): regole, vincoli e trappole note sono in [AGENTS.md](AGENTS.md).
 

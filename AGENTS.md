@@ -66,6 +66,21 @@ un mazzo passa da `AppModel.update(_:undo:_:)`, che salva, registra l'annullamen
 (immagini), `CardSearchSheet`, `Sheets` (import, pubblicazione, mano di prova, impostazioni), `CloudSync`
 (sincronizzazione e Portachiavi), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone).
 
+## App per iPhone (`iPhone/`)
+
+Progetto Xcode (`DeckBuilderPhone.xcodeproj`, scritto a mano, con cartella sincronizzata `App/`: i file Swift nuovi
+vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCore`). Solo iPhone, iOS 18.
+- Stato in `PhoneModel` (catalogo, immagini, sincronizzazione, Portachiavi); i mazzi sono in `DeckLibrary`
+  (`DeckCore`, testata). Come sul Mac: la logica va in `DeckCore`, le view restano sottili.
+- Firma e bundle id **non** sono nel repository: `Config/Shared.xcconfig` include `Local.xcconfig` (ignorato da git).
+- Build senza firma, per controllare che compili:
+  `xcodebuild -project iPhone/DeckBuilderPhone.xcodeproj -scheme DeckBuilderPhone -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build`
+- Solo in Debug, per provare senza toccare lo schermo: variabili d'ambiente `PHONE_DATA` (cartella dati; disattiva
+  anche la sincronizzazione), `PHONE_OPEN` (nome mazzo), `PHONE_ZONE`, `PHONE_VIEW=gallery|list`, `PHONE_SEARCH`,
+  `PHONE_CARD` (slug della carta), `PHONE_SETTINGS`. Con `simctl`: prefisso `SIMCTL_CHILD_`.
+- L'app Mac non usa ancora `DeckLibrary`: ha la sua copia in `AppModel`. Da unificare quando conviene.
+- Non verificato a mano: tocchi, swipe e tastiera (gli strumenti non li simulano); i test coprono la logica.
+
 ## Regole di dominio
 
 - **Zone**: Avatar, Spellbook, Atlas, Collection, Maybeboard. L'Avatar è uno solo (il nuovo sostituisce il vecchio).

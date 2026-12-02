@@ -1,0 +1,4 @@
+// Copia questo file in Local.xcconfig e adatta i valori.
+// Con un Apple ID gratuito il bundle id deve essere diverso per ognuno: cambia il prefisso.
+DEVELOPMENT_TEAM = ABCDE12345
+BUNDLE_ID_PREFIX = it.tuonome

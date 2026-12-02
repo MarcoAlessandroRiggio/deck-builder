@@ -6,3 +6,5 @@ build/
 !.swiftpm/xcode/xcshareddata
 DerivedData/
 .DS_Store
+iPhone/Config/Local.xcconfig
+xcuserdata/
