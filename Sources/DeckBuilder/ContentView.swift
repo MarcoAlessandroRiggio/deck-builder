@@ -60,12 +60,6 @@ struct SidebarView: View {
     /// Gruppi di Avatar chiusi.
     @State private var collapsed: Set<String> = []
 
-    private func expanded(_ group: String) -> Binding<Bool> {
-        Binding(
-            get: { !collapsed.contains(group) },
-            set: { if $0 { collapsed.remove(group) } else { collapsed.insert(group) } })
-    }
-
     private func row(_ deck: Deck) -> some View {
         Label(deck.name, systemImage: deck.shared == true ? "person.2" : "rectangle.stack")
             .help(deck.shared == true ? "Mazzo condiviso" : "")
@@ -92,8 +86,25 @@ struct SidebarView: View {
         @Bindable var model = model
         List(selection: $model.selection) {
             ForEach(AvatarGroup.group(model.decks, catalog: model.catalog)) { group in
-                Section(group.title, isExpanded: expanded(group.id)) {
-                    ForEach(group.decks) { row($0) }
+                // Collasso manuale: le Section con isExpanded usano l'outline di SwiftUI, che va in crash
+                // quando il contenuto di un gruppo cambia (es. un mazzo cambia Avatar).
+                Section {
+                    if !collapsed.contains(group.id) {
+                        ForEach(group.decks) { row($0) }
+                    }
+                } header: {
+                    Button {
+                        if collapsed.contains(group.id) { collapsed.remove(group.id) } else { collapsed.insert(group.id) }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.bold())
+                                .rotationEffect(.degrees(collapsed.contains(group.id) ? 0 : 90))
+                            Text(group.title)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             Section("Strumenti") {
