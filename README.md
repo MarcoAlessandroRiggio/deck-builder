@@ -82,6 +82,8 @@ Non è automatico perché l'[API pubblica](https://playsorceryonline.com/analyti
 - `Sources/DeckCore`: modello, catalogo, liste, statistiche, salvataggio, client AWS e sincronizzazione (testato, senza interfaccia).
 - `Sources/DeckBuilder`: interfaccia SwiftUI.
 
+Per chi sviluppa (anche agenti): regole, vincoli e trappole note sono in [AGENTS.md](AGENTS.md).
+
 ## Da fare
 
 - Sezione Analytics (dati PSO in sola lettura, chiave nel Portachiavi, citando PSO).
