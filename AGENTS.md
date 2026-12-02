@@ -1,6 +1,7 @@
 # Istruzioni per chi lavora sul repository
 
-Deck builder per **Sorcery: Contested Realm**, app macOS in Swift 6 / SwiftUI. L'interfaccia e i testi sono in
+Deck builder per **Sorcery: Contested Realm**: app macOS (`Sources/DeckBuilder`) e app iPhone (`iPhone/`) in
+Swift 6 / SwiftUI, con la logica condivisa in `DeckCore`. L'interfaccia e i testi sono in
 italiano, così come commenti e messaggi di commit: scrivi in italiano. Per l'uso dell'app vedi `README.md`.
 
 ## Comandi
@@ -11,8 +12,9 @@ Serve Xcode con la toolchain completa: senza `DEVELOPER_DIR` `swift` può usare 
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift build                 # compila (basta per controllare gli errori)
 swift test                  # tutti i test (Swift Testing, non XCTest); il README usa `xcrun swift test`, è equivalente
-xcodebuild -scheme DeckCoreTests -destination 'platform=iOS Simulator,name=iPhone 16 Pro' test
-                            # gli stessi test di DeckCore sul simulatore iPhone (scheme in .swiftpm/xcode/xcshareddata)
+xcodebuild -scheme DeckCoreTests -destination 'id=<UDID del simulatore>' test
+                            # gli stessi test di DeckCore sul simulatore iPhone (scheme in .swiftpm/xcode/xcshareddata);
+                            # gli UDID: `xcrun simctl list devices available` (i nomi possono ripetersi: usa l'id)
 ./build-app.sh              # crea build/DeckBuilder.app, firma ad hoc
 ./make-dmg.sh               # dopo build-app.sh: crea build/DeckBuilder.dmg
 ```
@@ -27,11 +29,12 @@ xcodebuild -scheme DeckCoreTests -destination 'platform=iOS Simulator,name=iPhon
 
 ## Struttura
 
-Due target più i test (`Package.swift`, macOS 15+):
+Due target più i test (`Package.swift`, macOS 15+ e iOS 18 per `DeckCore`), e il progetto Xcode dell'iPhone:
 
 - `Sources/DeckCore`: libreria senza interfaccia. **Qui va ogni decisione** che si può esprimere senza SwiftUI.
 - `Sources/DeckBuilder`: SwiftUI e tutto ciò che tocca AppKit, Portachiavi, rete e file di sistema.
 - `Tests/DeckCoreTests`: testano solo `DeckCore`.
+- `iPhone/`: app iPhone (vedi sotto), un progetto Xcode a parte che usa `DeckCore`.
 
 **`DeckCore` deve restare compilabile anche per iPhone** (iOS 18): niente AppKit, `Process` o altre API solo-macOS;
 se servono, dietro `#if os(macOS)` (come `UpdateInstaller`). Lo scheme `DeckCoreTests` compila solo `DeckCore` e i
@@ -51,7 +54,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `AvatarGroup.swift` | gruppi di mazzi per Avatar nella barra laterale |
 | `Decklist.swift`, `Curiosa.swift` | esportazione/importazione testuale e import da link Curiosa |
 | `Stats.swift` | `DeckStats`, `DeckRules` (limiti di copie per rarità, minimi del mazzo, massimo Collection; l'eccezione "any number of" nel testo della carta) e `SampleHand` |
-| `DeckStorage.swift` | un file JSON per mazzo |
+| `DeckStorage.swift`, `DeckLibrary.swift` | un file JSON per mazzo; `DeckLibrary` (`@MainActor @Observable`) raccoglie i mazzi, le modifiche con annulla, le eliminazioni e la sincronizzazione (usata dall'app iPhone) |
 | `DeckSync.swift`, `AWS.swift` | piano di sincronizzazione con DynamoDB; firma SigV4, STS e DynamoDB senza SDK |
 | `Update.swift` | `UpdateSource` (release GitHub e download), `DropTokenOnRedirect`, `UpdateInstaller` |
 | `ImageIndex.swift` | indice delle immagini della cartella locale (Drive) |
@@ -83,6 +86,11 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
   `~/Library/Application Support/DeckBuilderPhone`, log in `~/Library/Logs/DeckBuilderPhone`. Non toccare l'agente
   dell'utente senza che lo chieda.
 - L'app Mac non usa ancora `DeckLibrary`: ha la sua copia in `AppModel`. Da unificare quando conviene.
+- Simulatore: in Xcode 27 l'app si chiama **Device Hub** (`/Applications/Xcode.app/Contents/Applications/DeviceHub.app`;
+  `open -a Simulator` non la trova). Per lo strumento di simulazione dell'app Claude serve
+  `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer` (lo fa l'utente) e il suo permesso di accesso al
+  dispositivo. I tocchi dati in background a Device Hub spesso non arrivano: per vedere le schermate usa le variabili
+  `PHONE_*` e gli screenshot con `xcrun simctl io <UDID> screenshot`.
 - Non verificato a mano: tocchi, swipe e tastiera (gli strumenti non li simulano); i test coprono la logica.
 
 ## Regole di dominio
