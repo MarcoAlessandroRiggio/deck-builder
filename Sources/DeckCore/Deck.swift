@@ -169,6 +169,19 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         }
     }
 
+    /// Sposta carte da un tag all'altro: `source` è il tag da cui arrivano, `target` quello di destinazione
+    /// (nil = senza tag). Con `keepSource` il tag d'origine resta: la carta ne ha uno in più.
+    /// Senza `source` (carte che non arrivano da un tag) e senza `target` si tolgono tutti i tag.
+    public mutating func retag(_ slugs: [String], from source: String?, to target: String?, keepSource: Bool = false) {
+        if let target { setTag(target, on: slugs, enabled: true) }
+        guard !keepSource else { return }
+        if let source {
+            if source != target { setTag(source, on: slugs, enabled: false) }
+        } else if target == nil {
+            for tag in tags { setTag(tag, on: slugs, enabled: false) }
+        }
+    }
+
     public mutating func renameTag(_ old: String, to name: String) {
         let new = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !new.isEmpty, new != old, let i = tags.firstIndex(of: old) else { return }

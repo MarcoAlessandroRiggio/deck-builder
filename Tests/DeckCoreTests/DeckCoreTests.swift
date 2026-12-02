@@ -267,3 +267,22 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
     #expect(ColumnFlow.fitting([900, 100], capacity: 700) == 1)  // almeno una, anche se da sola non ci sta
     #expect(ColumnFlow.fitting([], capacity: 700) == 0)
 }
+
+@Test func cardsMoveBetweenTagsAndEmptyTagsStayVisible() {
+    var deck = sampleDeck()
+    deck.setTag("Danno", on: [bolt.slug], enabled: true)
+    deck.addTag("Rimozioni")
+    func titles() -> [String] { deck.sections(by: .tag, catalog: catalog).main.map(\.title) }
+    #expect(titles() == ["Avatar", "Danno", "Rimozioni"])  // "Rimozioni" è vuoto ma c'è
+
+    deck.retag([bolt.slug], from: "Danno", to: "Rimozioni")
+    #expect(deck.cardTags[bolt.slug] == ["Rimozioni"])
+    #expect(titles() == ["Avatar", "Danno", "Rimozioni"])  // "Danno" ora è vuoto
+
+    deck.retag([bolt.slug], from: "Rimozioni", to: "Danno", keepSource: true)
+    #expect(deck.cardTags[bolt.slug] == ["Danno", "Rimozioni"])
+    deck.retag([bolt.slug], from: "Danno", to: nil)  // "Senza tag": toglie solo il tag d'origine
+    #expect(deck.cardTags[bolt.slug] == ["Rimozioni"])
+    deck.retag([bolt.slug], from: nil, to: nil)
+    #expect(deck.cardTags[bolt.slug] == nil)
+}

@@ -96,12 +96,12 @@ struct DeckListPane: View {
                 // Nei riquadri di zona il titolo c'è già: non va ripetuto.
                 if group.title == zoneTitle {
                     ForEach(group.items) { item in
-                        row(item).tag(item.id)
+                        row(item, in: group).tag(item.id)
                     }
                 } else {
                     Section {
                         ForEach(group.items) { item in
-                            row(item).tag(item.id)
+                            row(item, in: group).tag(item.id)
                         }
                     } header: {
                         header(group)
@@ -226,6 +226,23 @@ struct DeckListPane: View {
         .zoneDrop(zone, deck: deck)
     }
 
+    /// Dove finiscono le carte rilasciate sulla sezione: nella vista per tag, un tag o "Senza tag".
+    private func tagTarget(_ group: DeckGroup) -> TagTarget? {
+        guard grouping == .tag, group.items.allSatisfy({ $0.entry.zone == .spellbook }) else { return nil }
+        if deck.tags.contains(group.title) { return TagTarget(name: group.title) }
+        return group.title == Deck.untagged ? TagTarget(name: nil) : nil
+    }
+
+    /// Sposta le carte nel tag; con ⌥ ne restano anche nel tag d'origine.
+    private func dropOnTag(_ ids: [String], _ target: TagTarget) -> Bool {
+        let slugs = deck.entries.filter { ids.contains($0.id) }.map(\.card)
+        guard !slugs.isEmpty else { return false }
+        let source = model.draggingTag
+        let keep = NSEvent.modifierFlags.contains(.option)
+        change { $0.retag(slugs, from: source, to: target.name, keepSource: keep) }
+        return true
+    }
+
     @ViewBuilder
     private func header(_ group: DeckGroup) -> some View {
         let label = HStack {
@@ -235,28 +252,25 @@ struct DeckListPane: View {
         }
         .contentShape(.rect)
 
-        if grouping == .tag, deck.tags.contains(group.title),
-            group.items.allSatisfy({ $0.entry.zone == .spellbook }) {
+        if let target = tagTarget(group) {
             label
-                // Trascinando una carta sull'intestazione le si assegna il tag.
-                .dropDestination(for: String.self) { ids, _ in
-                    let slugs = deck.entries.filter { ids.contains($0.id) }.map(\.card)
-                    change { $0.setTag(group.title, on: slugs, enabled: true) }
-                    return !slugs.isEmpty
-                }
+                // Trascinando una carta sull'intestazione la si sposta in quel tag.
+                .tagDrop(target, onDrop: dropOnTag)
                 .contextMenu {
-                    Button("Rinomina tag…") {
-                        tagName = group.title
-                        renamingTag = group.title
+                    if let name = target.name {
+                        Button("Rinomina tag…") {
+                            tagName = name
+                            renamingTag = name
+                        }
+                        Button("Elimina tag", role: .destructive) { change { $0.deleteTag(name) } }
                     }
-                    Button("Elimina tag", role: .destructive) { change { $0.deleteTag(group.title) } }
                 }
         } else {
             label
         }
     }
 
-    private func row(_ item: DeckGroup.Item) -> some View {
+    private func row(_ item: DeckGroup.Item, in group: DeckGroup) -> some View {
         // Al limite di copie per rarità la freccia in su si spegne.
         let full = item.card.map { deck.room(for: $0, in: item.entry.zone) == 0 } ?? false
         let increment = { change { $0.adjust(item.entry.card, in: item.entry.zone, by: 1) } }
@@ -291,9 +305,11 @@ struct DeckListPane: View {
             }
         }
         .previewOnHover(item.entry.card)
+        .tagDrop(tagTarget(group), onDrop: dropOnTag)
         // itemProvider, e non draggable: sulle righe di una List non ostacola la selezione col clic.
         .itemProvider {
             model.draggingEntry = item.entry.id
+            model.draggingTag = tagTarget(group).flatMap(\.name)
             return NSItemProvider(object: item.entry.id as NSString)
         }
     }
@@ -342,5 +358,32 @@ struct DeckListPane: View {
 
     private func change(_ body: (inout Deck) -> Void) {
         model.update(deck.id, undo: undoManager, body)
+    }
+}
+
+/// Destinazione di un rilascio nella vista per tag: un tag, o nessuno (le carte restano senza tag).
+struct TagTarget {
+    var name: String?
+}
+
+private struct TagDropModifier: ViewModifier {
+    let target: TagTarget?
+    let onDrop: ([String], TagTarget) -> Bool
+    @State private var targeted = false
+
+    func body(content: Content) -> some View {
+        if let target {
+            content
+                .dropDestination(for: String.self) { ids, _ in onDrop(ids, target) } isTargeted: { targeted = $0 }
+                .background(targeted ? Color.accentColor.opacity(0.2) : .clear, in: .rect(cornerRadius: 4))
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    fileprivate func tagDrop(_ target: TagTarget?, onDrop: @escaping ([String], TagTarget) -> Bool) -> some View {
+        modifier(TagDropModifier(target: target, onDrop: onDrop))
     }
 }

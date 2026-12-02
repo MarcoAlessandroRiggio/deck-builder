@@ -114,6 +114,7 @@ struct DeckGalleryView: View {
                     CardStack(card: card, count: item.entry.count, width: width)
                         .onDrag {
                             model.draggingEntry = item.entry.id
+                            model.draggingTag = nil
                             return NSItemProvider(object: item.entry.id as NSString)
                         }
                 } else {

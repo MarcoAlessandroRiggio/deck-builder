@@ -78,6 +78,11 @@ extension Deck {
             }
         }
 
+        // Un tag senza carte resta una sezione vuota: ci si può comunque trascinare dentro.
+        if grouping == .tag {
+            for (order, tag) in tags.enumerated() where buckets[tag] == nil { buckets[tag] = (order, []) }
+        }
+
         return buckets
             .sorted { ($0.value.order, $0.key) < ($1.value.order, $1.key) }
             .map { title, bucket in

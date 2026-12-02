@@ -31,6 +31,8 @@ final class AppModel {
     var pinnedSlug: String?
     /// `DeckEntry.id` della carta che si sta trascinando, per evidenziare solo le zone valide.
     @ObservationIgnored var draggingEntry: String?
+    /// Tag da cui parte il trascinamento, nella vista per tag.
+    @ObservationIgnored var draggingTag: String?
     /// Slug della carta mostrata nell'ispettore.
     var previewSlug: String? { pinnedSlug ?? hoverSlug }
 
