@@ -10,7 +10,7 @@ Serve Xcode con la toolchain completa: senza `DEVELOPER_DIR` `swift` può usare 
 ```bash
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift build                 # compila (basta per controllare gli errori)
-swift test                  # tutti i test (Swift Testing, non XCTest)
+swift test                  # tutti i test (Swift Testing, non XCTest); il README usa `xcrun swift test`, è equivalente
 ./build-app.sh              # crea build/DeckBuilder.app, firma ad hoc
 ./make-dmg.sh               # dopo build-app.sh: crea build/DeckBuilder.dmg
 ```
@@ -41,21 +41,21 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | --- | --- |
 | `Deck.swift` | `Zone`, `DeckEntry`, `Deck`: copie, limiti di rarità, spostamenti, tag |
 | `Card.swift`, `CardCatalog.swift` | carta dell'API ufficiale, ricerca e filtri |
-| `Grouping.swift` | raggruppamenti (zona, tag, tipo, costo, elemento, rarità) e sezioni |
+| `Grouping.swift` | raggruppamenti (zona, tag, tipo, costo, elemento, rarità), `Deck.sections` e `groups(in:by:)`, `mainZones` (il tag vale solo per Avatar e Spellbook) |
 | `AvatarGroup.swift` | gruppi di mazzi per Avatar nella barra laterale |
 | `Decklist.swift`, `Curiosa.swift` | esportazione/importazione testuale e import da link Curiosa |
-| `Stats.swift` | statistiche e segnalazione di eccessi di copie |
+| `Stats.swift` | `DeckStats`, `DeckRules` (limiti di copie per rarità, minimi del mazzo, massimo Collection; l'eccezione "any number of" nel testo della carta) e `SampleHand` |
 | `DeckStorage.swift` | un file JSON per mazzo |
 | `DeckSync.swift`, `AWS.swift` | piano di sincronizzazione con DynamoDB; firma SigV4, STS e DynamoDB senza SDK |
-| `Update.swift` | lettura della release GitHub, download, installazione dell'aggiornamento |
+| `Update.swift` | `UpdateSource` (release GitHub e download), `DropTokenOnRedirect`, `UpdateInstaller` |
 | `ImageIndex.swift` | indice delle immagini scaricate dal Drive |
-| `ZoneHeights.swift`, `ViewLogic.swift` | altezze, colonne e decisioni delle schermate |
+| `ZoneHeights.swift`, `ViewLogic.swift` | altezze e colonne; decisioni delle schermate: `CollapsedGroups`, `TagDestination`, `Selection`, `Names`, `PublishStatus`, `SyncPlan.downloadsToApply/removalsToApply`, `Deck.searchAdjust`, `gallerySections` |
 
 ### DeckBuilder
 
 `AppModel.swift` è lo stato dell'app (`@MainActor @Observable`): mazzi, selezione, cartelle, sync. Ogni modifica a
 un mazzo passa da `AppModel.update(_:undo:_:)`, che salva, registra l'annullamento e avvia la sincronizzazione.
-`ContentView` (barra laterale), `DeckEditorView`, `DeckListPane` (elenco a tre colonne), `DeckGalleryView`
+`DeckBuilderApp` (ingresso e menu), `ContentView` (barra laterale), `DeckEditorView`, `AnalyticsView`, `InspectorPane` (anteprima), `CardViews`, `ElementIcon`, `FlowLayout` (componenti), `DeckListPane` (elenco a tre colonne), `DeckGalleryView`
 (immagini), `CardSearchSheet`, `Sheets` (import, pubblicazione, mano di prova, impostazioni), `CloudSync`
 (sincronizzazione e Portachiavi), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone).
 
@@ -65,10 +65,20 @@ un mazzo passa da `AppModel.update(_:undo:_:)`, che salva, registra l'annullamen
   Spellbook e Atlas accettano solo carte del loro tipo (siti → Atlas); Collection e Maybeboard qualunque carta.
 - **Limite di copie per rarità** (Ordinary 4, Exceptional 3, Elite 2, Unique 1): Spellbook, Atlas e Collection si
   contano **insieme**; il Maybeboard ha un conto **a parte**. Vale per aggiunte, ricerca, stepper e spostamenti
-  (`Deck.room`, `movable`). Le liste importate non si correggono; Analytics segnala gli eccessi.
+  (`Deck.room`; `movable` è privata e la usano `move`, `drag` e `canDrag`). Le liste importate non si correggono; Analytics segnala gli eccessi.
 - Raggruppando per altro che la zona, le carte di Collection e Maybeboard restano raggruppate per zona; il
   raggruppamento per tag si applica solo ad Avatar e Spellbook.
 - Vista per tag: un tag senza carte resta una sezione vuota. Trascinare una carta fra tag la sposta (con ⌥ la copia).
+
+## Dati e compatibilità
+
+- I dati veri dell'utente stanno in `~/Library/Application Support/DeckBuilder` (`decks`, `cards.json`,
+  `deletions.json`, `images`). **Non avviare l'app senza `DECKBUILDER_DATA`** e non toccare quella cartella da script
+  o test.
+- `Deck` è `Codable` ed è salvato su disco e su DynamoDB: i campi nuovi devono essere opzionali o avere un valore di
+  default, così i mazzi vecchi si caricano ancora (vedi `shared: Bool?` e il test `decksSavedBeforeSharingStillLoad`).
+- I mazzi eliminati vanno nel Cestino (`DeckStorage.trash`); `deletions.json` tiene i segnaposto per la sincronizzazione.
+- **Nessuna dipendenza esterna** nel `Package.swift`: AWS (SigV4, STS, DynamoDB) è scritto a mano. Non aggiungerne.
 
 ## Vincoli da non aggirare
 
@@ -90,8 +100,14 @@ un mazzo passa da `AppModel.update(_:undo:_:)`, che salva, registra l'annullamen
 2. Job `release` (solo push su `main`, unico con `contents: write`): crea la release `build-N` con
    `DeckBuilder.zip` e `DeckBuilder.dmg`; non fa nulla se il tag esiste.
 
-I test che richiedono rete o dati veri si attivano con variabili d'ambiente e **in CI non girano**:
-`CURIOSA_PAGE`, `SORCERY_CARDS`, `DECKBUILDER_AWS_TEST`.
+Le pull request eseguono build e test ma non pubblicano nulla.
+
+I test che richiedono rete o dati veri si attivano con variabili d'ambiente e **in CI non girano**. Basta che la
+variabile esista (anche `=0` la attiva):
+
+- `SORCERY_CARDS`: carte reali. `CURIOSA_PAGE=/percorso/pagina.html` richiede anche `SORCERY_CARDS`.
+- `DECKBUILDER_AWS_TEST`: **scrive sulla tabella DynamoDB vera** (partizione `USER#integration-test`) e richiede
+  `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` e, se serve, `AWS_SESSION_TOKEN`. Non attivarla senza che l'utente lo chieda.
 
 ### Aggiornamento automatico
 
@@ -118,6 +134,12 @@ Tabella DynamoDB definita nel repository `deck-builder-infra` (CDK). Partizioni 
 - Nei test `#expect` non accetta chiamate mutanti: assegna prima il risultato a una `let`.
 - Se un file Swift è riscritto con script (Python, sed) controlla che non sia stato troncato: un `main` perso dà
   `_main undefined` al link, non un errore chiaro.
+
+## Convenzioni
+
+Indentazione a 4 spazi, righe di circa 120 colonne, tipi `public` in `DeckCore` e `internal` in `DeckBuilder`.
+Commenti `///` in italiano; nomi dei test in inglese camelCase, con dati costruiti da piccoli helper (`deck(...)`,
+`card(...)`). `AppModel` è `@MainActor`: non ha test, quindi tieni fuori da lì ciò che si può provare.
 
 ## Come lavorare
 
