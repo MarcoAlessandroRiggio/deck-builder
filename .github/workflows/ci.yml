@@ -26,6 +26,9 @@ jobs:
         run: xcrun swift --version
       - name: Test
         run: xcrun swift test
+      - name: DeckCore compila per iPhone
+        # Solo la compilazione (il simulatore da usare dipende dal runner); i test girano in locale.
+        run: xcodebuild -scheme DeckCoreTests -destination 'generic/platform=iOS Simulator' build-for-testing
       - name: Crea DeckBuilder.app
         run: ./build-app.sh
         env:

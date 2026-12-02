@@ -11,6 +11,8 @@ Serve Xcode con la toolchain completa: senza `DEVELOPER_DIR` `swift` può usare 
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift build                 # compila (basta per controllare gli errori)
 swift test                  # tutti i test (Swift Testing, non XCTest); il README usa `xcrun swift test`, è equivalente
+xcodebuild -scheme DeckCoreTests -destination 'platform=iOS Simulator,name=iPhone 16 Pro' test
+                            # gli stessi test di DeckCore sul simulatore iPhone (scheme in .swiftpm/xcode/xcshareddata)
 ./build-app.sh              # crea build/DeckBuilder.app, firma ad hoc
 ./make-dmg.sh               # dopo build-app.sh: crea build/DeckBuilder.dmg
 ```
@@ -30,6 +32,10 @@ Due target più i test (`Package.swift`, macOS 15+):
 - `Sources/DeckCore`: libreria senza interfaccia. **Qui va ogni decisione** che si può esprimere senza SwiftUI.
 - `Sources/DeckBuilder`: SwiftUI e tutto ciò che tocca AppKit, Portachiavi, rete e file di sistema.
 - `Tests/DeckCoreTests`: testano solo `DeckCore`.
+
+**`DeckCore` deve restare compilabile anche per iPhone** (iOS 18): niente AppKit, `Process` o altre API solo-macOS;
+se servono, dietro `#if os(macOS)` (come `UpdateInstaller`). Lo scheme `DeckCoreTests` compila solo `DeckCore` e i
+suoi test, perché l'app `DeckBuilder` usa AppKit e non compila per iOS.
 
 **Regola**: nelle view niente logica da provare (filtri, ordinamenti, calcoli di altezze, regole sui limiti, scelte
 su cosa applicare). Mettila in `DeckCore` come funzione pura e scrivi il test. `ViewLogic.swift` raccoglie le

@@ -26,6 +26,7 @@ import Testing
     #expect(DropTokenOnRedirect.redirected(redirect).value(forHTTPHeaderField: "Authorization") == nil)
 }
 
+#if os(macOS)
 @Test func installsOnlyANewerCopyOfTheSameApp() throws {
     let files = FileManager.default
     let root = files.temporaryDirectory.appending(path: UUID().uuidString)
@@ -73,3 +74,4 @@ import Testing
     try UpdateInstaller.install(zip: newer, over: installed, bundleID: "local.test", newerThan: 5)
     #expect(try installedBuild(installed) == "6")
 }
+#endif

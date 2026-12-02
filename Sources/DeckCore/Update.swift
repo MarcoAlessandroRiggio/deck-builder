@@ -109,6 +109,9 @@ final class DropTokenOnRedirect: NSObject, URLSessionTaskDelegate {
     }
 }
 
+#if os(macOS)
+/// Sostituisce l'app scaricata a quella installata. Solo su Mac: su iPhone gli aggiornamenti passano da
+/// TestFlight o dall'installazione da Xcode.
 public enum UpdateInstaller {
     /// Sostituisce `app` con quella contenuta nello zip, se è la stessa app, più recente e integra.
     public static func install(zip: URL, over app: URL, bundleID: String, newerThan build: Int) throws {
@@ -146,3 +149,4 @@ public enum UpdateInstaller {
         guard process.terminationStatus == 0 else { throw UpdateError.invalidPackage(failure) }
     }
 }
+#endif
