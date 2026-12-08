@@ -115,7 +115,13 @@ log "installazione su $UDID (ultima: $AGE_DAYS giorni fa)"
 
 cd "$ROOT/iPhone" || exit 1
 if ! xcodebuild -project DeckBuilderPhone.xcodeproj -scheme DeckBuilderPhone -destination "id=$UDID" \
-    -derivedDataPath "$STATE/build" -allowProvisioningUpdates build > "$STATE/build.log" 2>&1; then
+    -destination-timeout 20 -derivedDataPath "$STATE/build" -allowProvisioningUpdates build > "$STATE/build.log" 2>&1; then
+    # Se xcodebuild non vede il telefono non è la compilazione a essere rotta: è il telefono a non rispondere.
+    if grep -q -E "Timed out waiting for all destinations|Browsing on the local area network|Unable to find a destination matching" "$STATE/build.log"; then
+        log "telefono non raggiungibile (ultima installazione: $AGE_DAYS giorni fa)"
+        notify_daily unreachable "L'iPhone non si trova: sbloccalo sulla stessa rete Wi-Fi del Mac (o collegalo), poi premi Riprova."
+        exit 0
+    fi
     log "compilazione non riuscita: $(grep -m3 'error:' "$STATE/build.log" | tr '\n' ' ')"
     notify_daily build "Compilazione dell'app per iPhone non riuscita (dettagli in ~/Library/Logs/DeckBuilderPhone). Premi Riprova per ritentare."
     exit 1
