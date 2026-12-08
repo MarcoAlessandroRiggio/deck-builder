@@ -27,6 +27,62 @@ xcodebuild -scheme DeckCoreTests -destination 'id=<UDID del simulatore>' test
   dominio `local.deckbuilder`): azzera le chiavi che provi (es. `defaults delete local.deckbuilder collectionSplit`).
   `open` può fallire con -600 subito dopo un `pkill`: riprova.
 
+## Ambiente da zero (nuovo Mac)
+
+Per chi deve far funzionare tutto su un altro computer (per esempio un secondo sviluppatore). Distingui ciò che
+puoi fare tu da ciò che solo la persona può fare: **non inserire mai password, chiavi o token al suo posto** e
+non metterli in file, log o commit.
+
+**Solo la persona può**: installare Xcode dall'App Store e accettare la licenza; eseguire
+`sudo xcode-select -s /Applications/Xcode.app/Contents/Developer` (serve la password); accedere con il suo Apple ID
+in Xcode (Settings ▸ Accounts); collegare l'iPhone, autorizzare il computer e attivare la *Modalità sviluppatore*
+(Impostazioni ▸ Privacy e sicurezza: compare solo dopo che Xcode ha visto il telefono) e poi fidarsi del profilo
+(Impostazioni ▸ Generali ▸ VPN e gestione dispositivo); consentire le notifiche; ottenere la chiave AWS del suo utente
+IAM (`deckbuilder-<nome>`, la crea il proprietario) e il token GitHub di sola lettura (lo crea il proprietario, vedi
+README ▸ Aggiornamenti automatici).
+
+**Passi, con come verificarli**
+
+1. *Strumenti*: macOS 15+, Apple Silicon, Xcode 27.x (il progetto è provato con 27.2).
+   `xcode-select -p` deve stampare `/Applications/Xcode.app/Contents/Developer`; se stampa Command Line Tools,
+   chiedi alla persona di eseguire il comando `sudo xcode-select -s` qui sopra. Negli esempi usa comunque
+   `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
+2. *Codice*: repository privato, serve `gh auth status` valido (o accesso HTTPS/SSH). `gh repo clone
+   MarcoAlessandroRiggio/deck-builder`. Poi `swift build && swift test`: **tutti i test devono passare** (nessuna
+   chiave o rete necessarie).
+3. *App Mac*: `./build-app.sh` poi `open build/DeckBuilder.app`, oppure installa il DMG dalle Releases (README ▸ Installare
+   dalla CI). In Impostazioni (⌘,) la persona inserisce la chiave AWS (sincronizzazione) e, se installa dal DMG, il
+   token GitHub (aggiornamenti). Le immagini si scaricano da sole: nessuna cartella da preparare.
+4. *App iPhone* (serve un iPhone con iOS 18, collegato con il cavo la prima volta):
+   - team: dopo l'accesso in Xcode, `defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier | grep -E
+     "teamID|teamName"` (se non esce niente, la persona controlla in Xcode ▸ Settings ▸ Accounts);
+   - `iPhone/Config/Local.xcconfig` (ignorato da git; parti da `Local.xcconfig.example`) con `DEVELOPMENT_TEAM` e un
+     `BUNDLE_ID_PREFIX` **diverso da quello degli altri** (con l'account gratuito il bundle id deve essere unico, es.
+     `it.<nome>`: l'app diventa `<prefisso>.deckbuilder`);
+   - telefono visibile: `xcrun devicectl list devices | grep -v simulated` deve mostrare una riga `physical`;
+   - installazione: `FORCE=1 ./iPhone/scripts/reinstall.sh` (compila, firma, installa; poi controlla
+     `~/Library/Logs/DeckBuilderPhone/reinstall.log`). Alla prima apertura la persona si fida del profilo sul telefono;
+   - nelle Impostazioni dell'app iPhone la persona collega la chiave AWS (può sceglierla dalle Password di Apple).
+5. *Rinnovo automatico* (l'app scade dopo 7 giorni con l'account gratuito): in Xcode ▸ Window ▸ Devices and Simulators
+   spunta *Connect via network* per il telefono; poi `./iPhone/scripts/install-agent.sh`; `TEST_NOTIFY=1
+   ./iPhone/scripts/reinstall.sh` manda una notifica di prova (la persona la autorizza, meglio con stile *Avvisi*, e
+   prova il pulsante *Riprova*). Verifica: `launchctl print gui/$(id -u)/<prefisso>.deckbuilder.reinstall`.
+6. *Controllo finale*: l'app Mac si apre e mostra i mazzi dopo il collegamento; l'app iPhone elenca gli stessi mazzi
+   dopo la sincronizzazione; una modifica su un dispositivo arriva sull'altro.
+
+**Problemi tipici**
+- `devicectl` mostra il telefono `unavailable` o lo script dice «non raggiungibile»: il Mac non lo trova in Wi-Fi.
+  Un iPhone a riposo risulta `disconnected` e va bene (si riapre da solo); invece non c'è risposta se è bloccato con lo
+  schermo spento, se Mac e telefono sono su reti o fasce diverse, o se il router isola i dispositivi Wi-Fi (rete
+  ospite, ripetitore). Dal Mac non risponde al ping e non compaiono i servizi mDNS `_remotepairing`. Rimedi: sbloccare e
+  tenere acceso lo schermo, stessa rete senza isolamento, oppure il cavo (con il cavo funziona sempre).
+- La voce *Modalità sviluppatore* non c'è sul telefono: compare dopo che Xcode lo ha visto collegato; riavvio e conferma.
+- «invalid code signature … profile has not been explicitly trusted»: la persona deve fidarsi del profilo sul telefono.
+- Con l'account gratuito: massimo 3 app installate sul dispositivo e pochi nuovi identificativi a settimana; un
+  `BUNDLE_ID_PREFIX` già usato da un altro account dà errore di firma.
+- L'app Mac installata dal DMG non è notarizzata: al primo avvio *Apri comunque* (Privacy e sicurezza).
+- Un push su `main` pubblica una release per tutti gli utenti installati: concordalo con il proprietario.
+
 ## Struttura
 
 Due target più i test (`Package.swift`, macOS 15+ e iOS 18 per `DeckCore`), e il progetto Xcode dell'iPhone:

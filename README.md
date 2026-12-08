@@ -1,6 +1,19 @@
 # Deck Builder per Sorcery: Contested Realm
 
-Client macOS in Swift e SwiftUI.
+Client macOS e iPhone in Swift e SwiftUI.
+
+## Configurare un nuovo computer
+
+Per chi parte da zero (per esempio un secondo sviluppatore). I passi dettagliati e i controlli, pensati anche per un
+agente che aiuta nella configurazione, sono in [AGENTS.md](AGENTS.md) ▸ *Ambiente da zero*. In breve:
+
+1. Installa **Xcode** dall'App Store e collega i suoi strumenti: `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`.
+2. Clona il repository (è privato: chiedi l'accesso) ed esegui `swift test`.
+3. **App Mac**: installa il DMG dalle *Releases* (o `./build-app.sh`). In Impostazioni inserisci la chiave AWS del tuo
+   utente (te la crea il proprietario) e il token GitHub per gli aggiornamenti (anche quello te lo passa il proprietario).
+4. **App iPhone** (facoltativa): accedi in Xcode con il tuo Apple ID, copia `iPhone/Config/Local.xcconfig.example` in
+   `Local.xcconfig` con il tuo team e un prefisso del bundle id **solo tuo**, collega il telefono, attiva la
+   *Modalità sviluppatore* e lancia `FORCE=1 ./iPhone/scripts/reinstall.sh`. Dettagli sotto, in *App per iPhone*.
 
 ## Compilare e avviare
 
@@ -72,7 +85,11 @@ Non è distribuita: ognuno la compila e la installa dal proprio Mac, con un Appl
 
 Con l'account gratuito l'app **scade dopo 7 giorni**: va reinstallata. Non ha aggiornamenti automatici.
 
-**Rinnovo automatico dal Mac.** Dopo la prima installazione con il cavo, in Xcode (*Window ▸ Devices and Simulators*) spunta *Connect via network* per il telefono. Poi lancia una volta `./iPhone/scripts/install-agent.sh`: ogni 6 ore (e ad ogni accesso) il Mac guarda se l'ultima installazione ha più di 4 giorni e, se l'iPhone è raggiungibile (stessa rete Wi-Fi, sbloccato o in carica), ricompila e reinstalla, ripartendo dai 7 giorni. Se qualcosa non va (telefono non trovato con la firma a 5 giorni dalla scadenza, compilazione o installazione non riuscite) arriva una notifica sul Mac con il pulsante **Riprova**, che rilancia subito la reinstallazione; a fine tentativo ne arriva un'altra con l'esito. Le notifiche vengono da una piccola app (`iPhone/scripts/notifier`) compilata la prima volta: autorizzala in Impostazioni di Sistema ▸ Notifiche ▸ *Deck Builder per iPhone*, meglio con stile *Avvisi* così resta a schermo. `FORCE=1 ./iPhone/scripts/reinstall.sh` rinnova subito, `TEST_NOTIFY=1 ./iPhone/scripts/reinstall.sh` manda una notifica di prova; `./iPhone/scripts/install-agent.sh --remove` toglie l'agente. Log in `~/Library/Logs/DeckBuilderPhone/`. Non è garantito: il Mac deve essere acceso (non in stop) e il telefono sulla stessa rete almeno una volta ogni pochi giorni. Le immagini si scaricano al primo uso, come sul Mac.
+**Rinnovo automatico dal Mac.** Dopo la prima installazione con il cavo, in Xcode (*Window ▸ Devices and Simulators*) spunta *Connect via network* per il telefono. Poi lancia una volta `./iPhone/scripts/install-agent.sh`: ogni 6 ore (e ad ogni accesso) il Mac guarda se l'ultima installazione ha più di 4 giorni e, se l'iPhone è raggiungibile (stessa rete Wi-Fi, sbloccato o in carica), ricompila e reinstalla, ripartendo dai 7 giorni. Se qualcosa non va (telefono non trovato con la firma a 5 giorni dalla scadenza, compilazione o installazione non riuscite) arriva una notifica sul Mac con il pulsante **Riprova**, che rilancia subito la reinstallazione; a fine tentativo ne arriva un'altra con l'esito. Le notifiche vengono da una piccola app (`iPhone/scripts/notifier`) compilata la prima volta: autorizzala in Impostazioni di Sistema ▸ Notifiche ▸ *Deck Builder per iPhone*, meglio con stile *Avvisi* così resta a schermo. `FORCE=1 ./iPhone/scripts/reinstall.sh` rinnova subito, `TEST_NOTIFY=1 ./iPhone/scripts/reinstall.sh` manda una notifica di prova; `./iPhone/scripts/install-agent.sh --remove` toglie l'agente. Log in `~/Library/Logs/DeckBuilderPhone/`. Non è garantito: il Mac deve essere acceso (non in stop) e il telefono sulla stessa rete almeno una volta ogni pochi giorni.
+
+**Se il Mac non trova il telefono in Wi-Fi** (nell'elenco di Xcode risulta *unavailable* e lo script segnala «non raggiungibile»): sblocca l'iPhone e tieni lo schermo acceso; controlla che sia sulla stessa rete del Mac, senza rete ospite, ripetitore che isola i dispositivi o VPN; altrimenti collegalo con il cavo, che funziona sempre. Un telefono a riposo risulta «disconnected»: è normale, il collegamento si riapre da solo.
+
+La voce *Modalità sviluppatore* sul telefono compare solo dopo che Xcode lo ha visto collegato. Con l'account gratuito il prefisso del bundle id deve essere diverso per ognuno e le app installate così sono al massimo 3 per dispositivo. Le immagini si scaricano al primo uso, come sul Mac.
 
 ## Sincronizzazione
 
