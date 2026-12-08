@@ -6,7 +6,13 @@
 # il telefono non è raggiungibile (spento, bloccato, fuori rete) riprova alla prossima esecuzione e, con la firma
 # ormai vicina alla scadenza, manda una notifica.
 #
-# Variabili: DEVICE_ID (UDID o nome del telefono, se ce n'è più di uno), MAX_AGE_DAYS (4), WARN_AGE_DAYS (5).
+# Quando qualcosa non va (telefono non trovato vicino alla scadenza, compilazione o installazione non riuscite)
+# arriva una notifica con il pulsante «Riprova», che rilancia lo script con FORCE=1. Le notifiche vengono dalla
+# piccola app notifier/ (compilata qui la prima volta); al primo avviso vanno autorizzate in Impostazioni di Sistema
+# ▸ Notifiche ▸ «Deck Builder per iPhone», meglio con stile «Avvisi» così restano a schermo finché non rispondi.
+#
+# Variabili: DEVICE_ID (UDID o nome del telefono, se ce n'è più di uno), MAX_AGE_DAYS (4), WARN_AGE_DAYS (5),
+# FORCE=1 (reinstalla subito), TEST_NOTIFY=1 (manda una notifica di prova ed esce).
 set -u
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
@@ -18,8 +24,40 @@ MAX_AGE_DAYS="${MAX_AGE_DAYS:-4}"
 WARN_AGE_DAYS="${WARN_AGE_DAYS:-5}"
 mkdir -p "$STATE" "$(dirname "$LOG")"
 
+SCRIPT="$ROOT/iPhone/scripts/reinstall.sh"
+PREFIX=$(sed -n 's/^BUNDLE_ID_PREFIX *= *//p' "$ROOT/iPhone/Config/Local.xcconfig" 2>/dev/null | tail -1)
+[ -n "$PREFIX" ] || { echo "manca BUNDLE_ID_PREFIX in iPhone/Config/Local.xcconfig" >&2; exit 1; }
+
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; }
-notify() { osascript -e "display notification \"$1\" with title \"Deck Builder per iPhone\"" >/dev/null 2>&1; }
+
+# Notifica con il pulsante «Riprova» (con --info solo informativa). Compila l'app di supporto se manca o se il
+# sorgente è cambiato.
+notify() {
+    local text="$1" mode="${2:-}" app="$STATE/Notifier.app" source="$ROOT/iPhone/scripts/notifier/main.swift"
+    local args=(--title "Deck Builder per iPhone" --body "$text")
+    [ "$mode" = "--info" ] || args+=(--command "FORCE=1 /bin/bash '$SCRIPT'")
+    if [ ! -d "$app" ] || [ "$source" -nt "$app/Contents/MacOS/Notifier" ]; then
+        "$ROOT/iPhone/scripts/notifier/build.sh" "$STATE" "$PREFIX.deckbuilder.notifier" >> "$LOG" 2>&1 \
+            || { log "app delle notifiche non compilata"; return 1; }
+    fi
+    # Senza le variabili di questo script: l'app le passerebbe al comando del pulsante.
+    env -u TEST_NOTIFY -u FORCE open -g -n "$app" --stdout "$LOG" --stderr "$LOG" --args "${args[@]}"
+}
+
+# Una notifica al giorno per ogni tipo di problema, per non ripeterla a ogni tentativo automatico.
+# Dopo un «Riprova» (FORCE=1) invece si avvisa sempre, così il risultato si vede.
+notify_daily() {
+    local key="$1" message="$2" today
+    today=$(date +%Y%m%d)
+    if [ "${FORCE:-0}" = 1 ] || [ "$(cat "$STATE/last-notified-$key" 2>/dev/null)" != "$today" ]; then
+        notify "$message" && echo "$today" > "$STATE/last-notified-$key"
+    fi
+}
+
+if [ "${TEST_NOTIFY:-0}" = 1 ]; then
+    notify "Prova: premi «Riprova» per rilanciare la reinstallazione dell'app."
+    exit 0
+fi
 
 # Una sola esecuzione per volta.
 LOCK="$STATE/lock"
@@ -36,7 +74,8 @@ if [ "${FORCE:-0}" != 1 ] && [ "$LAST" -gt 0 ] && [ "$AGE_DAYS" -lt "$MAX_AGE_DA
     exit 0
 fi
 
-# Il telefono: il primo iPhone fisico raggiungibile (o quello indicato in DEVICE_ID).
+# Il telefono: il primo iPhone fisico abbinato (o quello indicato in DEVICE_ID). A riposo risulta «disconnected»
+# anche se è sulla rete: la raggiungibilità si verifica subito dopo, aprendo il collegamento.
 JSON="$STATE/devices.json"
 rm -f "$JSON"
 xcrun devicectl list devices --json-output "$JSON" >/dev/null 2>&1
@@ -50,7 +89,8 @@ want = sys.argv[2]
 for d in devices:
     hw, conn, props = d.get("hardwareProperties", {}), d.get("connectionProperties", {}), d.get("deviceProperties", {})
     if hw.get("reality") != "physical" or hw.get("platform") != "iOS": continue
-    if conn.get("tunnelState") != "connected": continue
+    if conn.get("pairingState") != "paired": continue
+    if props.get("developerModeStatus") not in (None, "enabled"): continue
     if want and want not in (hw.get("udid"), props.get("name"), d.get("identifier")): continue
     print(hw.get("udid", d.get("identifier")))
     break
@@ -58,27 +98,26 @@ PY
 )
 rm -f "$JSON"
 
+# Il telefono deve rispondere (acceso, sbloccato o in carica, sulla stessa rete): altrimenti non si compila nemmeno.
+if [ -n "$UDID" ] && ! xcrun devicectl device info details --device "$UDID" --timeout 25 >/dev/null 2>&1; then
+    UDID=""
+fi
+
 if [ -z "$UDID" ]; then
     log "telefono non raggiungibile (ultima installazione: $AGE_DAYS giorni fa)"
-    if [ "$LAST" -gt 0 ] && [ "$AGE_DAYS" -ge "$WARN_AGE_DAYS" ]; then
-        TODAY=$(date +%Y%m%d)
-        if [ "$(cat "$STATE/last-warning" 2>/dev/null)" != "$TODAY" ]; then
-            notify "La firma sta per scadere: sblocca l'iPhone sulla stessa rete Wi-Fi del Mac (o collegalo)."
-            echo "$TODAY" > "$STATE/last-warning"
-        fi
+    if [ "${FORCE:-0}" = 1 ] || { [ "$LAST" -gt 0 ] && [ "$AGE_DAYS" -ge "$WARN_AGE_DAYS" ]; }; then
+        notify_daily unreachable "La firma sta per scadere e l'iPhone non si trova: sbloccalo sulla stessa rete Wi-Fi del Mac (o collegalo), poi premi Riprova."
     fi
     exit 0
 fi
 
 log "installazione su $UDID (ultima: $AGE_DAYS giorni fa)"
-PREFIX=$(sed -n 's/^BUNDLE_ID_PREFIX *= *//p' "$ROOT/iPhone/Config/Local.xcconfig" | tail -1)
-[ -n "$PREFIX" ] || { log "manca BUNDLE_ID_PREFIX in iPhone/Config/Local.xcconfig"; exit 1; }
 
 cd "$ROOT/iPhone" || exit 1
 if ! xcodebuild -project DeckBuilderPhone.xcodeproj -scheme DeckBuilderPhone -destination "id=$UDID" \
     -derivedDataPath "$STATE/build" -allowProvisioningUpdates build > "$STATE/build.log" 2>&1; then
     log "compilazione non riuscita: $(grep -m3 'error:' "$STATE/build.log" | tr '\n' ' ')"
-    notify "Compilazione dell'app per iPhone non riuscita: vedi ~/Library/Logs/DeckBuilderPhone/reinstall.log"
+    notify_daily build "Compilazione dell'app per iPhone non riuscita (dettagli in ~/Library/Logs/DeckBuilderPhone). Premi Riprova per ritentare."
     exit 1
 fi
 
@@ -86,7 +125,10 @@ APP="$STATE/build/Build/Products/Debug-iphoneos/DeckBuilderPhone.app"
 if xcrun devicectl device install app --device "$UDID" "$APP" > "$STATE/install.log" 2>&1; then
     echo "$NOW" > "$STATE/last-install"
     log "installata: altri 7 giorni"
+    # Dopo un «Riprova» si conferma che è andata a buon fine.
+    [ "${FORCE:-0}" = 1 ] && notify "App installata sull'iPhone: altri 7 giorni." --info
 else
     log "installazione non riuscita: $(grep -m2 -i 'error\|unable\|could not' "$STATE/install.log" | tr '\n' ' ')"
+    notify_daily install "Installazione sull'iPhone non riuscita: sbloccalo e tienilo vicino al Mac, poi premi Riprova."
     exit 1
 fi
