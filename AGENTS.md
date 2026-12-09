@@ -115,6 +115,8 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `Update.swift` | `UpdateSource` (release GitHub e download), `DropTokenOnRedirect`, `UpdateInstaller` |
 | `ImageIndex.swift` | indice delle immagini della cartella locale (Drive) |
 | `RemoteImages.swift` | indirizzi delle immagini nel repo `sorcery-tcg-cards-db` (tabella set → cartella/prefisso) e `RemoteImageStore`, scaricamento su richiesta con cache su disco |
+| `ThresholdOdds.swift` | `ThresholdRequirement`, `AtlasProfile` e `ThresholdOdds`: probabilità esatta (ipergeometrica, senza simulazione) di avere soglia e mana con `k` siti in gioco, mano iniziale di 3 siti |
+| `ThresholdTable.swift` | tabella delle probabilità per 1–10 siti: tutte le soglie insieme, carte al loro costo (media pesata per copie), una riga per soglia dello Spellbook. Usata da Mac e iPhone |
 | `ZoneHeights.swift`, `ViewLogic.swift` | altezze e colonne; decisioni delle schermate: `CollapsedGroups`, `TagDestination`, `Selection`, `Names`, `PublishStatus`, `SyncPlan.downloadsToApply/removalsToApply`, `Deck.searchAdjust`, `gallerySections` |
 
 ### DeckBuilder
@@ -123,7 +125,8 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 un mazzo passa da `AppModel.update(_:undo:_:)`, che salva, registra l'annullamento e avvia la sincronizzazione.
 `DeckBuilderApp` (ingresso e menu), `ContentView` (barra laterale), `DeckEditorView`, `AnalyticsView`, `InspectorPane` (anteprima), `CardViews`, `ElementIcon`, `FlowLayout` (componenti), `DeckListPane` (elenco a tre colonne), `DeckGalleryView`
 (immagini), `CardSearchSheet`, `Sheets` (import, pubblicazione, mano di prova, impostazioni), `CloudSync`
-(sincronizzazione e Portachiavi), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone).
+(sincronizzazione e Portachiavi), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone),
+`ThresholdOddsView` (probabilità di soglia, dentro Analytics).
 
 ## App per iPhone (`iPhone/`)
 
@@ -136,7 +139,7 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
   `xcodebuild -project iPhone/DeckBuilderPhone.xcodeproj -scheme DeckBuilderPhone -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build`
 - Solo in Debug, per provare senza toccare lo schermo: variabili d'ambiente `PHONE_DATA` (cartella dati; disattiva
   anche la sincronizzazione), `PHONE_OPEN` (nome mazzo), `PHONE_ZONE`, `PHONE_VIEW=gallery|list`, `PHONE_SEARCH`,
-  `PHONE_CARD` (slug della carta), `PHONE_SETTINGS`. Con `simctl`: prefisso `SIMCTL_CHILD_`.
+  `PHONE_CARD` (slug della carta), `PHONE_SETTINGS`, `PHONE_ODDS` (probabilità di soglia del mazzo aperto). Con `simctl`: prefisso `SIMCTL_CHILD_`.
 - Rinnovo della firma gratuita (7 giorni): `iPhone/scripts/reinstall.sh` (compila e installa con `devicectl`, solo se
   l'ultima installazione ha più di `MAX_AGE_DAYS`) e `install-agent.sh` (agente `launchd` ogni 6 ore). Stato in
   `~/Library/Application Support/DeckBuilderPhone`, log in `~/Library/Logs/DeckBuilderPhone`. Le notifiche con il pulsante

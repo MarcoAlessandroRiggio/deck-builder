@@ -69,12 +69,13 @@ L’app non è firmata con un certificato Apple: dopo un aggiornamento macOS pu�
 - **Anteprima:** segue il mouse. Selezionando una carta resta bloccata su quella; Esc, il bottone “Sblocca” o un clic su uno spazio vuoto la liberano.
 - **FAQ:** l’API non le fornisce. “Apri le FAQ”, sotto l’anteprima, apre nel browser la pagina della carta su Curiosa; conviene prima selezionare la carta, così l’anteprima non cambia.
 - **Statistiche:** nella sezione Analytics, scegliendo il mazzo. Le note del mazzo sono nel pulsante in alto nell’editor.
+- **Probabilità di soglia:** in Analytics, la probabilità di avere soglia e mana con un certo numero di siti in gioco (requisito a mano o preso da una carta), con il grafico per numero di siti, e una tabella a colori con le probabilità da 1 a 10 siti in gioco: tutte le soglie del mazzo insieme, le carte lanciate al loro costo e ogni soglia chiesta dallo Spellbook (un clic la porta nel calcolatore). Si parte con 3 siti in mano (finché se ne giocano meno si scelgono i migliori), poi ogni sito pescato va in gioco. Per ora non conta il testo delle carte, né altre fonti di soglia, ricerche nell'Atlas o mulligan.
 - **Carte:** copia locale dell'[API ufficiale](https://api.sorcerytcg.com/), aggiornata all'avvio se più vecchia di 7 giorni.
 - **Dati:** un file JSON per mazzo in `~/Library/Application Support/DeckBuilder/decks`, copiato su DynamoDB se colleghi l’account (sotto).
 
 ## App per iPhone
 
-Un'app a parte (`iPhone/`) per vedere e modificare i mazzi dal telefono: elenco per Avatar, una zona per volta (Spellbook, Atlas, Collection, Maybeboard) come elenco o immagini, ricerca e aggiunta carte, copie e tag, annulla (scuoti il telefono), copia della lista. Usa gli stessi dati, le stesse regole e la stessa sincronizzazione dell'app Mac. Non ha analytics, import, mano di prova né caricamento su PSO.
+Un'app a parte (`iPhone/`) per vedere e modificare i mazzi dal telefono: elenco per Avatar, una zona per volta (Spellbook, Atlas, Collection, Maybeboard) come elenco o immagini, ricerca e aggiunta carte, copie e tag, annulla (scuoti il telefono), copia della lista. Usa gli stessi dati, le stesse regole e la stessa sincronizzazione dell'app Mac. Dal menu del mazzo apre la probabilità di soglia (come sul Mac). Non ha le altre analytics, import, mano di prova né caricamento su PSO.
 
 Non è distribuita: ognuno la compila e la installa dal proprio Mac, con un Apple ID anche gratuito.
 

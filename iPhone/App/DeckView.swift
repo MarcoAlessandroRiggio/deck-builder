@@ -23,6 +23,7 @@ struct DeckView: View {
     @State private var selection: CardSelection?
     @State private var renaming = false
     @State private var newName = ""
+    @State private var showingOdds = false
 
     private static let zones: [Zone] = [.spellbook, .atlas, .collection, .maybeboard]
 
@@ -46,7 +47,7 @@ struct DeckView: View {
                 }
             }
             #if DEBUG
-            // Solo per provare: PHONE_ZONE, PHONE_VIEW=gallery, PHONE_SEARCH=1, PHONE_CARD=<slug>.
+            // Solo per provare: PHONE_ZONE, PHONE_VIEW=gallery, PHONE_SEARCH=1, PHONE_CARD=<slug>, PHONE_ODDS=1.
             .task {
                 let env = ProcessInfo.processInfo.environment
                 if let raw = env["PHONE_ZONE"], let z = Zone(rawValue: raw) { zone = z }
@@ -54,6 +55,7 @@ struct DeckView: View {
                 if env["PHONE_VIEW"] == "list" { viewMode = .list }
                 if env["PHONE_SEARCH"] != nil { adding = true }
                 if let slug = env["PHONE_CARD"] { selection = CardSelection(slug: slug) }
+                if env["PHONE_ODDS"] != nil { showingOdds = true }
             }
             #endif
             .navigationTitle(deck.name)
@@ -61,6 +63,7 @@ struct DeckView: View {
             .toolbar { toolbar(deck) }
             .sheet(isPresented: $adding) { CardSearchView(deckID: deckID) }
             .sheet(item: $selection) { CardDetailView(deckID: deckID, slug: $0.slug) }
+            .sheet(isPresented: $showingOdds) { ThresholdOddsView(deckID: deckID) }
             .alert("Rinomina mazzo", isPresented: $renaming) {
                 TextField("Nome", text: $newName).accessibilityLabel("Nome del mazzo")
                 Button("Annulla", role: .cancel) {}
@@ -195,6 +198,7 @@ struct DeckView: View {
                 Picker("Raggruppa per", selection: $grouping) {
                     ForEach(Grouping.allCases) { Text($0.label).tag($0) }
                 }
+                Button("Probabilità di soglia", systemImage: "percent") { showingOdds = true }
                 Divider()
                 Button("Annulla", systemImage: "arrow.uturn.backward") { undoManager?.undo() }
                     .disabled(undoManager?.canUndo != true)
