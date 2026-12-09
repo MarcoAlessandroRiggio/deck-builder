@@ -1,0 +1,201 @@
+import Charts
+import DeckCore
+import SwiftUI
+
+/// Calcolatore: probabilità di avere soglia e mana con un certo numero di siti in gioco, e tabella delle
+/// probabilità per le soglie del mazzo. I calcoli sono in `ThresholdOdds` e `ThresholdTable`.
+struct ThresholdOddsView: View {
+    let deck: Deck
+    let catalog: CardCatalog
+    @State private var requirement = ThresholdRequirement()
+    @State private var sites = 3
+
+    var body: some View {
+        let profile = AtlasProfile(deck: deck, catalog: catalog)
+        let inPlay = ThresholdOdds.sitesInPlay(sites, for: profile)
+        let odds = ThresholdOdds.probability(of: requirement, sites: inPlay, in: profile)
+
+        VStack(alignment: .leading, spacing: 12) {
+            Text("La mano iniziale ha \(ThresholdOdds.openingSites) siti; poi ogni sito pescato va in gioco. "
+                + "Il testo delle carte e le altre fonti di soglia non sono considerati.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(alignment: .top, spacing: 32) {
+                requirementEditor
+                VStack(alignment: .leading, spacing: 8) {
+                    Stepper("Siti in gioco: \(inPlay)", value: $sites, in: ThresholdOdds.siteRange(for: profile))
+                        .monospacedDigit()
+                    Text(odds.formatted(.percent.precision(.fractionLength(1))))
+                        .font(.system(size: 34, weight: .semibold).monospacedDigit())
+                        .accessibilityLabel("Probabilità \(odds.formatted(.percent.precision(.fractionLength(1))))")
+                    Text("di avere soglia e mana con \(inPlay) siti in gioco")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+
+            if let range = ThresholdOdds.chartRange(for: profile) {
+                Chart(Array(range), id: \.self) { count in
+                    BarMark(
+                        x: .value("Siti in gioco", "\(count)"),
+                        y: .value("Probabilità", ThresholdOdds.probability(of: requirement, sites: count, in: profile)))
+                    .foregroundStyle(count == inPlay ? Color.accentColor : Color.accentColor.opacity(0.45))
+                }
+                .chartYScale(domain: 0...1)
+                .chartYAxis {
+                    AxisMarks(values: [0, 0.25, 0.5, 0.75, 1]) { value in
+                        AxisGridLine()
+                        AxisValueLabel { Text((value.as(Double.self) ?? 0).formatted(.percent)) }
+                    }
+                }
+                .chartXAxisLabel("Siti in gioco")
+                .frame(height: 160)
+            } else {
+                Text("L'Atlas è vuoto.").foregroundStyle(.secondary)
+            }
+
+            Divider()
+            ThresholdTableView(table: ThresholdTable(deck: deck, catalog: catalog)) { requirement = $0 }
+        }
+    }
+
+    private var requirementEditor: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                let cards = ThresholdOdds.spellbookCards(in: deck, catalog: catalog)
+                Menu("Da una carta") {
+                    ForEach(cards) { card in
+                        Button(card.name) { requirement = ThresholdRequirement(card: card) }
+                    }
+                }
+                .fixedSize()
+                .disabled(cards.isEmpty)
+                Button("Azzera") { requirement = ThresholdRequirement() }
+                    .disabled(requirement.isEmpty)
+            }
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
+                ForEach(Element.allCases) { element in
+                    GridRow {
+                        Label {
+                            Text(element.label)
+                        } icon: {
+                            element.icon.foregroundStyle(element.color)
+                        }
+                        Stepper(value: $requirement[element], in: 0...ThresholdOdds.maxThreshold) {
+                            Text("\(requirement[element])").monospacedDigit()
+                        }
+                        .accessibilityLabel("Soglia \(element.label)")
+                    }
+                }
+                GridRow {
+                    Label("Costo", systemImage: "circle")
+                    Stepper(value: $requirement.cost, in: 0...ThresholdOdds.maxCost) {
+                        Text("\(requirement.cost)").monospacedDigit()
+                    }
+                    .accessibilityLabel("Costo")
+                }
+            }
+        }
+    }
+}
+
+/// Tabella a colori: una colonna per numero di siti in gioco, una riga per soglia. Più alta la probabilità,
+/// più intenso il colore. Un clic su una riga porta la soglia nel calcolatore.
+struct ThresholdTableView: View {
+    let table: ThresholdTable
+    let choose: (ThresholdRequirement) -> Void
+
+    var body: some View {
+        if table.rows.isEmpty {
+            Text(table.sites.isEmpty ? "L'Atlas è vuoto." : "Lo Spellbook è vuoto.").foregroundStyle(.secondary)
+        } else {
+            Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+                GridRow {
+                    Text("Soglia").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 10)
+                    ForEach(table.sites, id: \.self) { count in
+                        VStack(spacing: 0) {
+                            Text("\(count)").font(.caption.weight(.semibold))
+                            Text(count == 1 ? "sito" : "siti").font(.caption2).foregroundStyle(.secondary)
+                        }
+                        .frame(width: 50)
+                        .padding(.vertical, 6)
+                    }
+                }
+                ForEach(table.rows) { row in
+                    Divider()
+                    GridRow {
+                        title(row)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, row.kind == .threshold ? 7 : 9)
+                            .contentShape(.rect)
+                            .onTapGesture { if row.kind != .castAtCost { choose(row.requirement) } }
+                            .help(row.kind == .castAtCost ? "" : "Usa questa soglia nel calcolatore")
+                        ForEach(Array(row.values.enumerated()), id: \.offset) { index, value in
+                            cell(value)
+                                .accessibilityLabel(
+                                    "\(table.sites[index]) siti: \(value.map(Self.percent) ?? "non applicabile")")
+                        }
+                    }
+                }
+            }
+            .background(.quaternary.opacity(0.4))
+            .clipShape(.rect(cornerRadius: 8))
+            .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.quaternary) }
+        }
+    }
+
+    @ViewBuilder
+    private func title(_ row: ThresholdTable.Row) -> some View {
+        switch row.kind {
+        case .allThresholds:
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Tutte le soglie insieme").font(.body.weight(.semibold)).foregroundStyle(Color.accentColor)
+                HStack(spacing: 4) {
+                    pips(row.requirement)
+                    Text("· la più alta di ogni elemento")
+                }
+                .font(.caption).foregroundStyle(.secondary)
+            }
+        case .castAtCost:
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Si lanciano al loro costo?").font(.body.weight(.semibold)).foregroundStyle(Color.accentColor)
+                Text("Carte che costano quanto i siti in gioco, pesate per copie")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        case .threshold:
+            HStack(spacing: 8) {
+                pips(row.requirement)
+                Text(row.requirement.label)
+            }
+        }
+    }
+
+    /// Un simbolo per punto di soglia, nei colori degli elementi.
+    private func pips(_ requirement: ThresholdRequirement) -> some View {
+        HStack(spacing: 1) {
+            ForEach(Element.allCases) { element in
+                ForEach(0..<requirement[element], id: \.self) { _ in
+                    element.icon.foregroundStyle(element.color)
+                }
+            }
+        }
+        .font(.caption2)
+        .accessibilityLabel(requirement.label)
+    }
+
+    private func cell(_ value: Double?) -> some View {
+        Text(value.map(Self.percent) ?? "—")
+            .font(.callout.weight(value == nil ? .regular : .medium).monospacedDigit())
+            .foregroundStyle(value == nil ? .secondary : .primary)
+            .frame(width: 50)
+            .frame(maxHeight: .infinity)
+            .background(value.map { Color.accentColor.opacity(0.06 + 0.6 * $0) } ?? .clear)
+    }
+
+    static func percent(_ value: Double) -> String {
+        value.formatted(.percent.precision(.significantDigits(1...2)))
+    }
+}
