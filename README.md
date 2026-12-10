@@ -54,7 +54,7 @@ Il repository è privato, quindi serve un token GitHub da inserire una volta in 
 3. Va passato all’amico con un gestore di password. Alla scadenza se ne crea uno nuovo.
 4. Chi lo riceve può salvarlo nelle Password di Apple e sceglierlo da lì nel campo (tasto destro ▸ Password), senza incollarlo ogni volta. Serve solo sul Mac: l'app per iPhone non si aggiorna da GitHub.
 
-L’app non è firmata con un certificato Apple: dopo un aggiornamento macOS può richiedere di nuovo il permesso di leggere il Portachiavi.
+L’app è firmata con un certificato Apple gratuito, ma non notarizzata: dopo gli aggiornamenti macOS non richiede di nuovo il Portachiavi (succede un’ultima volta passando dalle versioni firmate “ad hoc”).
 
 ## Uso
 
@@ -103,7 +103,7 @@ I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-in
 - L’allineamento avviene all’avvio, tornando all’app, pochi secondi dopo una modifica e con ⌘R.
 - Se lo stesso mazzo cambia in due posti, **vince la modifica più recente** e l’altra va persa.
 - Un mazzo eliminato altrove finisce nel Cestino.
-- Dopo un aggiornamento dell’app macOS può chiedere di nuovo il permesso di leggere il Portachiavi.
+- Se macOS chiede di leggere il Portachiavi, scegli *Consenti sempre*: vale anche per le versioni successive.
 
 ## Play Sorcery Online
 

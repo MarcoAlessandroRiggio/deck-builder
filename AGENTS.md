@@ -15,7 +15,7 @@ swift test                  # tutti i test (Swift Testing, non XCTest); il READM
 xcodebuild -scheme DeckCoreTests -destination 'id=<UDID del simulatore>' test
                             # gli stessi test di DeckCore sul simulatore iPhone (scheme in .swiftpm/xcode/xcshareddata);
                             # gli UDID: `xcrun simctl list devices available` (i nomi possono ripetersi: usa l'id)
-./build-app.sh              # crea build/DeckBuilder.app, firma ad hoc
+./build-app.sh              # crea build/DeckBuilder.app (firma: vedi sotto, *Firma*)
 ./make-dmg.sh               # dopo build-app.sh: crea build/DeckBuilder.dmg
 ```
 
@@ -211,8 +211,18 @@ variabile esista (anche `=0` la attiva):
 
 `UpdateSource` legge `/releases/latest` del repo privato con un token fine-grained (solo *Contents: Read-only*, solo
 questo repo), scarica l'asset e `UpdateInstaller` controlla bundle id, versione più nuova e `codesign --verify`
-prima di sostituire l'app. Il token non deve mai uscire da `api.github.com` (si toglie al redirect). L'app è firmata
-ad hoc e non notarizzata: dopo un aggiornamento macOS può richiedere di nuovo il permesso al Portachiavi.
+prima di sostituire l'app. Il token non deve mai uscire da `api.github.com` (si toglie al redirect). L'app non è
+notarizzata.
+
+### Firma
+
+`build-app.sh` firma con il primo certificato *Apple Development* del Mac (o `SIGN_IDENTITY`); senza, ad hoc.
+In CI, solo su `main`, `ci/import-certificate.sh` prende il certificato dai secret `MAC_CERT_P12` (il .p12 in base64)
+e `MAC_CERT_PASSWORD`; senza secret la release esce ad hoc con un avviso. **Serve una firma stabile**: il
+Portachiavi lascia leggere le voci senza chiedere solo alle versioni firmate dalla stessa identità (con quella ad hoc
+ogni versione è un'app diversa). Il certificato è del proprietario, scade dopo un anno (si rinnova e si ricaricano i
+secret) e **non va revocato**. Il suo nome contiene l'email del proprietario ed è leggibile nell'app pubblicata
+(scelta sua): non stamparlo nei log né scriverlo nel repository.
 
 ### Accesso
 

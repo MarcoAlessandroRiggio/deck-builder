@@ -1,5 +1,5 @@
 #!/bin/sh
-# Crea build/DeckBuilder.app (firma locale, solo per questo Mac).
+# Crea build/DeckBuilder.app, firmata con il certificato Apple Development se c'è (altrimenti ad hoc).
 set -eu
 cd "$(dirname "$0")"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
@@ -26,5 +26,14 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
-codesign --force --sign - "$APP"
-echo "Creata $APP"
+# Con un certificato Apple macOS riconosce l'app anche dopo un aggiornamento e non richiede di nuovo il
+# Portachiavi; con la firma ad hoc ogni versione è un'app diversa. SIGN_IDENTITY=- forza la firma ad hoc.
+SIGN_IDENTITY="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk '/Apple Development/ {print $2; exit}')}"
+if [ -n "$SIGN_IDENTITY" ] && [ "$SIGN_IDENTITY" != "-" ]; then
+    # La marca temporale tiene valida la firma anche dopo la scadenza del certificato.
+    codesign --force --timestamp --sign "$SIGN_IDENTITY" "$APP"
+    echo "Creata $APP (firmata con il certificato Apple Development)"
+else
+    codesign --force --sign - "$APP"
+    echo "Creata $APP (firma ad hoc)"
+fi

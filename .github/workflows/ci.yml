@@ -31,6 +31,13 @@ jobs:
         run: xcodebuild -scheme DeckCoreTests -destination 'generic/platform=iOS Simulator' build-for-testing
       - name: App iPhone compila (senza firma)
         run: xcodebuild -project iPhone/DeckBuilderPhone.xcodeproj -scheme DeckBuilderPhone -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - name: Certificato di firma
+        # Solo per ciò che si pubblica: le pull request si compilano con la firma ad hoc.
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+        run: ./ci/import-certificate.sh
       - name: Crea DeckBuilder.app
         run: ./build-app.sh
         env:
