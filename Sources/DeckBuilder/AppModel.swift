@@ -52,7 +52,13 @@ final class AppModel {
     var isCloudSyncing = false
     /// Falso nelle istanze di prova (DECKBUILDER_DATA).
     let allowsCloud = ProcessInfo.processInfo.environment["DECKBUILDER_DATA"] == nil
-    @ObservationIgnored var cloudCredentials: AWSCredentials?
+    @ObservationIgnored var cloudAccount: CloudAccount?
+    /// L'accesso è con Discord (altrimenti si usano ancora le vecchie chiavi AWS salvate).
+    var usesDiscord = false {
+        didSet { if allowsCloud { UserDefaults.standard.set(usesDiscord, forKey: "cloudDiscord") } }
+    }
+    /// La sessione Discord è scaduta o revocata: serve rifare l'accesso.
+    var needsLogin = false
     @ObservationIgnored var pendingSync: Task<Void, Never>?
     /// Mazzi eliminati qui e non ancora comunicati alla tabella.
     @ObservationIgnored private(set) var deletions: [UUID: Date] = [:]
@@ -84,7 +90,10 @@ final class AppModel {
         if let data = try? Data(contentsOf: deletionsFile) {
             deletions = (try? JSONDecoder().decode([UUID: Date].self, from: data)) ?? [:]
         }
-        if allowsCloud { cloudUser = UserDefaults.standard.string(forKey: "cloudUser") }
+        if allowsCloud {
+            cloudUser = UserDefaults.standard.string(forKey: "cloudUser")
+            usesDiscord = UserDefaults.standard.bool(forKey: "cloudDiscord")
+        }
 
         // La cartella scelta nelle Impostazioni, altrimenti quella predefinita nei dati dell'app.
         if let path = UserDefaults.standard.string(forKey: "imageFolder") {

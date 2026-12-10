@@ -9,8 +9,8 @@ agente che aiuta nella configurazione, sono in [AGENTS.md](AGENTS.md) ▸ *Ambie
 
 1. Installa **Xcode** dall'App Store e collega i suoi strumenti: `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`.
 2. Clona il repository (è privato: chiedi l'accesso) ed esegui `swift test`.
-3. **App Mac**: installa il DMG dalle *Releases* (o `./build-app.sh`). In Impostazioni inserisci la chiave AWS del tuo
-   utente (te la crea il proprietario) e il token GitHub per gli aggiornamenti (anche quello te lo passa il proprietario).
+3. **App Mac**: installa il DMG dalle *Releases* (o `./build-app.sh`). In Impostazioni premi *Accedi con Discord*
+   (il proprietario deve aver abilitato il tuo account) e inserisci il token GitHub per gli aggiornamenti (te lo passa lui).
 4. **App iPhone** (facoltativa): accedi in Xcode con il tuo Apple ID, copia `iPhone/Config/Local.xcconfig.example` in
    `Local.xcconfig` con il tuo team e un prefisso del bundle id **solo tuo**, collega il telefono, attiva la
    *Modalità sviluppatore* e lancia `FORCE=1 ./iPhone/scripts/reinstall.sh`. Dettagli sotto, in *App per iPhone*.
@@ -82,7 +82,7 @@ Non è distribuita: ognuno la compila e la installa dal proprio Mac, con un Appl
 1. Serve Xcode, un iPhone con iOS 18 e la *Modalità sviluppatore* attiva (Impostazioni ▸ Privacy e sicurezza).
 2. Copia `iPhone/Config/Local.xcconfig.example` in `iPhone/Config/Local.xcconfig` e metti il tuo *Team* e un prefisso del bundle id **tutto tuo** (con l'account gratuito due persone non possono usare lo stesso).
 3. Apri `iPhone/DeckBuilderPhone.xcodeproj`, scegli il tuo iPhone e premi Esegui (alla prima volta, sul telefono: Impostazioni ▸ Generali ▸ VPN e gestione dispositivo ▸ fidati del tuo profilo).
-4. Nelle impostazioni dell'app inserisci la chiave AWS del tuo utente (come sul Mac): i mazzi arrivano con la sincronizzazione. Per non riscriverla: salvala nelle app Password di Apple (o nel tuo gestore) con *Access key ID* come nome utente e *Secret* come password, poi dalla tastiera dell'iPhone scegli la voce e i due campi si compilano.
+4. Nelle impostazioni dell'app premi *Accedi con Discord* (come sul Mac): i mazzi arrivano con la sincronizzazione.
 
 Con l'account gratuito l'app **scade dopo 7 giorni**: va reinstallata. Non ha aggiornamenti automatici.
 
@@ -96,8 +96,8 @@ La voce *Modalità sviluppatore* sul telefono compare solo dopo che Xcode lo ha 
 
 I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-infra](https://github.com/MarcoAlessandroRiggio/deck-builder-infra). È facoltativa: senza account l’app lavora solo in locale.
 
-1. Crea una chiave di accesso per il tuo utente IAM (console AWS ▸ IAM ▸ Users ▸ `deckbuilder-<nome>` ▸ *Security credentials*).
-2. Nelle Impostazioni (⌘,), sotto *Sincronizzazione*, incolla Access key ID e Secret (o sceglile dalle Password di Apple, se le hai salvate lì con l'Access key ID come nome utente), poi *Collega*. Restano nel Portachiavi.
+1. Chiedi al proprietario di abilitare il tuo account Discord (gli serve il tuo *ID utente*: in Discord, Impostazioni ▸ Avanzate ▸ *Modalità sviluppatore*, poi tasto destro sul tuo nome ▸ *Copia ID utente*).
+2. Nelle Impostazioni (⌘,), sotto *Sincronizzazione*, premi *Accedi con Discord* e autorizza. La sessione resta nel Portachiavi e si rinnova da sola. Chi usava le chiavi AWS continua a sincronizzare e può passare a Discord dallo stesso punto: i mazzi restano quelli.
 
 - I mazzi sono **personali** finché non scegli *Condividi* dal menu sul mazzo. I condivisi (icona con due persone) li vedono, modificano ed eliminano tutti gli utenti.
 - L’allineamento avviene all’avvio, tornando all’app, pochi secondi dopo una modifica e con ⌘R.
@@ -113,7 +113,7 @@ Non è automatico perché l'[API pubblica](https://playsorceryonline.com/analyti
 
 ## Struttura
 
-- `Sources/DeckCore`: modello, catalogo, liste, statistiche, salvataggio, client AWS e sincronizzazione (testato, senza interfaccia).
+- `Sources/DeckCore`: modello, catalogo, liste, statistiche, salvataggio, accesso con Discord, client AWS e sincronizzazione (testato, senza interfaccia).
 - `Sources/DeckBuilder`: interfaccia SwiftUI per Mac.
 - `iPhone`: progetto Xcode dell'app per iPhone (dipende da `DeckCore`).
 

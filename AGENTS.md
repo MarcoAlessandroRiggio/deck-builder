@@ -37,8 +37,8 @@ non metterli in file, log o commit.
 `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer` (serve la password); accedere con il suo Apple ID
 in Xcode (Settings ▸ Accounts); collegare l'iPhone, autorizzare il computer e attivare la *Modalità sviluppatore*
 (Impostazioni ▸ Privacy e sicurezza: compare solo dopo che Xcode ha visto il telefono) e poi fidarsi del profilo
-(Impostazioni ▸ Generali ▸ VPN e gestione dispositivo); consentire le notifiche; ottenere la chiave AWS del suo utente
-IAM (`deckbuilder-<nome>`, la crea il proprietario) e il token GitHub di sola lettura (lo crea il proprietario, vedi
+(Impostazioni ▸ Generali ▸ VPN e gestione dispositivo); consentire le notifiche; avere il suo account Discord abilitato
+(il proprietario aggiunge il suo ID a `discordUsers` in `deck-builder-infra` e fa il deploy) e il token GitHub di sola lettura (lo crea il proprietario, vedi
 README ▸ Aggiornamenti automatici).
 
 **Passi, con come verificarli**
@@ -51,7 +51,7 @@ README ▸ Aggiornamenti automatici).
    MarcoAlessandroRiggio/deck-builder`. Poi `swift build && swift test`: **tutti i test devono passare** (nessuna
    chiave o rete necessarie).
 3. *App Mac*: `./build-app.sh` poi `open build/DeckBuilder.app`, oppure installa il DMG dalle Releases (README ▸ Installare
-   dalla CI). In Impostazioni (⌘,) la persona inserisce la chiave AWS (sincronizzazione) e, se installa dal DMG, il
+   dalla CI). In Impostazioni (⌘,) la persona preme *Accedi con Discord* (sincronizzazione) e, se installa dal DMG, il
    token GitHub (aggiornamenti). Le immagini si scaricano da sole: nessuna cartella da preparare.
 4. *App iPhone* (serve un iPhone con iOS 18, collegato con il cavo la prima volta):
    - team: dopo l'accesso in Xcode, `defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier | grep -E
@@ -62,7 +62,7 @@ README ▸ Aggiornamenti automatici).
    - telefono visibile: `xcrun devicectl list devices | grep -v simulated` deve mostrare una riga `physical`;
    - installazione: `FORCE=1 ./iPhone/scripts/reinstall.sh` (compila, firma, installa; poi controlla
      `~/Library/Logs/DeckBuilderPhone/reinstall.log`). Alla prima apertura la persona si fida del profilo sul telefono;
-   - nelle Impostazioni dell'app iPhone la persona collega la chiave AWS (può sceglierla dalle Password di Apple).
+   - nelle Impostazioni dell'app iPhone la persona preme *Accedi con Discord*.
 5. *Rinnovo automatico* (l'app scade dopo 7 giorni con l'account gratuito): in Xcode ▸ Window ▸ Devices and Simulators
    spunta *Connect via network* per il telefono; poi `./iPhone/scripts/install-agent.sh`; `TEST_NOTIFY=1
    ./iPhone/scripts/reinstall.sh` manda una notifica di prova (la persona la autorizza, meglio con stile *Avvisi*, e
@@ -112,6 +112,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `Stats.swift` | `DeckStats`, `DeckRules` (limiti di copie per rarità, minimi del mazzo, massimo Collection; l'eccezione "any number of" nel testo della carta) e `SampleHand` |
 | `DeckStorage.swift`, `DeckLibrary.swift` | un file JSON per mazzo; `DeckLibrary` (`@MainActor @Observable`) raccoglie i mazzi, le modifiche con annulla, le eliminazioni e la sincronizzazione (usata dall'app iPhone) |
 | `DeckSync.swift`, `AWS.swift` | piano di sincronizzazione con DynamoDB; firma SigV4, STS e DynamoDB senza SDK |
+| `DiscordLogin.swift` | accesso con Discord (PKCE), scambio con la Lambda per credenziali temporanee e `CloudAccount`, che le rinnova |
 | `Update.swift` | `UpdateSource` (release GitHub e download), `DropTokenOnRedirect`, `UpdateInstaller` |
 | `ImageIndex.swift` | indice delle immagini della cartella locale (Drive) |
 | `RemoteImages.swift` | indirizzi delle immagini nel repo `sorcery-tcg-cards-db` (tabella set → cartella/prefisso) e `RemoteImageStore`, scaricamento su richiesta con cache su disco |
@@ -184,7 +185,7 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
   niente richieste in blocco, niente aggiramenti dei rifiuti.
 - **Play Sorcery Online**: l'API è di sola lettura e i termini vietano l'accesso automatico senza permesso di un
   admin. Nessun salvataggio automatico dei mazzi.
-- **Segreti**: la chiave AWS e il token di aggiornamento stanno nel Portachiavi (servizi `local.deckbuilder.*`).
+- **Segreti**: la sessione Discord (o la vecchia chiave AWS) e il token di aggiornamento stanno nel Portachiavi (servizi `local.deckbuilder.*`).
   Mai nel codice, nei log, nei test o nei commit.
 - **Il push su `main` pubblica una release** e quindi un aggiornamento per gli utenti installati. Non fare push
   né commit senza che l'utente lo chieda.
@@ -212,6 +213,18 @@ variabile esista (anche `=0` la attiva):
 questo repo), scarica l'asset e `UpdateInstaller` controlla bundle id, versione più nuova e `codesign --verify`
 prima di sostituire l'app. Il token non deve mai uscire da `api.github.com` (si toglie al redirect). L'app è firmata
 ad hoc e non notarizzata: dopo un aggiornamento macOS può richiedere di nuovo il permesso al Portachiavi.
+
+### Accesso
+
+L'app è un client OAuth2 **pubblico** di Discord (PKCE, nessun client secret: non aggiungerne). Redirect:
+`discord-<applicationID>:/authorize/callback`. La Lambda in `deck-builder-infra` controlla con `/oauth2/@me` che il
+token sia di questa applicazione e di un account in elenco, poi presta un ruolo per un'ora, limitato alla partizione
+`USER#deckbuilder-<nome>` e a `SHARED`. Il suo indirizzo è `DiscordConfig.standard.broker`.
+- Discord cambia il token di rinnovo a ogni uso: la sessione nuova va sempre salvata, e il rinnovo passa da
+  `CloudAccount`, che ne fa uno solo alla volta.
+- **Non revocare** il token quando si scollega un dispositivo: la revoca scollega tutti.
+- Transizione: chi ha ancora le chiavi AWS nel Portachiavi continua a sincronizzare finché non accede con Discord.
+  Quando tutti sono passati si tolgono le chiavi dal codice e gli utenti IAM dallo stack.
 
 ### Sincronizzazione
 

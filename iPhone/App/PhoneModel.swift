@@ -23,7 +23,13 @@ final class PhoneModel {
     /// Falso nelle istanze di prova (PHONE_DATA): non toccano mai la tabella vera.
     let allowsCloud = ProcessInfo.processInfo.environment["PHONE_DATA"] == nil
 
-    @ObservationIgnored private var credentials: AWSCredentials?
+    @ObservationIgnored private var account: CloudAccount?
+    /// L'accesso è con Discord (altrimenti si usano ancora le vecchie chiavi AWS salvate).
+    var usesDiscord = false {
+        didSet { if allowsCloud { UserDefaults.standard.set(usesDiscord, forKey: "cloudDiscord") } }
+    }
+    /// La sessione Discord è scaduta o revocata: serve rifare l'accesso.
+    var needsLogin = false
     @ObservationIgnored private var pendingSync: Task<Void, Never>?
     private let folder: URL
     private var cardsCache: URL { folder.appending(path: "cards.json") }
@@ -33,7 +39,10 @@ final class PhoneModel {
             ?? URL.applicationSupportDirectory.appending(path: "DeckBuilder")
         library = DeckLibrary(folder: folder)
         remoteImages = RemoteImageStore(folder: folder.appending(path: "image-cache"))
-        if allowsCloud { cloudUser = UserDefaults.standard.string(forKey: "cloudUser") }
+        if allowsCloud {
+            cloudUser = UserDefaults.standard.string(forKey: "cloudUser")
+            usesDiscord = UserDefaults.standard.bool(forKey: "cloudDiscord")
+        }
         library.didChange = { [weak self] in self?.scheduleSync() }
 
         if let data = try? Data(contentsOf: cardsCache), let cached = try? CardCatalog.decode(data) {
@@ -68,27 +77,51 @@ final class PhoneModel {
 
     // MARK: Sincronizzazione
 
-    /// Verifica le chiavi, le salva nel Portachiavi e fa il primo allineamento.
-    func connect(accessKeyID: String, secretAccessKey: String) async throws {
-        let keys = AWSCredentials(
-            accessKeyID: accessKeyID.trimmingCharacters(in: .whitespacesAndNewlines),
-            secretAccessKey: secretAccessKey.trimmingCharacters(in: .whitespacesAndNewlines))
-        let table = DeckTable(credentials: keys)
-        let user = try await table.userName()
-        // La lettura conferma che l'utente ha accesso alla tabella.
-        _ = try await table.items(in: RemoteDeck.partition(user: user))
-        try Keychain.save(keys)
-        credentials = keys
-        cloudUser = user
+    /// Completa l'accesso con Discord, controlla di poter leggere i propri mazzi e fa il primo allineamento.
+    func signIn(_ authorization: DiscordAuthorization, callback: URL) async throws {
+        let session = try await DiscordClient().signIn(authorization, callback: callback)
+        try Keychain.saveDiscord(session)
+        let signedIn = CloudAccount(session: session) { try Keychain.saveDiscord($0) }
+        do {
+            let lease = try await signedIn.lease()
+            _ = try await DeckTable(credentials: lease.credentials)
+                .items(in: RemoteDeck.partition(user: lease.user))
+            account = signedIn
+            cloudUser = lease.user
+        } catch {
+            Keychain.deleteDiscord()
+            throw error
+        }
+        // Da qui le chiavi AWS non servono più.
+        Keychain.delete()
+        usesDiscord = true
+        needsLogin = false
+        cloudError = nil
         await sync()
     }
 
+    /// Toglie l'accesso da questo iPhone. Non revoca il token: la revoca scollegherebbe anche gli altri dispositivi.
     func disconnect() {
         Keychain.delete()
-        credentials = nil
+        Keychain.deleteDiscord()
+        account = nil
+        usesDiscord = false
+        needsLogin = false
         cloudUser = nil
         cloudError = nil
         lastSync = nil
+    }
+
+    private func currentCredentials() async throws -> AWSCredentials {
+        if let account { return try await account.lease().credentials }
+        if let session = Keychain.loadDiscord() {
+            let restored = CloudAccount(session: session) { try Keychain.saveDiscord($0) }
+            account = restored
+            return try await restored.lease().credentials
+        }
+        // Chi non ha ancora fatto l'accesso con Discord continua con le chiavi salvate.
+        if let keys = Keychain.load() { return keys }
+        throw DiscordError.loginAgain
     }
 
     /// Dopo una modifica aspetta qualche secondo, per non scrivere a ogni tocco.
@@ -104,18 +137,19 @@ final class PhoneModel {
     func sync() async {
         guard allowsCloud, let user = cloudUser else { return }
         guard !isSyncing else { return scheduleSync() }
-        guard let keys = credentials ?? Keychain.load() else {
-            cloudError = "Chiavi AWS non trovate nel Portachiavi: ricollega l'account."
-            return
-        }
-        credentials = keys
         isSyncing = true
         defer { isSyncing = false }
         do {
-            try await library.sync(table: DeckTable(credentials: keys), user: user)
+            let table = DeckTable(credentials: try await currentCredentials())
+            try await library.sync(table: table, user: user)
             lastSync = .now
             cloudError = nil
+            needsLogin = false
         } catch {
+            if error as? DiscordError == .loginAgain {
+                needsLogin = true
+                account = nil
+            }
             cloudError = error.localizedDescription
         }
     }
@@ -129,11 +163,34 @@ final class PhoneModel {
     }
 }
 
-/// Le chiavi AWS stanno solo nel Portachiavi di questo iPhone.
+/// La sessione Discord (o le vecchie chiavi AWS) sta solo nel Portachiavi di questo iPhone.
 enum Keychain {
-    private static let item = (service: "local.deckbuilder.aws", account: "credentials")
+    private static let aws = (service: "local.deckbuilder.aws", account: "credentials")
+    private static let discord = (service: "local.deckbuilder.discord", account: "session")
 
-    private static var query: [String: Any] {
+    static func load() -> AWSCredentials? {
+        read(aws).flatMap { try? JSONDecoder().decode(AWSCredentials.self, from: $0) }
+    }
+
+    static func delete() { remove(aws) }
+
+    static func loadDiscord() -> DiscordSession? {
+        read(discord).flatMap { try? JSONDecoder().decode(DiscordSession.self, from: $0) }
+    }
+
+    static func saveDiscord(_ session: DiscordSession) throws {
+        remove(discord)
+        var new = query(discord)
+        new[kSecValueData as String] = try JSONEncoder().encode(session)
+        // Solo su questo dispositivo e solo dopo il primo sblocco.
+        new[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let status = SecItemAdd(new as CFDictionary, nil)
+        guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
+    }
+
+    static func deleteDiscord() { remove(discord) }
+
+    private static func query(_ item: (service: String, account: String)) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: item.service,
@@ -141,25 +198,15 @@ enum Keychain {
         ]
     }
 
-    static func load() -> AWSCredentials? {
-        var search = query
+    private static func read(_ item: (service: String, account: String)) -> Data? {
+        var search = query(item)
         search[kSecReturnData as String] = true
         var result: CFTypeRef?
-        guard SecItemCopyMatching(search as CFDictionary, &result) == errSecSuccess,
-            let data = result as? Data
-        else { return nil }
-        return try? JSONDecoder().decode(AWSCredentials.self, from: data)
+        guard SecItemCopyMatching(search as CFDictionary, &result) == errSecSuccess else { return nil }
+        return result as? Data
     }
 
-    static func save(_ credentials: AWSCredentials) throws {
-        delete()
-        var new = query
-        new[kSecValueData as String] = try JSONEncoder().encode(credentials)
-        // Solo su questo dispositivo e solo dopo il primo sblocco.
-        new[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let status = SecItemAdd(new as CFDictionary, nil)
-        guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
+    private static func remove(_ item: (service: String, account: String)) {
+        SecItemDelete(query(item) as CFDictionary)
     }
-
-    static func delete() { SecItemDelete(query as CFDictionary) }
 }

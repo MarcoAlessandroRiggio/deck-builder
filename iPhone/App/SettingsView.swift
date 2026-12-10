@@ -1,13 +1,13 @@
+import AuthenticationServices
 import DeckCore
 import SwiftUI
 
 struct SettingsView: View {
     @Environment(PhoneModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.webAuthenticationSession) private var webAuthentication
     @AppStorage("remoteImages") private var downloadImages = true
     @State private var cacheSize = 0
-    @State private var accessKeyID = ""
-    @State private var secret = ""
     @State private var connecting = false
     @State private var failure = ""
 
@@ -52,43 +52,43 @@ struct SettingsView: View {
                 LabeledContent("Utente", value: user)
                 if let error = model.cloudError { Text(error).font(.caption).foregroundStyle(.red) }
                 Button("Sincronizza ora") { Task { await model.sync() } }.disabled(model.isSyncing)
+                if !model.usesDiscord || model.needsLogin { signInButton }
                 Button("Scollega", role: .destructive) { model.disconnect() }
             } else {
-                // Riconosciuti come nome utente e password: dalla tastiera si sceglie la voce salvata nelle
-                // Password (o in un altro gestore) e si compilano entrambi i campi.
-                TextField("Access key ID", text: $accessKeyID)
-                    .textContentType(.username)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .accessibilityLabel("Access key ID")
-                SecureField("Secret access key", text: $secret)
-                    .textContentType(.password)
-                    .accessibilityLabel("Secret access key")
-                HStack {
-                    Button("Collega", action: connect)
-                        .disabled(connecting || accessKeyID.isEmpty || secret.isEmpty || !model.allowsCloud)
-                    if connecting { ProgressView().controlSize(.small) }
-                }
-                if !failure.isEmpty { Text(failure).font(.caption).foregroundStyle(.red) }
+                signInButton
             }
         } header: {
-            Text("Sincronizzazione (AWS)")
+            Text("Sincronizzazione")
         } footer: {
-            Text("Salva le chiavi nelle Password (nome utente = Access key ID, password = Secret) e scegli la voce dalla tastiera. Restano poi nel Portachiavi di questo iPhone.")
+            Text("Serve un account Discord abilitato. La sessione resta nel Portachiavi di questo iPhone.")
         }
     }
 
-    private func connect() {
+    @ViewBuilder
+    private var signInButton: some View {
+        HStack {
+            Button("Accedi con Discord", action: signIn)
+                .disabled(connecting || !model.allowsCloud || DiscordConfig.standard.broker == nil)
+            if connecting { ProgressView().controlSize(.small) }
+        }
+        if !failure.isEmpty { Text(failure).font(.caption).foregroundStyle(.red) }
+    }
+
+    private func signIn() {
         connecting = true
         failure = ""
         Task {
+            defer { connecting = false }
             do {
-                try await model.connect(accessKeyID: accessKeyID, secretAccessKey: secret)
-                (accessKeyID, secret) = ("", "")
+                let authorization = DiscordAuthorization()
+                let callback = try await webAuthentication.authenticate(
+                    using: authorization.url, callbackURLScheme: DiscordConfig.standard.callbackScheme)
+                try await model.signIn(authorization, callback: callback)
+            } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+                // Pagina chiusa dalla persona: niente da segnalare.
             } catch {
                 failure = error.localizedDescription
             }
-            connecting = false
         }
     }
 }
