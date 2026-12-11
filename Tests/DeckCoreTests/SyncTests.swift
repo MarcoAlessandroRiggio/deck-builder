@@ -101,7 +101,7 @@ private func plan(_ local: [Deck], _ remote: [RemoteDeck], deletions: [UUID: Dat
 @Test func decksSavedBeforeSharingStillLoad() throws {
     let old = #"{"id":"11111111-1111-1111-1111-111111111111","name":"x","notes":"","entries":[],"tags":[],"cardTags":{},"published":{},"updatedAt":0}"#
     let deck = try JSONDecoder().decode(Deck.self, from: Data(old.utf8))
-    #expect(deck.shared == nil)
+    #expect(deck.shared == nil && deck.pso == nil)
 }
 
 /// Prova sulla tabella vera, solo con DECKBUILDER_AWS_TEST=1 e le credenziali nell'ambiente.

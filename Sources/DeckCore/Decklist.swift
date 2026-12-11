@@ -21,9 +21,13 @@ public enum Decklist {
 
     /// Impronta della lista: cambia solo se cambia ciò che verrebbe caricato.
     public static func fingerprint(_ deck: Deck, catalog: CardCatalog) -> String {
-        // FNV-1a: stabile fra un avvio e l'altro, a differenza di Hasher.
+        hash(export(deck, catalog: catalog))
+    }
+
+    /// FNV-1a: stabile fra un avvio e l'altro, a differenza di Hasher.
+    static func hash(_ text: String) -> String {
         var hash: UInt64 = 0xcbf2_9ce4_8422_2325
-        for byte in export(deck, catalog: catalog).utf8 {
+        for byte in text.utf8 {
             hash = (hash ^ UInt64(byte)) &* 0x100_0000_01b3
         }
         return String(hash, radix: 16)

@@ -1,0 +1,257 @@
+import Foundation
+
+// Dati e decisioni per la Deck API di Play Sorcery Online (https://playsorceryonline.com/developers).
+// Qui non c'è rete: la API non è ancora aperta e le richieste passeranno da un nostro server, che custodisce
+// client secret e token. L'app comanda: PSO si aggiorna solo quando lo chiede l'utente.
+
+/// Una carta come la descrive PSO, in lettura e in scrittura (in scrittura basta `name` o `variantSlug`).
+public struct PSOCard: Codable, Hashable, Sendable {
+    public var cardId: String?
+    public var name: String?
+    /// La stampa scelta.
+    public var variantSlug: String?
+    public var foil: Bool?
+    public var quantity: Int
+    /// `avatar`, `spellbook`, `atlas` o `collection`; senza, PSO sceglie in base al tipo.
+    public var zone: String?
+
+    public init(
+        cardId: String? = nil, name: String? = nil, variantSlug: String? = nil, foil: Bool? = nil,
+        quantity: Int, zone: String? = nil
+    ) {
+        self.cardId = cardId
+        self.name = name
+        self.variantSlug = variantSlug
+        self.foil = foil
+        self.quantity = quantity
+        self.zone = zone
+    }
+}
+
+/// Un mazzo su PSO. Nell'elenco `cards` manca.
+public struct PSODeck: Decodable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var title: String
+    /// `constructed`, `draft` o `sealed`.
+    public var kind: String
+    /// Cambia a ogni modifica; serve per scrivere senza sovrascrivere ciò che è cambiato su PSO.
+    public var revision: String
+    public var editable: Bool?
+    public var visibility: String?
+    public var url: URL?
+    public var cards: [PSOCard]?
+
+    /// Si possono modificare solo i Constructed.
+    public var isWritable: Bool { kind == "constructed" && editable != false }
+}
+
+public struct PSODeckList: Decodable, Sendable {
+    public var decks: [PSODeck]
+}
+
+/// Il corpo per creare o sostituire un mazzo.
+public struct PSODeckBody: Encodable, Equatable, Sendable {
+    public var title: String
+    /// Solo alla creazione: poi non si invia, così resta quella scelta su PSO.
+    public var visibility: String?
+    public var cards: [PSOCard]
+}
+
+public enum PSOError: LocalizedError, Equatable, Sendable {
+    case unknownCards([String])
+    case tooManyCards(Int)
+    case missingCards
+
+    public var errorDescription: String? {
+        switch self {
+        case .unknownCards(let slugs):
+            "Carte non presenti nel catalogo: \(slugs.joined(separator: ", ")). Aggiorna il catalogo."
+        case .tooManyCards(let count): "PSO accetta al massimo \(PSOSync.maxCards) carte, il mazzo ne ha \(count)."
+        case .missingCards: "PSO non ha restituito le carte del mazzo."
+        }
+    }
+}
+
+/// Il collegamento fra un mazzo dell'app e uno su un account PSO.
+public struct PSOLink: Codable, Hashable, Sendable {
+    public var deckID: String
+    /// La revisione di PSO vista all'ultimo allineamento; vuota se i due mazzi non sono mai stati uguali.
+    public var revision: String
+    /// L'impronta di ciò che c'era nell'app all'ultimo allineamento.
+    public var fingerprint: String
+
+    public init(deckID: String, revision: String, fingerprint: String) {
+        self.deckID = deckID
+        self.revision = revision
+        self.fingerprint = fingerprint
+    }
+
+    /// Dopo una scrittura o una lettura: `deck` è ciò che ora coincide con `remote`.
+    public static func synced(with remote: PSODeck, deck: Deck, catalog: CardCatalog) -> PSOLink {
+        PSOLink(deckID: remote.id, revision: remote.revision, fingerprint: PSOSync.fingerprint(deck, catalog: catalog))
+    }
+
+    /// Collega un mazzo che su PSO c'è già (`remote` con le carte). Se è diverso da quello dell'app il
+    /// collegamento resta in conflitto: sarà l'utente a dire quale vale.
+    public static func adopting(_ remote: PSODeck, deck: Deck, catalog: CardCatalog) -> PSOLink {
+        PSOSync.matches(remote, deck, catalog: catalog)
+            ? synced(with: remote, deck: deck, catalog: catalog)
+            : PSOLink(deckID: remote.id, revision: "", fingerprint: "")
+    }
+}
+
+/// Come sta un mazzo rispetto a un account PSO.
+public enum PSOStatus: Equatable, Sendable {
+    case notLinked, upToDate, localChanged, remoteChanged, conflict, missing, readOnly
+
+    public enum Action: Equatable, Sendable {
+        /// `ask`: scegliere se sovrascrivere PSO o portare qui quella versione.
+        case create, update, ask, nothing
+    }
+
+    public var action: Action {
+        switch self {
+        case .notLinked, .missing: .create
+        case .localChanged: .update
+        case .remoteChanged, .conflict: .ask
+        case .upToDate, .readOnly: .nothing
+        }
+    }
+
+    public var text: String {
+        switch self {
+        case .notLinked: "Non ancora su PSO"
+        case .upToDate: "Aggiornato"
+        case .localChanged: "Modificato qui"
+        case .remoteChanged: "Modificato su PSO"
+        case .conflict: "Diverso su PSO e qui"
+        case .missing: "Non più su PSO"
+        case .readOnly: "Su PSO non è modificabile"
+        }
+    }
+}
+
+public enum PSOSync {
+    public static let maxCards = 200
+
+    /// Cambia solo se cambia ciò che PSO riceve: nome e carte, senza Maybeboard, tag e note.
+    public static func fingerprint(_ deck: Deck, catalog: CardCatalog) -> String {
+        Decklist.hash(deck.name + "\n" + Decklist.export(deck, catalog: catalog))
+    }
+
+    /// `remote` è l'elenco dei mazzi dell'account, nil se non è stato letto.
+    public static func status(
+        of deck: Deck, account: String, remote: [PSODeck]?, catalog: CardCatalog
+    ) -> PSOStatus {
+        guard let link = deck.pso?[account] else { return .notLinked }
+        let found = remote?.first { $0.id == link.deckID }
+        if remote != nil, found == nil { return .missing }
+        if let found, !found.isWritable { return .readOnly }
+        if link.revision.isEmpty { return .conflict }
+        let changedHere = fingerprint(deck, catalog: catalog) != link.fingerprint
+        let changedThere = found.map { $0.revision != link.revision } ?? false
+        return switch (changedHere, changedThere) {
+        case (false, false): .upToDate
+        case (true, false): .localChanged
+        case (false, true): .remoteChanged
+        case (true, true): .conflict
+        }
+    }
+
+    /// I mazzi di PSO a cui `deck` si può collegare: modificabili e non già collegati a un mazzo dell'app.
+    /// Prima quelli con lo stesso nome.
+    public static func linkCandidates(
+        for deck: Deck, account: String, remote: [PSODeck], library: [Deck]
+    ) -> [PSODeck] {
+        let taken = Set(library.compactMap { $0.pso?[account]?.deckID })
+        let free = remote.filter { $0.isWritable && !taken.contains($0.id) }
+        let name = CardCatalog.normalize(deck.name)
+        return free.filter { CardCatalog.normalize($0.title) == name }
+            + free.filter { CardCatalog.normalize($0.title) != name }
+    }
+
+    /// Ciò che si invia a PSO. Con `current` (il mazzo letto da PSO, per un aggiornamento) le carte che
+    /// restano tengono la stampa scelta là; le copie in più vanno sulla prima stampa. La doc non prevede
+    /// un campo per il foil in scrittura, quindi non si invia.
+    public static func body(for deck: Deck, current: PSODeck?, catalog: CardCatalog) throws -> PSODeckBody {
+        if current != nil, current?.cards == nil { throw PSOError.missingCards }
+        let entries = deck.entries.filter { $0.zone != .maybeboard }
+        let unknown = entries.filter { catalog[$0.card] == nil }.map(\.card)
+        if !unknown.isEmpty { throw PSOError.unknownCards(unknown.sorted()) }
+        let total = entries.reduce(0) { $0 + $1.count }
+        if total > maxCards { throw PSOError.tooManyCards(total) }
+
+        // Le stampe presenti su PSO, per carta e per parte (mazzo o Collection).
+        var printings: [String: [(slug: String, quantity: Int)]] = [:]
+        for card in current?.cards ?? [] {
+            guard let variant = card.variantSlug, let known = card.name.flatMap(catalog.card(named:)) else { continue }
+            let key = key(known.slug, collection: card.zone == Zone.collection.rawValue)
+            if let i = printings[key]?.firstIndex(where: { $0.slug == variant }) {
+                printings[key]?[i].quantity += card.quantity
+            } else {
+                printings[key, default: []].append((variant, card.quantity))
+            }
+        }
+
+        let order: [Zone] = [.avatar, .spellbook, .atlas, .collection]
+        let sorted = entries.sorted {
+            let a = (order.firstIndex(of: $0.zone) ?? 0, catalog[$0.card]?.name ?? "")
+            let b = (order.firstIndex(of: $1.zone) ?? 0, catalog[$1.card]?.name ?? "")
+            return a < b
+        }
+        var cards: [PSOCard] = []
+        for entry in sorted {
+            let zone = entry.zone == .collection ? Zone.collection.rawValue : nil
+            let known = printings[key(entry.card, collection: entry.zone == .collection)] ?? []
+            guard !known.isEmpty else {
+                cards.append(PSOCard(name: catalog[entry.card]?.name, quantity: entry.count, zone: zone))
+                continue
+            }
+            var left = entry.count
+            var kept: [PSOCard] = []
+            for printing in known where left > 0 {
+                let quantity = min(left, printing.quantity)
+                kept.append(PSOCard(variantSlug: printing.slug, quantity: quantity, zone: zone))
+                left -= quantity
+            }
+            if left > 0 { kept[0].quantity += left }
+            cards += kept
+        }
+        return PSODeckBody(title: deck.name, visibility: current == nil ? "private" : nil, cards: cards)
+    }
+
+    /// Porta in `deck` la versione di PSO: cambiano nome e carte, restano Maybeboard, tag e note.
+    /// Se `unknown` non è vuoto mancano delle carte: va detto all'utente prima di salvare.
+    public static func applying(
+        _ remote: PSODeck, to deck: Deck, catalog: CardCatalog
+    ) throws -> Decklist.ImportResult {
+        // Senza carte (la voce dell'elenco) il mazzo si svuoterebbe.
+        guard let cards = remote.cards else { throw PSOError.missingCards }
+        var result = deck
+        result.name = remote.title
+        result.entries = []
+        var unknown: [String] = []
+        for item in cards where item.quantity > 0 {
+            guard let card = item.name.flatMap(catalog.card(named:)) else {
+                unknown.append(item.name ?? item.cardId ?? item.variantSlug ?? "?")
+                continue
+            }
+            let zone = item.zone.flatMap(Zone.init(rawValue:)) ?? Zone.natural(for: card)
+            result.adjust(card.slug, in: zone, by: item.quantity)
+        }
+        result.entries += deck.entries.filter { $0.zone == .maybeboard }
+        return Decklist.ImportResult(deck: result, unknown: unknown)
+    }
+
+    /// Se nome e carte sono gli stessi (le stampe non contano).
+    public static func matches(_ remote: PSODeck, _ deck: Deck, catalog: CardCatalog) -> Bool {
+        guard let result = try? applying(remote, to: deck, catalog: catalog), result.unknown.isEmpty else {
+            return false
+        }
+        return result.deck.name == deck.name && Set(result.deck.entries) == Set(deck.entries)
+    }
+
+    private static func key(_ slug: String, collection: Bool) -> String {
+        "\(collection ? "collection" : "deck")/\(slug)"
+    }
+}

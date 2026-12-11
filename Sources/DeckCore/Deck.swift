@@ -55,6 +55,8 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
     public var updatedAt: Date
     /// true se il mazzo è condiviso con gli altri utenti; assente (nil) se è personale.
     public var shared: Bool?
+    /// Account PSO (id Discord) -> mazzo collegato là; assente se non ce ne sono.
+    public var pso: [String: PSOLink]?
 
     public init(name: String) {
         id = UUID()

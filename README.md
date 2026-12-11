@@ -109,7 +109,7 @@ I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-in
 
 Il caricamento è manuale: Mazzo ▸ Carica su Play Sorcery Online, copia la lista e incollala in *Import a deck*. Per ogni account (aggiunto nelle Impostazioni) l'app ricorda se la versione caricata è aggiornata.
 
-Non è automatico perché l'[API pubblica](https://playsorceryonline.com/analytics-developers) non permette di salvare mazzi e i [termini](https://playsorceryonline.com/terms) vietano l'accesso automatico senza il permesso di un admin (verificato il 28/11/2026). Importare di nuovo una lista di testo dovrebbe creare una copia del mazzo su PSO, non aggiornare quello esistente.
+Per ora non è automatico: PSO ha annunciato una [Deck API](https://playsorceryonline.com/developers) per leggere e salvare i mazzi, ma non è ancora aperta (verificato l'11/12/2026), e i [termini](https://playsorceryonline.com/terms) vietano l'accesso automatico fuori da quanto approvato. Importare di nuovo una lista di testo dovrebbe creare una copia del mazzo su PSO, non aggiornare quello esistente.
 
 ## Struttura
 
@@ -122,4 +122,4 @@ Per chi sviluppa (anche agenti): regole, vincoli e trappole note sono in [AGENTS
 ## Da fare
 
 - Sezione Analytics (dati PSO in sola lettura, chiave nel Portachiavi, citando PSO).
-- Caricamento automatico, solo se PSO concede il permesso.
+- Sincronizzazione dei mazzi con PSO, quando aprirà la Deck API.

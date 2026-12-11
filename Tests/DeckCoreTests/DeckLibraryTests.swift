@@ -67,11 +67,12 @@ private func folder() -> URL {
     var deck = Deck(name: "Base")
     deck.shared = true
     deck.published = ["Bar": "x"]
+    deck.pso = ["42": PSOLink(deckID: "abc", revision: "1", fingerprint: "x")]
     library.insert(deck)
     let copy = library.duplicate(deck)
     #expect(copy.id != deck.id)
     #expect(copy.name == "Base (copia)")
-    #expect(copy.shared == nil && copy.published.isEmpty)
+    #expect(copy.shared == nil && copy.published.isEmpty && copy.pso == nil)
     #expect(library.decks.count == 2)
 }
 

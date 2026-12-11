@@ -169,6 +169,7 @@ final class AppModel {
         copy.id = UUID()
         copy.name += " (copia)"
         copy.published = [:]
+        copy.pso = nil
         copy.shared = nil
         insert(copy)
     }
