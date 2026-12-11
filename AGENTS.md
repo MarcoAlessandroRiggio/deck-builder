@@ -109,6 +109,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `Grouping.swift` | raggruppamenti (zona, tag, tipo, costo, elemento, rarità), `Deck.sections` e `groups(in:by:)`, `mainZones` (il tag vale solo per Avatar e Spellbook) |
 | `AvatarGroup.swift` | gruppi di mazzi per Avatar nella barra laterale |
 | `Decklist.swift`, `Curiosa.swift` | esportazione/importazione testuale e import da link Curiosa |
+| `PSO.swift`, `PSOClient.swift` | Play Sorcery Online: dati e decisioni (corpo da inviare, collegamento `Deck.pso`, stato e azione) e richieste alla Lambda `PsoBroker`, che custodisce secret e token |
 | `Stats.swift` | `DeckStats`, `DeckRules` (limiti di copie per rarità, minimi del mazzo, massimo Collection; l'eccezione "any number of" nel testo della carta) e `SampleHand` |
 | `DeckStorage.swift`, `DeckLibrary.swift` | un file JSON per mazzo; `DeckLibrary` (`@MainActor @Observable`) raccoglie i mazzi, le modifiche con annulla, le eliminazioni e la sincronizzazione (usata dall'app iPhone) |
 | `DeckSync.swift`, `AWS.swift` | piano di sincronizzazione con DynamoDB; firma SigV4, STS e DynamoDB senza SDK |
@@ -183,8 +184,12 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
 - **Curiosa (sorcerytcg.com)**: i termini vietano l'accesso automatico. L'utente ha accettato solo l'import da link:
   la pagina pubblica `/decks/{id}` incollata, **una richiesta per import**. Niente `/api/` (robots.txt lo vieta),
   niente richieste in blocco, niente aggiramenti dei rifiuti.
-- **Play Sorcery Online**: l'API è di sola lettura e i termini vietano l'accesso automatico senza permesso di un
-  admin. Nessun salvataggio automatico dei mazzi.
+- **Play Sorcery Online**: i termini vietano l'accesso automatico senza permesso di un admin; ciò che PSO ha
+  approvato (l'API dei mazzi, OAuth2 + PKCE con client secret) è consentito, nei limiti dell'approvazione. Solo gli
+  endpoint documentati, mai scraping né aggirare i blocchi (es. Cloudflare): se bloccano, si chiede a PSO. Il client
+  secret e i token di rinnovo stanno sul server (Lambda `PsoBroker`), **mai** nell'app, nel repository o nei log. Un'app
+  non approvata collega solo l'account di chi l'ha registrata. Nessun salvataggio automatico: si carica solo con il
+  pulsante; sui mazzi di PSO non si elimina mai nulla.
 - **Segreti**: la sessione Discord (o la vecchia chiave AWS) e il token di aggiornamento stanno nel Portachiavi (servizi `local.deckbuilder.*`).
   Mai nel codice, nei log, nei test o nei commit.
 - **Il push su `main` pubblica una release** e quindi un aggiornamento per gli utenti installati. Non fare push
