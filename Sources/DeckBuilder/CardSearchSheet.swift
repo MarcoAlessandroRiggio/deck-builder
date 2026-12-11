@@ -36,7 +36,8 @@ struct CardSearchSheet: View {
                     .frame(maxHeight: .infinity)
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 16)], spacing: 20) {
+                    // Cinque carte per riga.
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 5), spacing: 20) {
                         ForEach(results) { card in cell(card) }
                     }
                     .padding(16)
@@ -47,7 +48,8 @@ struct CardSearchSheet: View {
             Divider()
             footer(count: results.count)
         }
-        .frame(width: 860, height: 640)
+        // Sta nella larghezza minima della finestra principale (1100).
+        .frame(width: 1060, height: 640)
         .onAppear { searching = true }
     }
 
