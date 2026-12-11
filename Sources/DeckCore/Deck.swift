@@ -69,6 +69,14 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         updatedAt = .now
     }
 
+    /// Il mazzo da ripristinare annullando il passaggio `before` → `after`. Se quel passaggio non toccava i
+    /// collegamenti con PSO restano quelli di `current`: un caricamento fatto nel frattempo non si dimentica.
+    public static func restoring(_ before: Deck, undoing after: Deck, from current: Deck) -> Deck {
+        var restored = before
+        if before.pso == after.pso { restored.pso = current.pso }
+        return restored
+    }
+
     // MARK: Carte
 
     public func count(of slug: String, in zone: Zone? = nil) -> Int {

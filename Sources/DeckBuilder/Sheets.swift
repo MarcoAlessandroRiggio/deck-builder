@@ -97,52 +97,33 @@ struct ImportSheet: View {
     }
 }
 
-/// Play Sorcery Online non ha un'API per salvare mazzi e vieta l'accesso automatico:
-/// il caricamento è manuale (incolla in "Import a deck"), l'app tiene il conto per account.
+/// Con un account PSO collegato il mazzo si carica da qui (`PSOAccountsView`). Il caricamento manuale
+/// (incolla in "Import a deck") resta per chi non lo ha, e l'app tiene il conto per account.
 struct PublishSheet: View {
+    /// Il gestore di annullamento della finestra principale.
+    let undo: UndoManager?
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var copied = false
+    @State private var showManual = false
+    @State private var failure = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let deck = model.selectedDeck {
-                let fingerprint = Decklist.fingerprint(deck, catalog: model.catalog)
                 Text("Carica su Play Sorcery Online").font(.title2.bold())
-                Text("1. Copia la lista.  2. Su PSO apri Decks ▸ Import a deck e incolla.  3. Ripeti per ogni account e spunta quelli fatti.")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    Button(copied ? "Lista copiata" : "Copia lista", systemImage: copied ? "checkmark" : "doc.on.doc") {
-                        model.copyList(of: deck)
-                        copied = true
+                if model.psoAccounts.isEmpty {
+                    if model.psoReady {
+                        Text("Collega un account PSO nelle Impostazioni (⌘,) per caricare con un clic.")
+                            .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.borderedProminent)
-                    Button("Apri PSO nel browser", systemImage: "safari") {
-                        openURL(URL(string: "https://playsorceryonline.com/decks")!)
-                    }
-                }
-                Divider()
-                if model.accounts.isEmpty {
-                    Text("Aggiungi i nomi dei tuoi account nelle Impostazioni (⌘,) per tenere traccia dei caricamenti.")
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    SettingsLink { Text("Apri Impostazioni…") }
+                    if !failure.isEmpty { Text(failure).font(.caption).foregroundStyle(.red) }
+                    manual(deck)
                 } else {
-                    ForEach(model.accounts, id: \.self) { account in
-                        HStack {
-                            Toggle(account, isOn: Binding(
-                                get: { deck.published[account] == fingerprint },
-                                set: { done in
-                                    model.update(deck.id, undo: nil) { $0.published[account] = done ? fingerprint : nil }
-                                }))
-                            Spacer()
-                            Text(status(deck.published[account], fingerprint))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+                    PSOAccountsView(deck: deck, undo: undo)
+                    Divider()
+                    DisclosureGroup("Caricamento manuale", isExpanded: $showManual) { manual(deck) }
                 }
             }
             HStack {
@@ -152,10 +133,50 @@ struct PublishSheet: View {
         }
         .padding(20)
         .frame(width: 500)
+        .task {
+            do { try await model.loadPSOAccounts() } catch { failure = error.localizedDescription }
+        }
     }
 
-    private func status(_ saved: String?, _ current: String) -> String {
-        PublishStatus.text(saved: saved, current: current)
+    @ViewBuilder
+    private func manual(_ deck: Deck) -> some View {
+        let fingerprint = Decklist.fingerprint(deck, catalog: model.catalog)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("1. Copia la lista.  2. Su PSO apri Decks ▸ Import a deck e incolla.  3. Ripeti per ogni account e spunta quelli fatti.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button(copied ? "Lista copiata" : "Copia lista", systemImage: copied ? "checkmark" : "doc.on.doc") {
+                    model.copyList(of: deck)
+                    copied = true
+                }
+                .buttonStyle(.borderedProminent)
+                Button("Apri PSO nel browser", systemImage: "safari") {
+                    openURL(URL(string: "https://playsorceryonline.com/decks")!)
+                }
+            }
+            Divider()
+            if model.accounts.isEmpty {
+                Text("Aggiungi i nomi dei tuoi account nelle Impostazioni (⌘,) per tenere traccia dei caricamenti.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                SettingsLink { Text("Apri Impostazioni…") }
+            } else {
+                ForEach(model.accounts, id: \.self) { account in
+                    HStack {
+                        Toggle(account, isOn: Binding(
+                            get: { deck.published[account] == fingerprint },
+                            set: { done in
+                                model.update(deck.id, undo: nil) { $0.published[account] = done ? fingerprint : nil }
+                            }))
+                        Spacer()
+                        Text(PublishStatus.text(saved: deck.published[account], current: fingerprint))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -227,18 +248,22 @@ struct SettingsView: View {
             }
             CloudSettings()
             UpdateSettings()
-            Section("Account Play Sorcery Online") {
-                ForEach(model.accounts, id: \.self) { account in
-                    LabeledContent(account) {
-                        Button("Rimuovi") { model.accounts.removeAll { $0 == account } }
-                            .accessibilityLabel("Rimuovi l'account \(account)")
+            if model.psoReady { PSOSettings() }
+            // Le etichette servono solo a chi carica a mano.
+            if model.psoAccounts.isEmpty {
+                Section("Account Play Sorcery Online (caricamento manuale)") {
+                    ForEach(model.accounts, id: \.self) { account in
+                        LabeledContent(account) {
+                            Button("Rimuovi") { model.accounts.removeAll { $0 == account } }
+                                .accessibilityLabel("Rimuovi l'account \(account)")
+                        }
                     }
+                    HStack {
+                        TextField("Nome account", text: $newAccount).onSubmit(addAccount).accessibilityLabel("Nome account")
+                        Button("Aggiungi", action: addAccount)
+                    }
+                    Text("Solo un'etichetta: non servono password né chiavi.").font(.caption).foregroundStyle(.secondary)
                 }
-                HStack {
-                    TextField("Nome account", text: $newAccount).onSubmit(addAccount).accessibilityLabel("Nome account")
-                    Button("Aggiungi", action: addAccount)
-                }
-                Text("Solo un'etichetta: non servono password né chiavi.").font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

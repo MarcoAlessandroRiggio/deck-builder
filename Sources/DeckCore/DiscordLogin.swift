@@ -210,6 +210,7 @@ public actor CloudAccount {
     private var session: DiscordSession
     private var current: CloudLease?
     private var pending: Task<CloudLease, Error>?
+    private var refreshing: Task<Void, Error>?
 
     public init(
         session: DiscordSession, client: DiscordClient = DiscordClient(),
@@ -231,6 +232,12 @@ public actor CloudAccount {
         return try await task.value
     }
 
+    /// Il token Discord, per i servizi che controllano chi sei (PSO). Con `renew` ne chiede uno nuovo.
+    public func accessToken(renew: Bool = false) async throws -> String {
+        if renew || session.expiresAt <= now().addingTimeInterval(60) { try await refreshSession() }
+        return session.accessToken
+    }
+
     private func renew() async throws -> CloudLease {
         var refreshed = false
         if session.expiresAt <= now().addingTimeInterval(60 * 60) {
@@ -247,8 +254,15 @@ public actor CloudAccount {
         return current!
     }
 
+    /// Uno alla volta: il token di rinnovo si usa una volta sola.
     private func refreshSession() async throws {
-        session = try await client.refresh(session)
-        try save(session)
+        if let refreshing { return try await refreshing.value }
+        let task = Task {
+            session = try await client.refresh(session)
+            try save(session)
+        }
+        refreshing = task
+        defer { refreshing = nil }
+        try await task.value
     }
 }

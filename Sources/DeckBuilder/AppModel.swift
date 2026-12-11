@@ -9,7 +9,7 @@ enum SidebarItem: Hashable {
 }
 
 enum ActiveSheet: String, Identifiable {
-    case addCards, importList, publish, sampleHand
+    case addCards, importList, importPSO, publish, sampleHand
     var id: String { rawValue }
 }
 
@@ -40,6 +40,8 @@ final class AppModel {
         didSet { UserDefaults.standard.set(accounts, forKey: "accounts") }
     }
     private(set) var imageFolder: URL?
+    /// Account PSO collegati sul server (vedi PSOViews.swift).
+    var psoAccounts: [PSOAccount] = []
 
     // MARK: Stato della sincronizzazione (vedi CloudSync.swift)
 
@@ -197,7 +199,7 @@ final class AppModel {
         persist(after)
         undo?.registerUndo(withTarget: self) { model in
             MainActor.assumeIsolated {
-                model.update(id, undo: undo) { $0 = before }
+                model.update(id, undo: undo) { $0 = .restoring(before, undoing: after, from: $0) }
             }
         }
     }

@@ -37,6 +37,8 @@ struct DeckBuilderApp: App {
                     .keyboardShortcut("n")
                 Button("Importa lista…") { model.sheet = .importList }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
+                Button("Importa da Play Sorcery Online…") { model.sheet = .importPSO }
+                    .disabled(!model.psoReady)
             }
             CommandMenu("Mazzo") {
                 Group {

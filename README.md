@@ -107,9 +107,16 @@ I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-in
 
 ## Play Sorcery Online
 
-Il caricamento è manuale: Mazzo ▸ Carica su Play Sorcery Online, copia la lista e incollala in *Import a deck*. Per ogni account (aggiunto nelle Impostazioni) l'app ricorda se la versione caricata è aggiornata.
+Con un account PSO collegato i mazzi si caricano dall'app, con la [Deck API](https://playsorceryonline.com/developers). Serve l'accesso con Discord (vedi *Sincronizzazione*) e una versione dell'app con il server PSO configurato.
 
-Per ora non è automatico: PSO ha annunciato una [Deck API](https://playsorceryonline.com/developers) per leggere e salvare i mazzi, ma non è ancora aperta (verificato l'11/12/2026), e i [termini](https://playsorceryonline.com/terms) vietano l'accesso automatico fuori da quanto approvato. Importare di nuovo una lista di testo dovrebbe creare una copia del mazzo su PSO, non aggiornare quello esistente.
+1. Impostazioni (⌘,) ▸ *Collega account PSO…*: si accede a PSO nel browser e si autorizza. Si possono collegare più account, ognuno con il suo Discord. Finché PSO non approva l'app per tutti, si collega solo l'account di chi l'ha registrata.
+2. Mazzo ▸ *Carica su Play Sorcery Online*: per ogni account si vede lo stato del mazzo. *Carica* lo crea (privato), *Aggiorna* lo allinea; *Collega a…* usa un mazzo che c'è già su PSO.
+3. Se il mazzo è cambiato su PSO, l'app chiede: *Sovrascrivi PSO* oppure *Porta qui* (restano Maybeboard, tag e note; si può annullare).
+4. File ▸ *Importa da Play Sorcery Online* aggiunge all'app un mazzo che è solo su PSO.
+
+Niente parte da solo, ed eliminare un mazzo nell'app non lo elimina da PSO. PSO non ha Maybeboard, tag e note; le stampe scelte là si conservano, ma una carta foil potrebbe tornare normale dopo un aggiornamento.
+
+Senza account collegato resta il caricamento manuale: copia la lista e incollala in *Import a deck*; per ogni etichetta aggiunta nelle Impostazioni l'app ricorda se la versione caricata è aggiornata. Importare di nuovo una lista di testo dovrebbe creare una copia del mazzo su PSO, non aggiornare quello esistente.
 
 ## Struttura
 
@@ -122,4 +129,4 @@ Per chi sviluppa (anche agenti): regole, vincoli e trappole note sono in [AGENTS
 ## Da fare
 
 - Sezione Analytics (dati PSO in sola lettura, chiave nel Portachiavi, citando PSO).
-- Sincronizzazione dei mazzi con PSO, quando aprirà la Deck API.
+- Sincronizzazione con PSO anche dall'app per iPhone.

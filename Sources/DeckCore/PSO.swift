@@ -1,8 +1,7 @@
 import Foundation
 
 // Dati e decisioni per la Deck API di Play Sorcery Online (https://playsorceryonline.com/developers).
-// Qui non c'è rete: la API non è ancora aperta e le richieste passeranno da un nostro server, che custodisce
-// client secret e token. L'app comanda: PSO si aggiorna solo quando lo chiede l'utente.
+// Le richieste sono in `PSOClient.swift`. L'app comanda: PSO si aggiorna solo quando lo chiede l'utente.
 
 /// Una carta come la descrive PSO, in lettura e in scrittura (in scrittura basta `name` o `variantSlug`).
 public struct PSOCard: Codable, Hashable, Sendable {
@@ -61,6 +60,8 @@ public enum PSOError: LocalizedError, Equatable, Sendable {
     case unknownCards([String])
     case tooManyCards(Int)
     case missingCards
+    case relink, conflict, notFound
+    case server(String)
 
     public var errorDescription: String? {
         switch self {
@@ -68,6 +69,10 @@ public enum PSOError: LocalizedError, Equatable, Sendable {
             "Carte non presenti nel catalogo: \(slugs.joined(separator: ", ")). Aggiorna il catalogo."
         case .tooManyCards(let count): "PSO accetta al massimo \(PSOSync.maxCards) carte, il mazzo ne ha \(count)."
         case .missingCards: "PSO non ha restituito le carte del mazzo."
+        case .relink: "Il collegamento con PSO non è più valido: ricollega l’account nelle Impostazioni."
+        case .conflict: "Il mazzo è cambiato su PSO."
+        case .notFound: "Non trovato su PSO."
+        case .server(let message): message
         }
     }
 }
@@ -243,6 +248,18 @@ public enum PSOSync {
         return Decklist.ImportResult(deck: result, unknown: unknown)
     }
 
+    /// `deck` con la versione di PSO e collegato all'account. Con carte sconosciute non cambia nulla.
+    public static func taking(
+        _ remote: PSODeck, account: String, into deck: Deck, catalog: CardCatalog
+    ) throws -> Deck {
+        let result = try applying(remote, to: deck, catalog: catalog)
+        if !result.unknown.isEmpty { throw PSOError.unknownCards(result.unknown.sorted()) }
+        var taken = result.deck
+        taken.setPSOLink(
+            remote.isWritable ? .synced(with: remote, deck: taken, catalog: catalog) : nil, for: account)
+        return taken
+    }
+
     /// Se nome e carte sono gli stessi (le stampe non contano).
     public static func matches(_ remote: PSODeck, _ deck: Deck, catalog: CardCatalog) -> Bool {
         guard let result = try? applying(remote, to: deck, catalog: catalog), result.unknown.isEmpty else {
@@ -253,5 +270,13 @@ public enum PSOSync {
 
     private static func key(_ slug: String, collection: Bool) -> String {
         "\(collection ? "collection" : "deck")/\(slug)"
+    }
+}
+
+extension Deck {
+    public mutating func setPSOLink(_ link: PSOLink?, for account: String) {
+        var links = pso ?? [:]
+        links[account] = link
+        pso = links.isEmpty ? nil : links
     }
 }

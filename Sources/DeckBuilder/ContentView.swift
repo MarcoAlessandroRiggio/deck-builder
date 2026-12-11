@@ -32,7 +32,8 @@ struct ContentView: View {
             case .addCards:
                 if let deck = model.selectedDeck { CardSearchSheet(deckID: deck.id, undo: undoManager) }
             case .importList: ImportSheet()
-            case .publish: PublishSheet()
+            case .importPSO: PSOImportSheet()
+            case .publish: PublishSheet(undo: undoManager)
             case .sampleHand: SampleHandSheet()
             }
         }

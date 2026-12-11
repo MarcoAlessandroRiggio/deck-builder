@@ -62,7 +62,7 @@ public final class DeckLibrary {
         persist(after)
         undo?.registerUndo(withTarget: self) { library in
             MainActor.assumeIsolated {
-                library.update(id, undo: undo) { $0 = before }
+                library.update(id, undo: undo) { $0 = .restoring(before, undoing: after, from: $0) }
             }
         }
     }
