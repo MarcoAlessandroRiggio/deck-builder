@@ -261,6 +261,10 @@ Tabella DynamoDB definita nel repository `deck-builder-infra` (CDK). Partizioni 
 - Se un file Swift è riscritto con script (Python, sed) controlla che non sia stato troncato: un `main` perso dà
   `_main undefined` al link, non un errore chiaro.
 
+- **PR in pila**: una PR aperta su un altro branch, se unita dopo la sua base, finisce in quel branch e non su
+  `main` (e quindi in nessuna release). Unita la base, cambia la base della PR figlia in `main`
+  (`gh pr edit <n> --base main`) prima di unirla, e scrivilo nella descrizione della PR.
+
 ## Convenzioni
 
 Indentazione a 4 spazi, righe di circa 120 colonne, tipi `public` in `DeckCore` e `internal` in `DeckBuilder`.

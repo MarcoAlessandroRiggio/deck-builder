@@ -20,6 +20,10 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ### Cambiato
 - Probabilità di soglia (Mac e iPhone): la tabella si calcola fuori dal thread principale e ogni soglia una volta sola.
+
+## 0.1.25 — 2026-12-12
+
+### Aggiunto
 - Sviluppo: `INITIATIVE.md` (iniziative in corso, follow-up e domande aperte) e questo `CHANGELOG.md`.
 
 ## 0.1.22 — 2026-12-12
