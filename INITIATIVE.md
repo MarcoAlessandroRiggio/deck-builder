@@ -15,6 +15,12 @@ Le cose che vogliamo fare, con i passi, i follow-up e le domande aperte. Lo tien
 
 ## Follow-up a sé
 
+Dall'iniziativa *Contatore di vita e mana (iPhone)*:
+- Contatore anche sul Mac (la logica in `DeckCore` lo rende facile).
+- Legare il contatore al mazzo (es. totale del mana proposto dall'Atlas): escluso per ora, il contatore è slegato
+  dai mazzi per scelta dell'utente.
+- Con l'avversario a Death's Door lo sfondo rosso non arriva sotto la barra di stato (striscia nera in alto).
+
 Dall'iniziativa *Analytics: siti con soglia dal testo e mulligan*:
 - Altri siti con soglia dal testo, esclusi per ora: le City di Arthurian Legends (anche i 2 mana invece di 1),
   The Empyrean, Annual Fair, i Bloom (Algae, Autumn, Desert, Twilight), Scoria e Tundra.
@@ -28,4 +34,5 @@ Dall'iniziativa *Analytics: siti con soglia dal testo e mulligan*:
 
 ## Concluse
 
-- *Analytics: siti con soglia dal testo e mulligan*: vedi `CHANGELOG.md`, *Non rilasciato*.
+- *Analytics: siti con soglia dal testo e mulligan*: vedi `CHANGELOG.md`, 0.1.27.
+- *Contatore di vita e mana (iPhone)*: verificato sul telefono; vedi `CHANGELOG.md`, *Non rilasciato*.
