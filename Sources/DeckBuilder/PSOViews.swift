@@ -246,7 +246,9 @@ struct PSOImportSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Importa da Play Sorcery Online").font(.title2.bold())
             if model.psoAccounts.isEmpty {
-                Text(busy ? "Leggo gli account…" : "Collega un account PSO nelle Impostazioni (⌘,).")
+                Text(!model.psoReady
+                    ? "Serve l’accesso con Discord: fallo nelle Impostazioni (⌘,), poi collega un account PSO."
+                    : busy ? "Leggo gli account…" : "Collega un account PSO nelle Impostazioni (⌘,).")
                     .foregroundStyle(.secondary)
                 SettingsLink { Text("Apri Impostazioni…") }
             } else {

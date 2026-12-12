@@ -27,9 +27,6 @@ struct InspectorPane: View {
                         Label("Apri le FAQ", systemImage: "questionmark.circle")
                     }
                     .help("Apre la pagina della carta su Curiosa, nel browser")
-                    if model.images.count == 0 {
-                        Button("Scegli cartella immagini…") { model.chooseImageFolder() }
-                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)

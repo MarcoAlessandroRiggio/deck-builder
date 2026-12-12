@@ -24,6 +24,7 @@ struct ContentView: View {
                 } actions: {
                     Button("Nuovo mazzo") { model.newDeck() }.buttonStyle(.borderedProminent)
                     Button("Importa lista…") { model.sheet = .importList }
+                    Button("Importa da Play Sorcery Online…") { model.sheet = .importPSO }
                 }
             }
         }

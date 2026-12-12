@@ -21,7 +21,10 @@ final class AppModel {
     private(set) var isSyncing = false
     var syncMessage = ""
     var errorMessage: String?
-    var selection: SidebarItem?
+    var selection: SidebarItem? {
+        // Analytics parte dall'ultimo mazzo aperto; dal menu si può poi scegliere un altro.
+        didSet { if case .deck(let id) = selection { analyticsDeckID = id } }
+    }
     var sheet: ActiveSheet?
     /// Mazzo scelto nella sezione Analytics.
     var analyticsDeckID: UUID?
@@ -88,6 +91,7 @@ final class AppModel {
             errorMessage = "Mazzi non leggibili (lasciati intatti): \(loaded.unreadable.joined(separator: ", "))"
         }
         selection = decks.first.map { .deck($0.id) }
+        analyticsDeckID = decks.first?.id
         unreadableDecks = Set(loaded.unreadable.compactMap { UUID(uuidString: String($0.dropLast(5))) })
         if let data = try? Data(contentsOf: deletionsFile) {
             deletions = (try? JSONDecoder().decode([UUID: Date].self, from: data)) ?? [:]
