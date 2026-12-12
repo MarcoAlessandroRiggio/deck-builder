@@ -93,6 +93,7 @@ public final class DeckLibrary {
     func apply(_ plan: SyncPlan, snapshot: [UUID: Date]) throws {
         let local = Dictionary(decks.map { ($0.id, $0.updatedAt) }, uniquingKeysWith: { first, _ in first })
         for deck in plan.downloadsToApply(local: local, snapshot: snapshot, deletions: deletions) {
+            if let old = self.deck(deck.id) { try storage.backup(old, ifReplacedBy: deck) }
             try storage.save(deck)
             if let i = decks.firstIndex(where: { $0.id == deck.id }) { decks[i] = deck } else { decks.append(deck) }
         }

@@ -38,6 +38,8 @@ struct DeckBuilderApp: App {
                 Button("Importa lista…") { model.sheet = .importList }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
                 Button("Importa da Play Sorcery Online…") { model.sheet = .importPSO }
+                Divider()
+                Button("Recupera mazzo…") { model.sheet = .recover }
             }
             CommandMenu("Mazzo") {
                 Group {
@@ -88,6 +90,7 @@ struct ViewCommands: Commands {
                 .pickerStyle(.menu)
                 Toggle("Anteprima carta", isOn: $showInspector)
                     .keyboardShortcut("i", modifiers: [.command, .option])
+                    .disabled(model.isAdding)
             }
             .disabled(model.selectedDeck == nil)
             Divider()

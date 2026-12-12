@@ -196,6 +196,48 @@ struct PublishSheet: View {
     }
 }
 
+/// Versioni messe da parte prima di una sincronizzazione o di un'eliminazione.
+struct RecoverSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var backups: [DeckBackup] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Recupera mazzo").font(.title2.bold())
+            Text("Versioni sostituite dalla sincronizzazione e mazzi eliminati su questo Mac. Il recupero crea una copia personale.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            List(backups) { backup in
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(backup.deck.name)
+                        Text("\(backup.reason == .deleted ? "Eliminato" : "Sostituito") · \(backup.savedAt.formatted(date: .abbreviated, time: .shortened)) · \(backup.deck.entries.reduce(0) { $0 + $1.count }) carte")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Recupera") {
+                        model.recover(backup)
+                        dismiss()
+                    }
+                    .accessibilityLabel("Recupera \(backup.deck.name)")
+                }
+            }
+            .frame(height: 300)
+            .overlay {
+                if backups.isEmpty { Text("Nessuna versione da recuperare").foregroundStyle(.secondary) }
+            }
+            HStack {
+                Spacer()
+                Button("Chiudi") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 500)
+        .onAppear { backups = model.backups() }
+    }
+}
+
 struct SampleHandSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss

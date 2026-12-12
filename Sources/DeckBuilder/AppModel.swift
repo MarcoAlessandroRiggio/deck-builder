@@ -9,7 +9,7 @@ enum SidebarItem: Hashable {
 }
 
 enum ActiveSheet: String, Identifiable {
-    case importList, importPSO, publish, sampleHand
+    case importList, importPSO, recover, publish, sampleHand
     var id: String { rawValue }
 }
 
@@ -30,8 +30,10 @@ final class AppModel {
     }
     /// Si stanno aggiungendo carte al mazzo aperto: l'editor mostra la ricerca e il mazzo a destra.
     var isAdding = false
-    /// Ultima carta aggiunta, evidenziata nell'elenco del mazzo.
+    /// Ultima voce aggiunta (`DeckEntry.id`), evidenziata nell'elenco del mazzo.
     var lastAdded: String?
+    /// Cresce a ogni aggiunta, per tornare a mostrarla anche se è la stessa di prima.
+    var additions = 0
     var sheet: ActiveSheet?
     /// Mazzo scelto nella sezione Analytics.
     var analyticsDeckID: UUID?
@@ -206,6 +208,11 @@ final class AppModel {
         }
     }
 
+    /// Versioni precedenti e mazzi eliminati, dalla più recente.
+    func backups() -> [DeckBackup] { storage.backups() }
+
+    func recover(_ backup: DeckBackup) { insert(backup.recovered()) }
+
     /// Unico punto di modifica di un mazzo: salva e registra l'annullamento.
     func update(_ id: UUID, undo: UndoManager?, _ change: (inout Deck) -> Void) {
         guard let index = decks.firstIndex(where: { $0.id == id }) else { return }
@@ -233,6 +240,7 @@ final class AppModel {
     func apply(_ plan: SyncPlan, snapshot: [UUID: Date]) throws {
         let local = Dictionary(decks.map { ($0.id, $0.updatedAt) }, uniquingKeysWith: { first, _ in first })
         for deck in plan.downloadsToApply(local: local, snapshot: snapshot, deletions: deletions) {
+            if let old = self.deck(deck.id) { try storage.backup(old, ifReplacedBy: deck) }
             try storage.save(deck)
             if let i = decks.firstIndex(where: { $0.id == deck.id }) { decks[i] = deck } else { decks.append(deck) }
         }

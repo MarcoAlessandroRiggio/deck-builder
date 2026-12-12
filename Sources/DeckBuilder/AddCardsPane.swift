@@ -165,10 +165,15 @@ struct AddCardsPane: View {
     private func adjust(_ card: Card, by delta: Int) {
         let zone = destination.zone(for: card)
         model.hoverSlug = card.slug
-        if delta > 0 { model.lastAdded = card.slug }
+        let before = model.deck(deckID)?.count(of: card.slug, in: zone) ?? 0
         model.update(deckID, undo: undo) { deck in
             // Vale anche per l'Invio dalla ricerca.
             deck.searchAdjust(card, in: zone, by: delta)
+        }
+        // Si evidenzia solo se la copia è entrata davvero (il limite può impedirlo).
+        if delta > 0, (model.deck(deckID)?.count(of: card.slug, in: zone) ?? 0) > before {
+            model.lastAdded = DeckEntry(card: card.slug, zone: zone, count: 1).id
+            model.additions += 1
         }
     }
 }
@@ -207,11 +212,8 @@ struct DeckSidePane: View {
                         }
                     }
                 }
-                .onChange(of: model.lastAdded) {
-                    guard let slug = model.lastAdded,
-                        let entry = deck.entries.first(where: { $0.card == slug })
-                    else { return }
-                    withAnimation { proxy.scrollTo(entry.id, anchor: .center) }
+                .onChange(of: model.additions) {
+                    if let id = model.lastAdded { withAnimation { proxy.scrollTo(id, anchor: .center) } }
                 }
             }
             .accessibilityLabel("Carte del mazzo")
@@ -221,7 +223,7 @@ struct DeckSidePane: View {
     private func row(_ item: DeckGroup.Item, deck: Deck) -> some View {
         let entry = item.entry
         let full = item.card.map { deck.room(for: $0, in: entry.zone) == 0 } ?? false
-        let latest = model.lastAdded == entry.card
+        let latest = model.lastAdded == entry.id
         return HStack(spacing: 6) {
             Text("\(entry.count)").monospacedDigit().frame(width: 18, alignment: .trailing)
             Text(item.name).lineLimit(1)
@@ -240,7 +242,10 @@ struct DeckSidePane: View {
     }
 
     private func change(_ entry: DeckEntry, by delta: Int) {
-        if delta > 0 { model.lastAdded = entry.card }
         model.update(deckID, undo: undo) { $0.adjust(entry.card, in: entry.zone, by: delta) }
+        if delta > 0 {
+            model.lastAdded = entry.id
+            model.additions += 1
+        }
     }
 }

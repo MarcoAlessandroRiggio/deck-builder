@@ -103,6 +103,7 @@ I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-in
 - L’allineamento avviene all’avvio, tornando all’app, pochi secondi dopo una modifica e con ⌘R.
 - Se lo stesso mazzo cambia in due posti, **vince la modifica più recente** e l’altra va persa.
 - Un mazzo eliminato altrove finisce nel Cestino.
+- Prima di sostituire o eliminare un mazzo l’app ne mette da parte una copia (le ultime 10 per mazzo): sul Mac si ritrovano in File ▸ “Recupera mazzo…” e si recuperano come nuovo mazzo personale.
 - Se macOS chiede di leggere il Portachiavi, scegli *Consenti sempre*: vale anche per le versioni successive.
 
 ## Play Sorcery Online

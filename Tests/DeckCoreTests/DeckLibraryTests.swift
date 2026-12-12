@@ -120,3 +120,38 @@ private func folder() -> URL {
     #expect(restored.name == "Prima")
     #expect(restored.notes == "scritte dopo" && restored.entries == current.entries)
 }
+
+@Test func storageKeepsReplacedAndDeletedDecks() throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let storage = DeckStorage(folder: root.appending(path: "decks"))
+    var deck = Deck(name: "Vecchio")
+    deck.shared = true
+
+    var touched = deck
+    touched.updatedAt = .now
+    try storage.backup(deck, ifReplacedBy: touched)
+    #expect(storage.backups().isEmpty)
+
+    var newer = deck
+    newer.name = "Nuovo"
+    try storage.backup(deck, ifReplacedBy: newer)
+    let backup = try #require(storage.backups().first)
+    #expect(backup.reason == .replaced && backup.deck.name == "Vecchio")
+
+    let copy = backup.recovered()
+    #expect(copy.id != deck.id && copy.shared == nil && copy.name == "Vecchio (recuperato)")
+}
+
+@Test func storageKeepsOnlyTheLatestBackups() throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let storage = DeckStorage(folder: root.appending(path: "decks"))
+    let deck = Deck(name: "Mazzo")
+    for second in 1...12 {
+        try storage.backup(deck, reason: .deleted, at: Date(timeIntervalSince1970: Double(second)))
+    }
+    let dates = storage.backups().map(\.savedAt.timeIntervalSince1970)
+    #expect(dates.count == DeckStorage.backupsPerDeck)
+    #expect(dates.first == 12 && dates.last == 3)
+}

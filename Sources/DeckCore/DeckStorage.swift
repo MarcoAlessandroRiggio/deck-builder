@@ -1,5 +1,34 @@
 import Foundation
 
+/// Una versione precedente di un mazzo, messa da parte prima di perderla.
+public struct DeckBackup: Codable, Identifiable, Sendable {
+    public enum Reason: String, Codable, Sendable {
+        /// Sostituita da una versione più recente arrivata con la sincronizzazione.
+        case replaced
+        /// Il mazzo è stato eliminato, qui o altrove.
+        case deleted
+    }
+
+    public var savedAt: Date
+    public var reason: Reason
+    public var deck: Deck
+
+    public var id: String { "\(deck.id.uuidString)/\(savedAt.timeIntervalSince1970)" }
+
+    /// Il mazzo da reinserire: una copia personale con identità nuova, così la sincronizzazione non la elimina
+    /// di nuovo e non tocca l'originale.
+    public func recovered() -> Deck {
+        var copy = deck
+        copy.id = UUID()
+        copy.name += " (recuperato)"
+        copy.published = [:]
+        copy.pso = nil
+        copy.shared = nil
+        copy.updatedAt = .now
+        return copy
+    }
+}
+
 /// Un file JSON per mazzo: leggibile, facile da salvare e sincronizzare.
 public struct DeckStorage: Sendable {
     public let folder: URL
@@ -32,8 +61,49 @@ public struct DeckStorage: Sendable {
         try encoder.encode(deck).write(to: url(for: deck.id), options: .atomic)
     }
 
-    /// Sposta il mazzo nel Cestino, così è recuperabile.
+    /// Sposta il mazzo nel Cestino, così è recuperabile; ne resta anche una copia di riserva.
     public func trash(_ deck: Deck) throws {
+        // La copia di riserva non deve impedire l'eliminazione.
+        try? backup(deck, reason: .deleted)
         try FileManager.default.trashItem(at: url(for: deck.id), resultingItemURL: nil)
+    }
+
+    // MARK: Copie di riserva
+
+    /// Versioni tenute per ciascun mazzo.
+    public static let backupsPerDeck = 10
+
+    public var backupFolder: URL {
+        folder.deletingLastPathComponent().appending(path: folder.lastPathComponent + "-backups")
+    }
+
+    /// Mette da parte `old` se `new` ne cambia il contenuto (non per le sole date o i caricamenti).
+    public func backup(_ old: Deck, ifReplacedBy new: Deck) throws {
+        let same = old.name == new.name && old.notes == new.notes && old.entries == new.entries
+            && old.tags == new.tags && old.cardTags == new.cardTags
+        if !same { try backup(old, reason: .replaced) }
+    }
+
+    public func backup(_ deck: Deck, reason: DeckBackup.Reason, at date: Date = .now) throws {
+        let folder = backupFolder.appending(path: deck.id.uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let data = try JSONEncoder().encode(DeckBackup(savedAt: date, reason: reason, deck: deck))
+        // Millisecondi con zeri davanti: l'ordine dei nomi è quello del tempo.
+        let name = String(format: "%015lld.json", Int64(date.timeIntervalSince1970 * 1000))
+        try data.write(to: folder.appending(path: name), options: .atomic)
+        for old in files(in: folder).dropFirst(Self.backupsPerDeck) { try FileManager.default.removeItem(at: old) }
+    }
+
+    /// Tutte le copie di riserva, dalla più recente.
+    public func backups() -> [DeckBackup] {
+        files(in: backupFolder)
+            .flatMap(files(in:))
+            .compactMap { try? JSONDecoder().decode(DeckBackup.self, from: Data(contentsOf: $0)) }
+            .sorted { $0.savedAt > $1.savedAt }
+    }
+
+    private func files(in folder: URL) -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+            .sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
 }
