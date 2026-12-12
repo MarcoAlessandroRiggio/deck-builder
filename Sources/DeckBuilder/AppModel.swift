@@ -52,6 +52,8 @@ final class AppModel {
     private(set) var imageFolder: URL?
     /// Account PSO collegati sul server (vedi PSOViews.swift).
     var psoAccounts: [PSOAccount] = []
+    /// L'elenco degli account PSO è stato letto dal server (può essere vuoto).
+    var psoLoaded = false
 
     // MARK: Stato della sincronizzazione (vedi CloudSync.swift)
 

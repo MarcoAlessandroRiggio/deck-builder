@@ -113,7 +113,20 @@ struct PublishSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             if let deck = model.selectedDeck {
                 Text("Carica su Play Sorcery Online").font(.title2.bold())
-                if model.psoAccounts.isEmpty {
+                if model.psoReady && !model.psoLoaded {
+                    // Finché non si sa se ci sono account collegati non si mostra il caricamento manuale come
+                    // fosse l'unica via.
+                    if failure.isEmpty {
+                        HStack {
+                            ProgressView().controlSize(.small)
+                            Text("Controllo gli account PSO…").foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Text(failure).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                        Button("Riprova") { Task { await load() } }
+                    }
+                    DisclosureGroup("Caricamento manuale", isExpanded: $showManual) { manual(deck) }
+                } else if model.psoAccounts.isEmpty {
                     if model.psoReady {
                         Text("Collega un account PSO nelle Impostazioni (⌘,) per caricare con un clic.")
                             .foregroundStyle(.secondary)
@@ -133,9 +146,12 @@ struct PublishSheet: View {
         }
         .padding(20)
         .frame(width: 500)
-        .task {
-            do { try await model.loadPSOAccounts() } catch { failure = error.localizedDescription }
-        }
+        .task { await load() }
+    }
+
+    private func load() async {
+        failure = ""
+        do { try await model.loadPSOAccounts() } catch { failure = error.localizedDescription }
     }
 
     @ViewBuilder

@@ -37,7 +37,11 @@ struct ContentView: View {
             }
         }
         // All'avvio e tornando all'app si prendono le modifiche fatte altrove.
-        .task { await model.syncDecks() }
+        .task {
+            await model.syncDecks()
+            // Gli account PSO si leggono subito: la finestra di caricamento li trova già pronti.
+            try? await model.loadPSOAccounts()
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await model.syncDecks() }
         }

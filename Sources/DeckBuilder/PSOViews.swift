@@ -21,8 +21,13 @@ extension AppModel {
     }
 
     func loadPSOAccounts() async throws {
-        guard psoReady else { return psoAccounts = [] }
+        guard psoReady else {
+            psoAccounts = []
+            psoLoaded = false
+            return
+        }
         psoAccounts = try await psoClient().accounts()
+        psoLoaded = true
     }
 
     func setPSOLink(_ link: PSOLink?, for account: String, deck: UUID) {

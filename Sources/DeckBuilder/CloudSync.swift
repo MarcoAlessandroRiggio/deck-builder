@@ -91,6 +91,7 @@ extension AppModel {
         Keychain.deleteDiscord()
         cloudAccount = nil
         psoAccounts = []
+        psoLoaded = false
         usesDiscord = false
         needsLogin = false
         cloudUser = nil
