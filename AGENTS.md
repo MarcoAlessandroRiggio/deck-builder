@@ -111,7 +111,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `Decklist.swift`, `Curiosa.swift` | esportazione/importazione testuale e import da link Curiosa |
 | `PSO.swift`, `PSOClient.swift` | Play Sorcery Online: dati e decisioni (corpo da inviare, collegamento `Deck.pso`, stato e azione) e richieste alla Lambda `PsoBroker`, che custodisce secret e token |
 | `Stats.swift` | `DeckStats`, `DeckRules` (limiti di copie per rarità, minimi del mazzo, massimo Collection; l'eccezione "any number of" nel testo della carta) e `SampleHand` |
-| `DeckStorage.swift`, `DeckLibrary.swift` | un file JSON per mazzo, con copie di riserva (`DeckBackup`, in `decks-backups`) prima di sostituzioni ed eliminazioni; `DeckLibrary` (`@MainActor @Observable`) raccoglie i mazzi, le modifiche con annulla, le eliminazioni e la sincronizzazione (usata dall'app iPhone) |
+| `DeckStorage.swift`, `DeckLibrary.swift` | un file JSON per mazzo, con copie di riserva (`DeckBackup`, in `decks-backups`) prima di sostituzioni ed eliminazioni; `DeckLibrary` (`@MainActor @Observable`) raccoglie i mazzi, le modifiche con annulla, le eliminazioni e la sincronizzazione (usata da Mac e iPhone; nei test la tabella si finge con `DeckTable.transport`) |
 | `DeckSync.swift`, `AWS.swift` | piano di sincronizzazione con DynamoDB; firma SigV4, STS e DynamoDB senza SDK |
 | `DiscordLogin.swift` | accesso con Discord (PKCE), scambio con la Lambda per credenziali temporanee e `CloudAccount`, che le rinnova |
 | `Update.swift` | `UpdateSource` (release GitHub e download), `DropTokenOnRedirect`, `UpdateInstaller` |
@@ -123,12 +123,13 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 
 ### DeckBuilder
 
-`AppModel.swift` è lo stato dell'app (`@MainActor @Observable`): mazzi, selezione, cartelle, sync. Ogni modifica a
-un mazzo passa da `AppModel.update(_:undo:_:)`, che salva, registra l'annullamento e avvia la sincronizzazione.
+`AppModel.swift` è lo stato dell'app (`@MainActor @Observable`): selezione, finestre, carte e immagini; i mazzi stanno in
+`DeckLibrary`. Ogni modifica a un mazzo passa da `AppModel.update(_:undo:_:)`, che la gira alla libreria (salvataggio,
+annullamento, sincronizzazione).
 `DeckBuilderApp` (ingresso e menu), `ContentView` (barra laterale), `DeckEditorView`, `AnalyticsView`, `InspectorPane` (anteprima), `CardViews`, `ElementIcon`, `FlowLayout` (componenti), `DeckListPane` (elenco a tre colonne), `DeckGalleryView`
 (immagini), `AddCardsPane` (ricerca e, a destra, `DeckSidePane`: l'aggiunta di carte avviene dentro la finestra del mazzo, non in un foglio), `Sheets` (import, pubblicazione, mano di prova, impostazioni), `CloudSync`
 (sincronizzazione e Portachiavi), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone),
-`ThresholdOddsView` (probabilità di soglia, dentro Analytics).
+`ThresholdOddsView` (probabilità di soglia, dentro Analytics), `PSOViews` (account, caricamento e import PSO).
 
 ## App per iPhone (`iPhone/`)
 
@@ -148,7 +149,6 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
   «Riprova» le manda `iPhone/scripts/notifier` (app AppKit con `UserNotifications`, compilata da `reinstall.sh` in
   `Notifier.app` nella cartella di stato; `osascript` non può avere pulsanti). Non toccare l'agente
   dell'utente senza che lo chieda.
-- L'app Mac non usa ancora `DeckLibrary`: ha la sua copia in `AppModel`. Da unificare quando conviene.
 - Simulatore: in Xcode 27 l'app si chiama **Device Hub** (`/Applications/Xcode.app/Contents/Applications/DeviceHub.app`;
   `open -a Simulator` non la trova). Per lo strumento di simulazione dell'app Claude serve
   `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer` (lo fa l'utente) e il suo permesso di accesso al
@@ -215,8 +215,9 @@ variabile esista (anche `=0` la attiva):
 ### Aggiornamento automatico
 
 `UpdateSource` legge `/releases/latest` del repo privato con un token fine-grained (solo *Contents: Read-only*, solo
-questo repo), scarica l'asset e `UpdateInstaller` controlla bundle id, versione più nuova e `codesign --verify`
-prima di sostituire l'app. Il token non deve mai uscire da `api.github.com` (si toglie al redirect). L'app non è
+questo repo), scarica l'asset e `UpdateInstaller` controlla bundle id, versione più nuova, `codesign --verify` e che il team
+della firma sia quello dell'app installata (non per le copie ad hoc), prima di sostituire l'app. **Cambiare team di firma
+blocca gli aggiornamenti**: gli utenti dovrebbero reinstallare dal DMG. Il token non deve mai uscire da `api.github.com` (si toglie al redirect). L'app non è
 notarizzata.
 
 ### Firma
@@ -244,7 +245,7 @@ token sia di questa applicazione e di un account in elenco, poi presta un ruolo 
 ### Sincronizzazione
 
 Tabella DynamoDB definita nel repository `deck-builder-infra` (CDK). Partizioni `USER#<utente>` (mazzi personali) e
-`SHARED`. Vince la modifica più recente; le eliminazioni restano come segnaposto. `AppModel.apply` e
+`SHARED`. Vince la modifica più recente; le eliminazioni restano come segnaposto. `DeckLibrary.apply` e
 `SyncPlan.downloadsToApply/removalsToApply` evitano di sovrascrivere mazzi cambiati durante la sincronizzazione.
 
 ## Trappole note

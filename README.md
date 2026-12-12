@@ -54,7 +54,7 @@ Il repository è privato, quindi serve un token GitHub da inserire una volta in 
 3. Va passato all’amico con un gestore di password. Alla scadenza se ne crea uno nuovo.
 4. Chi lo riceve può salvarlo nelle Password di Apple e sceglierlo da lì nel campo (tasto destro ▸ Password), senza incollarlo ogni volta. Serve solo sul Mac: l'app per iPhone non si aggiorna da GitHub.
 
-L’app è firmata con un certificato Apple gratuito, ma non notarizzata: dopo gli aggiornamenti macOS non richiede di nuovo il Portachiavi (succede un’ultima volta passando dalle versioni firmate “ad hoc”).
+Un aggiornamento si installa solo se è firmato dallo stesso team dell’app in uso. L’app è firmata con un certificato Apple gratuito, ma non notarizzata: dopo gli aggiornamenti macOS non richiede di nuovo il Portachiavi (succede un’ultima volta passando dalle versioni firmate “ad hoc”).
 
 ## Uso
 
@@ -65,7 +65,7 @@ L’app è firmata con un certificato Apple gratuito, ma non notarizzata: dopo g
 - **Immagini:** se c'è una cartella locale (`~/Library/Application Support/DeckBuilder/images` o quella scelta in Impostazioni, ⌘,) con i nomi originali del [Drive ufficiale](https://drive.google.com/drive/folders/17IrJkRGmIU9fDSTU2JQEU9JlFzb5liLJ), l'app usa quella. Per le carte che non ci sono, scarica al primo uso la miniatura (circa 40 KB) o, per l'anteprima grande, l'immagine intera dal repository [sorcery-tcg-cards-db](https://github.com/doppiam/sorcery-tcg-cards-db), e le tiene su disco in `image-cache`. Si disattiva o si svuota in Impostazioni ▸ Immagini. Senza immagine viene mostrato il testo della carta.
 - **Importare:** File ▸ Importa lista (⇧⌘I), con il link di un mazzo pubblico di Curiosa o con una lista di testo. Nota: i [termini](https://sorcerytcg.com/terms) di sorcerytcg.com vietano l’accesso automatico; l’app legge solo la pagina del link, una volta per importazione. Se il sito cambia, la lettura può smettere di funzionare.
 - **Spostare le carte:** trascinale direttamente sulla zona di arrivo: la colonna dello Spellbook o i riquadri Atlas, Collection e Maybeboard (nelle immagini, sulle sezioni). Si sposta una copia; con ⌘ tutte. In Spellbook e Atlas entrano solo le carte di quel tipo.
-- **Vista a immagini:** il selettore in alto passa dall’elenco alle pile di carte, divise secondo lo stesso raggruppamento. Quantità e tag si cambiano dall’elenco.
+- **Vista a immagini:** il selettore in alto passa dall’elenco alle pile di carte, divise secondo lo stesso raggruppamento. Con il tasto destro su una carta si aggiungono o tolgono copie, la si sposta o la si rimuove; i tag si cambiano dall’elenco.
 - **Anteprima:** segue il mouse. Selezionando una carta resta bloccata su quella; Esc, il bottone “Sblocca” o un clic su uno spazio vuoto la liberano.
 - **FAQ:** l’API non le fornisce. “Apri le FAQ”, sotto l’anteprima, apre nel browser la pagina della carta su Curiosa; conviene prima selezionare la carta, così l’anteprima non cambia.
 - **Statistiche:** nella sezione Analytics, scegliendo il mazzo. Le note del mazzo sono nel pulsante in alto nell’editor.
@@ -75,7 +75,7 @@ L’app è firmata con un certificato Apple gratuito, ma non notarizzata: dopo g
 
 ## App per iPhone
 
-Un'app a parte (`iPhone/`) per vedere e modificare i mazzi dal telefono: elenco per Avatar, una zona per volta (Spellbook, Atlas, Collection, Maybeboard) come elenco o immagini, ricerca e aggiunta carte, copie e tag, annulla (scuoti il telefono), copia della lista. Usa gli stessi dati, le stesse regole e la stessa sincronizzazione dell'app Mac. Dal menu del mazzo apre la probabilità di soglia (come sul Mac). Non ha le altre analytics, import, mano di prova né caricamento su PSO.
+Un'app a parte (`iPhone/`) per vedere e modificare i mazzi dal telefono: elenco per Avatar, una zona per volta (Spellbook, Atlas, Collection, Maybeboard) come elenco o immagini, ricerca e aggiunta carte, copie e tag (raggruppando per tag, il titolo ha il menu per rinominare o eliminare), note, condivisione, annulla (scuoti il telefono), copia della lista, “Recupera mazzo…” nelle Impostazioni. Usa gli stessi dati, le stesse regole e la stessa sincronizzazione dell'app Mac. Dal menu del mazzo apre la probabilità di soglia (come sul Mac). Non ha le altre analytics, import, mano di prova né caricamento su PSO.
 
 Non è distribuita: ognuno la compila e la installa dal proprio Mac, con un Apple ID anche gratuito.
 
@@ -103,7 +103,7 @@ I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-in
 - L’allineamento avviene all’avvio, tornando all’app, pochi secondi dopo una modifica e con ⌘R.
 - Se lo stesso mazzo cambia in due posti, **vince la modifica più recente** e l’altra va persa.
 - Un mazzo eliminato altrove finisce nel Cestino.
-- Prima di sostituire o eliminare un mazzo l’app ne mette da parte una copia (le ultime 10 per mazzo): sul Mac si ritrovano in File ▸ “Recupera mazzo…” e si recuperano come nuovo mazzo personale.
+- Prima di sostituire o eliminare un mazzo l’app ne mette da parte una copia (le ultime 10 per mazzo): si ritrovano sul Mac in File ▸ “Recupera mazzo…” e su iPhone nelle Impostazioni, e si recuperano come nuovo mazzo personale.
 - Se macOS chiede di leggere il Portachiavi, scegli *Consenti sempre*: vale anche per le versioni successive.
 
 ## Play Sorcery Online
