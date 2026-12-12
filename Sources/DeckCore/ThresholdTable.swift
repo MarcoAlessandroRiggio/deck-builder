@@ -26,8 +26,11 @@ public struct ThresholdTable: Sendable {
     /// I numeri di siti in gioco delle colonne: da 1 al più piccolo fra `maxSites` e i siti dell'Atlas.
     public let sites: [Int]
     public let rows: [Row]
+    /// Siti cambiati al più al mulligan (vedi `ThresholdOdds`).
+    public let mulligan: Int
 
-    public init(deck: Deck, catalog: CardCatalog, maxSites: Int = maxSites) {
+    public init(deck: Deck, catalog: CardCatalog, maxSites: Int = maxSites, mulligan: Int = 0) {
+        self.mulligan = mulligan
         let profile = AtlasProfile(deck: deck, catalog: catalog)
         let sites = ThresholdOdds.chartRange(for: profile, limit: maxSites).map(Array.init) ?? []
         self.sites = sites
@@ -40,8 +43,13 @@ public struct ThresholdTable: Sendable {
             return
         }
 
-        func odds(_ requirement: ThresholdRequirement) -> [Double?] {
-            sites.map { ThresholdOdds.probability(of: requirement, sites: $0, in: profile) }
+        // Ogni soglia si calcola una volta, per tutte le colonne: la riga «al loro costo» riusa i valori.
+        var cache: [ThresholdRequirement: [Double]] = [:]
+        func odds(_ requirement: ThresholdRequirement) -> [Double] {
+            if let known = cache[requirement] { return known }
+            let values = ThresholdOdds.probabilities(of: requirement, sites: sites, in: profile, mulligan: mulligan)
+            cache[requirement] = values
+            return values
         }
         func onlyThreshold(_ card: Card) -> ThresholdRequirement {
             ThresholdRequirement(threshold: ThresholdRequirement(card: card).threshold)
@@ -57,13 +65,12 @@ public struct ThresholdTable: Sendable {
         }
 
         // Le carte da 0 contano con un sito: prima non si gioca nulla.
-        let atCost: [Double?] = sites.map { count in
+        let atCost: [Double?] = sites.enumerated().map { column, count in
             let group = cards.filter { card, _ in card.cost.map { max($0, 1) == count } ?? false }
             let total = group.reduce(0) { $0 + $1.1 }
             guard total > 0 else { return nil }
             return group.reduce(0.0) { sum, item in
-                sum + Double(item.1) * ThresholdOdds.probability(
-                    of: onlyThreshold(item.0), sites: count, in: profile)
+                sum + Double(item.1) * odds(onlyThreshold(item.0))[column]
             } / Double(total)
         }
         rows.append(Row(kind: .castAtCost, requirement: ThresholdRequirement(), values: atCost))

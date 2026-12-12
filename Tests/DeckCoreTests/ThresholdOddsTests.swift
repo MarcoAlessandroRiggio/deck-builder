@@ -237,3 +237,237 @@ private let fireAndWater = AtlasProfile(sites: [([.fire: 1], 10), ([.water: 1], 
     #expect(need([.water: 2, .air: 1, .fire: 3]).label == "1 Aria + 3 Fuoco + 2 Acqua")
     #expect(need([.water: 2, .air: 1]).pips == 3)
 }
+
+// MARK: Siti dal testo e mulligan
+
+/// Un sito per il controllo a forza bruta: soglia stampata o come la dà il testo.
+private struct TestSite {
+    var threshold: [Element: Int] = [:]
+    var kind: SiteKind = .printed
+}
+
+private func profile(_ sites: [TestSite]) -> AtlasProfile {
+    AtlasProfile(kinds: sites.map { (threshold: $0.threshold, kind: $0.kind, count: 1) })
+}
+
+/// Tutti i sottoinsiemi di `size` indici presi da `items`.
+private func subsets(_ size: Int, of items: [Int]) -> [[Int]] {
+    if size == 0 { return [[]] }
+    guard let first = items.first else { return [] }
+    let rest = Array(items.dropFirst())
+    return subsets(size - 1, of: rest).map { [first] + $0 } + subsets(size, of: rest)
+}
+
+/// Copre il requisito provando ogni elemento per Valley of Delight e ogni sito da copiare per Mirror Realm.
+private func covers(_ chosen: [Int], _ sites: [TestSite], _ r: ThresholdRequirement) -> Bool {
+    let printed = chosen.filter { sites[$0].kind == .printed }.map { sites[$0].threshold }
+    let valleys = chosen.filter { sites[$0].kind == .anyElement }.count
+    let mirrors = chosen.filter { sites[$0].kind == .mirror }.count
+    // Ciò che un Mirror Realm può diventare: un sito stampato o un'altra Valley.
+    let copies: [[Element: Int]?] = printed.map { $0 } + (valleys > 0 ? [nil] : [])
+    func check(_ have: [Element: Int], _ wild: Int, _ mirrorsLeft: Int) -> Bool {
+        if mirrorsLeft > 0, !copies.isEmpty {
+            return copies.contains { copy in
+                guard let copy else { return check(have, wild + 1, mirrorsLeft - 1) }
+                return check(have.merging(copy, uniquingKeysWith: +), wild, mirrorsLeft - 1)
+            }
+        }
+        if wild > 0 {
+            return Element.allCases.contains { e in check(have.merging([e: 1], uniquingKeysWith: +), wild - 1, 0) }
+        }
+        return Element.allCases.allSatisfy { (have[$0] ?? 0) >= r[$0] }
+    }
+    let base = printed.reduce(into: [Element: Int]()) { $0.merge($1, uniquingKeysWith: +) }
+    return check(base, valleys, mirrors)
+}
+
+@Test func valleyAndMirrorMatchEveryPossibleDraw() {
+    let sites = [
+        TestSite(threshold: [.fire: 1]), TestSite(threshold: [.fire: 1]), TestSite(threshold: [.water: 1]),
+        TestSite(threshold: [.fire: 1, .air: 1]), TestSite(), TestSite(kind: .anyElement),
+        TestSite(kind: .anyElement), TestSite(kind: .mirror),
+    ]
+    let requirements = [
+        need([.fire: 2]), need([.fire: 3]), need([.fire: 1, .water: 1]), need([.water: 2]), need([.earth: 1]),
+        need([.fire: 2, .air: 2]), need([.earth: 2, .water: 1], cost: 4), need([.fire: 4]),
+    ]
+    let all = Array(sites.indices)
+    for r in requirements {
+        for played in 1...sites.count {
+            let hands = subsets(max(played, 3), of: all)
+            let good = played < r.cost ? 0 : hands.filter { hand in
+                subsets(played, of: hand).contains { covers($0, sites, r) }
+            }.count
+            let p = ThresholdOdds.probability(of: r, sites: played, in: profile(sites))
+            #expect(close(p, Double(good) / Double(hands.count)), "requisito \(r), \(played) siti")
+        }
+    }
+}
+
+@Test func valleyGivesTheElementThatIsMissing() {
+    // Atlas di 4 siti: una Valley e tre fuochi. Per un'acqua serve la Valley fra i 3 in mano.
+    let atlas = profile([TestSite(kind: .anyElement)] + Array(repeating: TestSite(threshold: [.fire: 1]), count: 3))
+    #expect(close(ThresholdOdds.probability(of: need([.water: 1]), sites: 1, in: atlas), 3.0 / 4.0))
+    // Con tutti in gioco, la Valley fa il quarto fuoco.
+    #expect(close(ThresholdOdds.probability(of: need([.fire: 4]), sites: 4, in: atlas), 1))
+}
+
+@Test func mirrorRealmCopiesTheBestSiteOrGivesNothing() {
+    let mirror = TestSite(kind: .mirror)
+    // Mirror, un fuoco e due siti incolori; due siti in gioco scelti fra i tre in mano.
+    let atlas = profile([mirror, TestSite(threshold: [.fire: 1]), TestSite(), TestSite()])
+    // 2 fuochi: servono in mano sia il Mirror sia il fuoco (2 mani su 4).
+    #expect(close(ThresholdOdds.probability(of: need([.fire: 2]), sites: 2, in: atlas), 0.5))
+    // Con solo siti incolori il Mirror non dà nulla.
+    let colourless = profile([mirror, TestSite(), TestSite(), TestSite()])
+    #expect(ThresholdOdds.probability(of: need([.fire: 1]), sites: 4, in: colourless) == 0)
+    // Copia il sito migliore: un sito Fuoco+Acqua basta, con il Mirror, per 2 Fuoco e 2 Acqua.
+    let dual = profile([mirror, TestSite(threshold: [.fire: 1, .water: 1]), TestSite(threshold: [.fire: 1])])
+    #expect(close(ThresholdOdds.probability(of: need([.fire: 2, .water: 2]), sites: 3, in: dual), 1))
+}
+
+@Test func theDeckProfileCountsTheTextSites() {
+    let valley = site("Valley of Delight")
+    let mirror = site("Mirror Realm")
+    let volcano = site("Volcano", fire: 1)
+    let catalog = CardCatalog(cards: [valley, mirror, volcano])
+    var deck = Deck(name: "D")
+    deck.add(volcano, to: .atlas, count: 3)
+    deck.add(valley, to: .atlas, count: 2)
+    deck.add(mirror, to: .atlas)
+    deck.add(mirror, to: .maybeboard)
+    let atlas = AtlasProfile(deck: deck, catalog: catalog)
+    #expect(atlas.total == 6)
+    #expect(atlas.groups.first { $0.kind == .anyElement }?.count == 2)
+    #expect(atlas.groups.first { $0.kind == .mirror }?.count == 1)
+    #expect(ThresholdOdds.textSites(in: deck, catalog: catalog).map(\.name) == ["Mirror Realm", "Valley of Delight"])
+    // Con tutti e 6 in gioco: 3 fuochi stampati, 2 Valley, e il Mirror che copia un fuoco.
+    #expect(close(ThresholdOdds.probability(of: need([.fire: 6]), sites: 6, in: atlas), 1))
+    #expect(ThresholdOdds.probability(of: need([.fire: 7]), sites: 6, in: atlas) == 0)
+}
+
+@Test func mulliganSwapsAUselessSiteForTheMissingOne() {
+    // Un fuoco e tre siti incolori: senza mulligan il fuoco è in mano 3 volte su 4; cambiando un sito arriva sempre.
+    let atlas = profile([TestSite(threshold: [.fire: 1]), TestSite(), TestSite(), TestSite()])
+    #expect(close(ThresholdOdds.probability(of: need([.fire: 1]), sites: 1, in: atlas), 0.75))
+    for k in 1...3 {
+        #expect(close(ThresholdOdds.probability(of: need([.fire: 1]), sites: 1, in: atlas, mulligan: k), 1))
+    }
+}
+
+/// Mulligan a forza bruta: ogni mano iniziale, la scelta dei siti da tenere fatta a mano per un requisito di un
+/// fuoco e un'acqua (si tiene un fuoco e un'acqua, se ci sono, poi i siti colorati, poi gli incolori), ogni pescata.
+@Test func mulliganMatchesEveryPossibleDraw() {
+    let sites = Array(repeating: TestSite(threshold: [.fire: 1]), count: 3)
+        + Array(repeating: TestSite(threshold: [.water: 1]), count: 2) + Array(repeating: TestSite(), count: 4)
+    let r = need([.fire: 1, .water: 1])
+    let all = Array(sites.indices)
+    func useful(_ i: Int) -> Bool { !sites[i].threshold.isEmpty }
+
+    for k in 0...3 {
+        for played in 1...6 {
+            let seen = max(played, 3)
+            var good = 0.0
+            var cases = 0.0
+            for hand in subsets(3, of: all) {
+                var kept: [Int] = []
+                for element in [Element.fire, .water] {
+                    if let i = hand.first(where: { sites[$0].threshold[element] != nil }) { kept.append(i) }
+                }
+                let rest = hand.filter { !kept.contains($0) }.sorted { useful($0) && !useful($1) }
+                kept += rest.prefix(max(0, 3 - k - kept.count))
+                let pool = all.filter { !hand.contains($0) }
+                for drawn in subsets(seen - kept.count, of: pool) {
+                    let cards = kept + drawn
+                    let ok = played == seen ? covers(cards, sites, r)
+                        : subsets(played, of: cards).contains { covers($0, sites, r) }
+                    // Ogni mano iniziale pesa allo stesso modo, qualunque sia il numero di pescate.
+                    let weight = 1.0 / ThresholdOdds.binomial(pool.count, seen - kept.count)
+                    good += ok ? weight : 0
+                }
+                cases += 1
+            }
+            let p = ThresholdOdds.probability(of: r, sites: played, in: profile(sites), mulligan: k)
+            #expect(close(p, good / cases), "mulligan \(k), \(played) siti")
+        }
+    }
+}
+
+@Test func mulliganNeverLowersTheOdds() {
+    let atlas = AtlasProfile(kinds: [
+        (threshold: [.fire: 1], kind: .printed, count: 8), (threshold: [.water: 1], kind: .printed, count: 6),
+        (threshold: [.fire: 1, .water: 1], kind: .printed, count: 2), (threshold: [.earth: 1], kind: .printed, count: 8),
+        (threshold: [:], kind: .anyElement, count: 2), (threshold: [:], kind: .mirror, count: 1),
+        (threshold: [:], kind: .printed, count: 3),
+    ])
+    for r in [need([.fire: 2]), need([.fire: 1, .water: 1]), need([.water: 3]), need([.fire: 2, .water: 2, .earth: 1])] {
+        for sites in 1...8 {
+            var previous = ThresholdOdds.probability(of: r, sites: sites, in: atlas)
+            #expect(previous == ThresholdOdds.probability(of: r, sites: sites, in: atlas, mulligan: 0))
+            for k in 1...ThresholdOdds.maxMulligan {
+                let p = ThresholdOdds.probability(of: r, sites: sites, in: atlas, mulligan: k)
+                #expect(p >= previous - 1e-12, "requisito \(r.label), \(sites) siti, mulligan \(k)")
+                previous = p
+            }
+        }
+    }
+}
+
+@Test func theTableAppliesTheMulligan() {
+    let volcano = site("Volcano", fire: 1)
+    let spring = site("Spring", water: 1)
+    let imp = card("Fire Imp", cost: 1, fire: 1)
+    let squid = card("Squid", cost: 3, fire: 1, water: 2)
+    let catalog = CardCatalog(cards: [volcano, spring, imp, squid])
+    var deck = Deck(name: "D")
+    deck.add(volcano, to: .atlas, count: 10)
+    deck.add(spring, to: .atlas, count: 20)
+    deck.add(imp, to: .spellbook, count: 4)
+    deck.add(squid, to: .spellbook, count: 2)
+    let table = ThresholdTable(deck: deck, catalog: catalog, mulligan: 2)
+    #expect(table.mulligan == 2)
+    for row in table.rows where row.kind != .castAtCost {
+        for (column, sites) in table.sites.enumerated() {
+            let expected = ThresholdOdds.probability(of: row.requirement, sites: sites, in: fireAndWater, mulligan: 2)
+            #expect(row.values[column].map { close($0, expected) } == true)
+        }
+    }
+    let atCost = table.rows.first { $0.kind == .castAtCost }!.values
+    #expect(atCost[0].map {
+        close($0, ThresholdOdds.probability(of: need([.fire: 1]), sites: 1, in: fireAndWater, mulligan: 2))
+    } == true)
+    // Con il mulligan la tabella non va mai sotto quella senza.
+    let plain = ThresholdTable(deck: deck, catalog: catalog)
+    for (a, b) in zip(table.rows, plain.rows) {
+        for (x, y) in zip(a.values, b.values) { #expect((x ?? 0) >= (y ?? 0) - 1e-12) }
+    }
+}
+
+@Test func manySiteCountsAtOnceMatchOneAtATime() {
+    let atlas = AtlasProfile(kinds: [
+        (threshold: [.fire: 1], kind: .printed, count: 9), (threshold: [.water: 1], kind: .printed, count: 7),
+        (threshold: [.fire: 1, .water: 1], kind: .printed, count: 3), (threshold: [:], kind: .anyElement, count: 2),
+        (threshold: [:], kind: .mirror, count: 1), (threshold: [:], kind: .printed, count: 3),
+    ])
+    let r = need([.fire: 2, .water: 2], cost: 3)
+    for k in 0...3 {
+        let all = ThresholdOdds.probabilities(of: r, sites: [0, 1, 2, 3, 5, 8, 25, 26], in: atlas, mulligan: k)
+        let one = [0, 1, 2, 3, 5, 8, 25, 26].map { ThresholdOdds.probability(of: r, sites: $0, in: atlas, mulligan: k) }
+        #expect(all == one)
+        #expect(all[0] == 0 && all[1] == 0 && all[7] == 0)
+    }
+}
+
+@Test func theCalculatorComparesEachMulligan() {
+    let values = ThresholdOdds.probabilities(of: need([.fire: 2]), sites: 3, in: fireAndWater, mulligans: [0, 1, 2, 3])
+    #expect(values.count == 4)
+    #expect(values[0] == ThresholdOdds.probability(of: need([.fire: 2]), sites: 3, in: fireAndWater))
+    #expect(values[3] == ThresholdOdds.probability(of: need([.fire: 2]), sites: 3, in: fireAndWater, mulligan: 3))
+    #expect(values[1] > values[0])
+    #expect(ThresholdOdds.mulliganLabel(0) == "Nessun mulligan")
+    #expect(ThresholdOdds.mulliganLabel(1) == "1 sito")
+    #expect(ThresholdOdds.mulliganLabel(3) == "3 siti")
+    #expect(!ThresholdOdds.modelSummary(textSites: []).contains("Contati dal testo"))
+    #expect(ThresholdOdds.modelSummary(textSites: ["Mirror Realm", "Valley of Delight"])
+        .hasSuffix("Contati dal testo in questo mazzo: Mirror Realm, Valley of Delight."))
+}
