@@ -15,7 +15,7 @@ Le cose che vogliamo fare, con i passi, i follow-up e le domande aperte. Lo tien
 
 ## Contatore di vita e mana (iPhone)
 
-**Stato**: `Da fare`
+**Stato**: `In attesa` (verifica a mano dei tocchi sul telefono)
 
 **Perché**: durante una partita serve un contatore sul telefono, senza un'altra app. Oltre alla vita, l'utente vuole
 lo **storico dei cambiamenti** (per ricostruire cosa è successo nel turno) e un contatore del mana `x/y` per sapere,
@@ -46,37 +46,41 @@ per Death's Door); da quello **non** prendiamo i contatori di soglia né i dadi.
 - Il mana totale si imposta a mano: il contatore è completamente slegato dal deck building, per ora.
 - Schermo acceso solo nel contatore.
 - Solo iPhone, per ora.
-- Il pulsante che ripristina il mana si chiama *Inizia turno*.
+- Il pulsante che ripristina il mana si chiama *Inizia turno* e aggiunge un separatore «Inizio turno N» allo storico.
+- Scelte nell'implementazione: tocchi uniti entro 2 s; *Annulla* di un *Inizia turno* rimette il mana di prima;
+  alzare il totale alza anche il disponibile (un sito giocato dà mana subito); mana totale al massimo 99; schermo
+  sempre acceso spento di default; storico dal più recente.
 
 **Passi**
-- [ ] `DeckCore/LifeCounter.swift`: tipi puri `Codable`. `PlayerCounter` (vita, `isAtDeathsDoor`, mana
+- [x] `DeckCore/LifeCounter.swift`: tipi puri `Codable`. `PlayerCounter` (vita, `isAtDeathsDoor`, mana
   `available/total`, `history: [LifeChange]` con prima, dopo, data) con `adjustLife(by:at:)` (limite a 0, nessun
   cambiamento a 0, unione delle voci vicine nel tempo: il tempo si passa come argomento, così i test non dipendono
   dall'orologio), `undoLast()`, `setManaTotal`, `spendMana`, `startTurn`; `LifeCounter` con i due giocatori e
   `newGame`. Valori iniziali e finestra di unione come costanti.
-- [ ] `Tests/DeckCoreTests/LifeCounterTests.swift`: limite a 0 e Death's Door, a 0 né `+` né `−`, annulla (anche da 0,
+- [x] `Tests/DeckCoreTests/LifeCounterTests.swift`: limite a 0 e Death's Door, a 0 né `+` né `−`, annulla (anche da 0,
   e dopo una voce unita torna al valore prima dell'unione), unione delle voci (stesso segno, entro la finestra; segno
   opposto o tempo scaduto = voce nuova), mana mai sotto 0 né sopra il totale, *Inizia turno*, nuova partita,
   giocatori indipendenti, decodifica di uno stato salvato.
-- [ ] iPhone `CounterView.swift`: due metà, quella in alto ruotata di 180°; in ognuna vita grande con `+`/`−`
+- [x] iPhone `CounterView.swift`: due metà, quella in alto ruotata di 180°; in ognuna vita grande con `+`/`−`
   (zone ampie o pulsanti da 44 pt), storico scorrevole con *Annulla*, riga del mana `x/y` con `−1`, *Inizia turno* e
   modifica del totale. *Nuova partita* e *Chiudi* in una barra al centro.
   Si apre da un pulsante nella barra della lista dei mazzi (`fullScreenCover`).
-- [ ] Stato salvato in `UserDefaults` (JSON di `LifeCounter`), così chiudere l'app a metà partita non perde nulla.
+- [x] Stato salvato in `UserDefaults` (JSON di `LifeCounter`), così chiudere l'app a metà partita non perde nulla.
   **Non** si sincronizza con DynamoDB.
-- [ ] Impostazioni iPhone: `Toggle("Schermo sempre acceso nel contatore")` (`@AppStorage("keepScreenOn")`),
+- [x] Impostazioni iPhone: `Toggle("Schermo sempre acceso nel contatore")` (`@AppStorage("keepScreenOn")`),
   applicato in `onAppear`/`onDisappear` del contatore e quando l'app torna attiva.
-- [ ] Debug: `PHONE_COUNTER=1` apre il contatore all'avvio (per gli screenshot dal simulatore).
-- [ ] `swift build`, `swift test`, build iPhone senza firma; screenshot dal simulatore; verifica a mano dei tocchi
-  (gli strumenti non li simulano).
-- [ ] README (sezione iPhone), AGENTS (tabella DeckCore, variabile `PHONE_COUNTER`), CHANGELOG.
+- [x] Debug: `PHONE_COUNTER=1` apre il contatore all'avvio (per gli screenshot dal simulatore).
+- [ ] `swift build`, `swift test`, build iPhone senza firma; screenshot dal simulatore (fatti, con uno stato
+  salvato finto); **manca** la verifica a mano dei tocchi, dell'aptica e dello schermo acceso sul telefono.
+- [x] README (sezione iPhone), AGENTS (tabella DeckCore, variabile `PHONE_COUNTER`), CHANGELOG.
 
-**Domande aperte** (da decidere con l'utente)
-- Separare lo storico per turno: *Inizia turno* aggiunge anche un separatore allo storico di quel giocatore?
+**Domande aperte**
+- (nessuna)
 
 **Follow-up**
 - Contatore anche sul Mac (la logica in `DeckCore` lo rende facile).
 - Legare il contatore al mazzo (es. totale del mana proposto dall'Atlas): escluso per ora.
+- Con l'avversario a Death's Door lo sfondo rosso non arriva sotto la barra di stato (striscia nera in alto).
 
 ## Follow-up a sé
 

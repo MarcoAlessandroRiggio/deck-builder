@@ -12,6 +12,9 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 ## Non rilasciato
 
 ### Aggiunto
+- Contatore di vita (iPhone): due giocatori, vita da 20 a 0 (Death's Door), storico dei cambiamenti con annulla e
+  separatori di turno, mana `disponibile/totale` con *Inizia turno*. Si apre dalla lista dei mazzi; opzione
+  *Schermo sempre acceso* nelle Impostazioni, valida solo nel contatore.
 - Probabilità di soglia (Mac e iPhone): selettore *Mulligan* (nessuno, 1, 2 o 3 siti). Si cambiano al più quei siti
   della mano iniziale, solo quelli che non servono per la soglia; vale per calcolatore, grafico e tabella, e sotto la
   percentuale c'è il confronto fra i quattro valori.

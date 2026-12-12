@@ -1,0 +1,227 @@
+import Foundation
+import Testing
+@testable import DeckCore
+
+private let t0 = Date(timeIntervalSince1970: 1_000_000)
+
+private func at(_ seconds: TimeInterval) -> Date { t0.addingTimeInterval(seconds) }
+
+private func player(mana total: Int = 0) -> PlayerCounter {
+    var p = PlayerCounter()
+    p.adjustManaTotal(by: total)
+    return p
+}
+
+// MARK: Vita
+
+@Test func lifeStartsAtTwentyWithEmptyHistory() {
+    let p = PlayerCounter()
+    #expect(p.life == 20)
+    #expect(p.history.isEmpty)
+    #expect(!p.isAtDeathsDoor)
+    #expect(!p.canUndo)
+}
+
+@Test func lifeStopsAtZeroAndReachesDeathsDoor() {
+    var p = PlayerCounter()
+    p.adjustLife(by: -25, at: t0)
+    #expect(p.life == 0)
+    #expect(p.isAtDeathsDoor)
+    #expect(p.history.map(\.after) == [0])
+    #expect(p.history.first?.delta == -20)
+}
+
+@Test func atDeathsDoorLifeNeitherGoesUpNorDown() {
+    var p = PlayerCounter()
+    p.adjustLife(by: -20, at: t0)
+    p.adjustLife(by: 3, at: at(10))
+    p.adjustLife(by: -1, at: at(20))
+    #expect(p.life == 0)
+    #expect(p.history.count == 1)
+}
+
+@Test func zeroDeltaChangesNothing() {
+    var p = PlayerCounter()
+    p.adjustLife(by: 0, at: t0)
+    #expect(p.history.isEmpty)
+}
+
+// MARK: Storico e unione dei tocchi
+
+@Test func quickTapsWithTheSameSignMergeIntoOneEntry() {
+    var p = PlayerCounter()
+    p.adjustLife(by: -1, at: t0)
+    p.adjustLife(by: -1, at: at(1))
+    p.adjustLife(by: -1, at: at(2.5))
+    #expect(p.life == 17)
+    #expect(p.history.count == 1)
+    #expect(p.history[0].before == 20)
+    #expect(p.history[0].after == 17)
+    #expect(p.history[0].deltaText == "\u{2212}3")
+}
+
+@Test func oppositeSignStartsANewEntry() {
+    var p = PlayerCounter()
+    p.adjustLife(by: -3, at: t0)
+    p.adjustLife(by: 2, at: at(0.5))
+    #expect(p.history.map(\.deltaText) == ["\u{2212}3", "+2"])
+    #expect(p.life == 19)
+}
+
+@Test func tapsAfterTheWindowStartANewEntry() {
+    var p = PlayerCounter()
+    p.adjustLife(by: -1, at: t0)
+    p.adjustLife(by: -1, at: at(PlayerCounter.mergeWindow))
+    #expect(p.history.count == 2)
+}
+
+@Test func aTurnSeparatorStopsTheMerge() {
+    var p = PlayerCounter()
+    p.adjustLife(by: -1, at: t0)
+    p.startTurn(at: at(0.5))
+    p.adjustLife(by: -1, at: at(1))
+    #expect(p.history.map(\.kind) == [.life, .turnStart, .life])
+}
+
+@Test func historyIsShownNewestFirstWithItsTurn() {
+    var p = PlayerCounter()
+    p.adjustLife(by: -1, at: t0)
+    p.startTurn(at: at(10))
+    p.adjustLife(by: 2, at: at(20))
+    p.startTurn(at: at(30))
+    let lines = p.historyNewestFirst
+    #expect(lines.map(\.event.kind) == [.turnStart, .life, .turnStart, .life])
+    #expect(lines.map(\.turn) == [2, 1, 1, 0])
+}
+
+// MARK: Annulla
+
+@Test func undoRestoresTheLifeBeforeTheLastEntry() {
+    var p = PlayerCounter()
+    p.adjustLife(by: -3, at: t0)
+    p.adjustLife(by: 5, at: at(10))
+    p.undoLast()
+    #expect(p.life == 17)
+    #expect(p.history.count == 1)
+}
+
+@Test func undoOfAMergedEntryGoesBackToBeforeTheMerge() {
+    var p = PlayerCounter()
+    p.adjustLife(by: -1, at: t0)
+    p.adjustLife(by: -1, at: at(1))
+    p.undoLast()
+    #expect(p.life == 20)
+    #expect(!p.canUndo)
+}
+
+@Test func undoLeavesDeathsDoor() {
+    var p = PlayerCounter()
+    p.adjustLife(by: -2, at: t0)
+    p.adjustLife(by: -30, at: at(10))
+    p.undoLast()
+    #expect(p.life == 18)
+    #expect(!p.isAtDeathsDoor)
+}
+
+@Test func undoOfATurnStartRestoresTheMana() {
+    var p = player(mana: 4)
+    p.adjustMana(by: -3)
+    p.startTurn(at: t0)
+    #expect(p.manaAvailable == 4)
+    p.undoLast()
+    #expect(p.manaAvailable == 1)
+    #expect(p.turn == 0)
+}
+
+@Test func undoWithEmptyHistoryChangesNothing() {
+    var p = PlayerCounter()
+    p.undoLast()
+    #expect(p == PlayerCounter())
+}
+
+// MARK: Mana
+
+@Test func startTurnRefillsTheManaAndCountsTurns() {
+    var p = player(mana: 3)
+    p.adjustMana(by: -2)
+    p.startTurn(at: t0)
+    p.adjustMana(by: -1)
+    p.startTurn(at: at(60))
+    #expect(p.manaAvailable == 3)
+    #expect(p.turn == 2)
+    #expect(p.history.last?.before == 2)
+    #expect(p.history.last?.after == 3)
+}
+
+@Test func manaStaysBetweenZeroAndTheTotal() {
+    var p = player(mana: 2)
+    p.adjustMana(by: -5)
+    #expect(p.manaAvailable == 0)
+    p.adjustMana(by: 9)
+    #expect(p.manaAvailable == 2)
+}
+
+@Test func raisingTheTotalAlsoRaisesTheAvailableMana() {
+    var p = player(mana: 3)
+    p.adjustMana(by: -3)
+    p.adjustManaTotal(by: 1)
+    #expect(p.manaTotal == 4)
+    #expect(p.manaAvailable == 1)
+}
+
+@Test func loweringTheTotalNeverLeavesMoreAvailableThanTheTotal() {
+    var p = player(mana: 3)
+    p.adjustManaTotal(by: -1)
+    #expect(p.manaTotal == 2)
+    #expect(p.manaAvailable == 2)
+    p.adjustMana(by: -2)
+    p.adjustManaTotal(by: -1)
+    #expect(p.manaAvailable == 0)
+    p.adjustManaTotal(by: -9)
+    #expect(p.manaTotal == 0)
+}
+
+@Test func manaTotalHasAnUpperLimit() {
+    let p = player(mana: 500)
+    #expect(p.manaTotal == PlayerCounter.maxMana)
+}
+
+@Test func manaChangesAreNotInTheHistory() {
+    var p = player(mana: 3)
+    p.adjustMana(by: -1)
+    #expect(p.history.isEmpty)
+}
+
+// MARK: Partita
+
+@Test func playersAreIndependent() {
+    var game = LifeCounter()
+    game.players[0].adjustLife(by: -5, at: t0)
+    #expect(game.players[0].life == 15)
+    #expect(game.players[1].life == 20)
+    #expect(game.players[1].history.isEmpty)
+}
+
+@Test func newGameResetsBothPlayers() {
+    var game = LifeCounter()
+    game.players[0].adjustLife(by: -20, at: t0)
+    game.players[1].adjustManaTotal(by: 4)
+    game.players[1].startTurn(at: t0)
+    game.newGame()
+    #expect(game == LifeCounter())
+}
+
+@Test func savedGameIsRestored() {
+    var game = LifeCounter()
+    game.players[1].adjustLife(by: -4, at: t0)
+    game.players[1].adjustManaTotal(by: 2)
+    game.players[1].startTurn(at: at(5))
+    let restored = LifeCounter.restored(from: game.encoded())
+    #expect(restored == game)
+}
+
+@Test func missingOrBrokenSaveStartsANewGame() {
+    #expect(LifeCounter.restored(from: nil) == LifeCounter())
+    #expect(LifeCounter.restored(from: Data("{".utf8)) == LifeCounter())
+    #expect(LifeCounter.restored(from: Data(#"{"players":[]}"#.utf8)) == LifeCounter())
+}

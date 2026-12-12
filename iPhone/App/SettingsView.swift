@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.webAuthenticationSession) private var webAuthentication
     @AppStorage("remoteImages") private var downloadImages = true
+    @AppStorage("keepScreenOn") private var keepScreenOn = false
     @State private var cacheSize = 0
     @State private var connecting = false
     @State private var failure = ""
@@ -36,6 +37,13 @@ struct SettingsView: View {
                 Text("Immagini")
             } footer: {
                 Text("Si scaricano dal repository sorcery-tcg-cards-db al primo uso e restano sul telefono.")
+            }
+            Section {
+                Toggle("Schermo sempre acceso", isOn: $keepScreenOn)
+            } header: {
+                Text("Contatore di vita")
+            } footer: {
+                Text("Mentre il contatore è aperto lo schermo non si oscura; fuori dal contatore torna normale.")
             }
             cloud
             Section {

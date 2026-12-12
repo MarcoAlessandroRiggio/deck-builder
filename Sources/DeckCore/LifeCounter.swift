@@ -1,0 +1,148 @@
+import Foundation
+
+/// Una voce dello storico di un giocatore: un cambiamento di vita o l'inizio di un turno.
+public struct CounterEvent: Codable, Equatable, Sendable, Identifiable {
+    public enum Kind: String, Codable, Sendable {
+        /// `before` e `after` sono la vita.
+        case life
+        /// *Inizia turno*: `before` e `after` sono il mana disponibile prima e dopo.
+        case turnStart
+    }
+
+    public var id: UUID
+    public var kind: Kind
+    public var before: Int
+    public var after: Int
+    public var date: Date
+
+    public init(id: UUID = UUID(), kind: Kind, before: Int, after: Int, date: Date) {
+        self.id = id
+        self.kind = kind
+        self.before = before
+        self.after = after
+        self.date = date
+    }
+
+    public var delta: Int { after - before }
+
+    /// La differenza con il segno, come si legge nello storico: `+2`, `−3` (con il segno meno tipografico).
+    public var deltaText: String {
+        delta < 0 ? "\u{2212}\(-delta)" : "+\(delta)"
+    }
+}
+
+/// Il contatore di un giocatore: vita (da 20 a 0, Death's Door), mana `disponibile/totale` e storico.
+public struct PlayerCounter: Codable, Equatable, Sendable {
+    public static let startingLife = 20
+    public static let maxMana = 99
+    /// Tocchi dello stesso segno più vicini di così si uniscono in una voce sola.
+    public static let mergeWindow: TimeInterval = 2
+
+    public private(set) var life: Int
+    public private(set) var manaAvailable: Int
+    public private(set) var manaTotal: Int
+    /// Dalla più vecchia alla più recente.
+    public private(set) var history: [CounterEvent]
+
+    public init() {
+        life = Self.startingLife
+        manaAvailable = 0
+        manaTotal = 0
+        history = []
+    }
+
+    /// A 0 l'Avatar è a Death's Door e la vita non cambia più (si esce solo annullando).
+    public var isAtDeathsDoor: Bool { life == 0 }
+
+    /// Il numero del turno in corso: quante volte si è premuto *Inizia turno* (0 prima del primo).
+    public var turn: Int { history.count { $0.kind == .turnStart } }
+
+    public var canUndo: Bool { !history.isEmpty }
+
+    /// Una riga dello storico come si mostra: la voce e il turno in cui è avvenuta (0 prima del primo turno).
+    public struct HistoryLine: Equatable, Sendable, Identifiable {
+        public var event: CounterEvent
+        public var turn: Int
+        public var id: UUID { event.id }
+    }
+
+    /// Lo storico dalla voce più recente, ognuna con il suo turno.
+    public var historyNewestFirst: [HistoryLine] {
+        var turn = 0
+        return history.map { event in
+            if event.kind == .turnStart { turn += 1 }
+            return HistoryLine(event: event, turn: turn)
+        }
+        .reversed()
+    }
+
+    /// Cambia la vita di `delta`, senza scendere sotto 0 e senza cambiarla a Death's Door. Se l'ultima voce è un
+    /// cambiamento di vita dello stesso segno di meno di `mergeWindow` secondi prima, si unisce a quella.
+    public mutating func adjustLife(by delta: Int, at date: Date = .now) {
+        guard delta != 0, !isAtDeathsDoor else { return }
+        let new = max(0, life + delta)
+        guard new != life else { return }
+        if var last = history.last, last.kind == .life, (last.delta > 0) == (delta > 0),
+           date.timeIntervalSince(last.date) < Self.mergeWindow {
+            last.after = new
+            last.date = date
+            history[history.count - 1] = last
+        } else {
+            history.append(CounterEvent(kind: .life, before: life, after: new, date: date))
+        }
+        life = new
+    }
+
+    /// Toglie l'ultima voce e rimette il valore di prima (la vita, o il mana disponibile per *Inizia turno*).
+    public mutating func undoLast() {
+        guard let last = history.popLast() else { return }
+        switch last.kind {
+        case .life: life = last.before
+        case .turnStart: manaAvailable = min(last.before, manaTotal)
+        }
+    }
+
+    /// *Inizia turno*: il mana disponibile torna al totale e lo storico riceve un separatore.
+    public mutating func startTurn(at date: Date = .now) {
+        history.append(CounterEvent(kind: .turnStart, before: manaAvailable, after: manaTotal, date: date))
+        manaAvailable = manaTotal
+    }
+
+    /// Cambia il mana disponibile (`−1` dopo una magia), fra 0 e il totale.
+    public mutating func adjustMana(by delta: Int) {
+        manaAvailable = min(max(0, manaAvailable + delta), manaTotal)
+    }
+
+    /// Cambia il mana totale (un sito in più o in meno): il disponibile cambia della stessa quantità, restando fra 0 e
+    /// il nuovo totale, perché un sito giocato dà mana già in questo turno.
+    public mutating func adjustManaTotal(by delta: Int) {
+        let total = min(max(0, manaTotal + delta), Self.maxMana)
+        manaAvailable = min(max(0, manaAvailable + total - manaTotal), total)
+        manaTotal = total
+    }
+}
+
+/// La partita sul telefono: due giocatori, l'avversario (`players[0]`) nella metà capovolta in alto.
+/// Slegato dai mazzi: si salva solo sul telefono e non si sincronizza.
+public struct LifeCounter: Codable, Equatable, Sendable {
+    public var players: [PlayerCounter]
+
+    public init() {
+        players = [PlayerCounter(), PlayerCounter()]
+    }
+
+    public mutating func newGame() {
+        self = LifeCounter()
+    }
+
+    /// Lo stato salvato, o una partita nuova se manca o non si legge.
+    public static func restored(from data: Data?) -> LifeCounter {
+        guard let data, let counter = try? JSONDecoder().decode(LifeCounter.self, from: data),
+              counter.players.count == 2 else { return LifeCounter() }
+        return counter
+    }
+
+    public func encoded() -> Data {
+        (try? JSONEncoder().encode(self)) ?? Data()
+    }
+}

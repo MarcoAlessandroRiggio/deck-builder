@@ -119,6 +119,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `RemoteImages.swift` | indirizzi delle immagini nel repo `sorcery-tcg-cards-db` (tabella set → cartella/prefisso) e `RemoteImageStore`, scaricamento su richiesta con cache su disco |
 | `ThresholdOdds.swift` | `ThresholdRequirement`, `SiteKind` (siti contati dal testo: Valley of Delight, Mirror Realm; tabella `textSites` per slug), `AtlasProfile` e `ThresholdOdds`: probabilità esatta (senza simulazione) di avere soglia e mana con `k` siti in gioco, mano iniziale di 3 siti e mulligan di 0–3 siti; `probabilities` calcola più numeri di siti in una volta |
 | `ThresholdTable.swift` | tabella delle probabilità per 1–10 siti (con il mulligan scelto): tutte le soglie insieme, carte al loro costo (media pesata per copie), una riga per soglia dello Spellbook. Usata da Mac e iPhone, che la calcolano fuori dal thread principale |
+| `LifeCounter.swift` | contatore di vita e mana dell'iPhone, slegato dai mazzi: `PlayerCounter` (vita 20→0 con Death's Door bloccato, storico con unione dei tocchi vicini, annulla, mana `disponibile/totale`, *Inizia turno*) e `LifeCounter` (due giocatori, nuova partita, stato salvato) |
 | `ZoneHeights.swift`, `ViewLogic.swift` | altezze e colonne; decisioni delle schermate: `CollapsedGroups`, `TagDestination`, `Selection`, `Names`, `PublishStatus`, `SyncPlan.downloadsToApply/removalsToApply`, `Deck.searchAdjust`, `gallerySections` |
 
 ### DeckBuilder
@@ -135,6 +136,8 @@ annullamento, sincronizzazione).
 
 Progetto Xcode (`DeckBuilderPhone.xcodeproj`, scritto a mano, con cartella sincronizzata `App/`: i file Swift nuovi
 vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCore`). Solo iPhone, iOS 18.
+- `CounterView`: contatore di vita e mana per due giocatori (schermo intero dalla lista dei mazzi); l'opzione
+  `keepScreenOn` tiene lo schermo acceso solo lì.
 - Stato in `PhoneModel` (catalogo, immagini, sincronizzazione, Portachiavi); i mazzi sono in `DeckLibrary`
   (`DeckCore`, testata). Come sul Mac: la logica va in `DeckCore`, le view restano sottili.
 - Firma e bundle id **non** sono nel repository: `Config/Shared.xcconfig` include `Local.xcconfig` (ignorato da git).
@@ -142,7 +145,8 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
   `xcodebuild -project iPhone/DeckBuilderPhone.xcodeproj -scheme DeckBuilderPhone -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build`
 - Solo in Debug, per provare senza toccare lo schermo: variabili d'ambiente `PHONE_DATA` (cartella dati; disattiva
   anche la sincronizzazione), `PHONE_OPEN` (nome mazzo), `PHONE_ZONE`, `PHONE_VIEW=gallery|list`, `PHONE_SEARCH`,
-  `PHONE_CARD` (slug della carta), `PHONE_SETTINGS`, `PHONE_ODDS` (probabilità di soglia del mazzo aperto). Con `simctl`: prefisso `SIMCTL_CHILD_`.
+  `PHONE_CARD` (slug della carta), `PHONE_SETTINGS`, `PHONE_ODDS` (probabilità di soglia del mazzo aperto),
+  `PHONE_COUNTER` (contatore di vita; lo stato sta in `UserDefaults`, chiave `lifeCounter`). Con `simctl`: prefisso `SIMCTL_CHILD_`.
 - Rinnovo della firma gratuita (7 giorni): `iPhone/scripts/reinstall.sh` (compila e installa con `devicectl`, solo se
   l'ultima installazione ha più di `MAX_AGE_DAYS`) e `install-agent.sh` (agente `launchd` ogni 6 ore). Stato in
   `~/Library/Application Support/DeckBuilderPhone`, log in `~/Library/Logs/DeckBuilderPhone`. Le notifiche con il pulsante

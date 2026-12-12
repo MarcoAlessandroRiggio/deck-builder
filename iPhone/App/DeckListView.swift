@@ -6,6 +6,7 @@ struct DeckListView: View {
     @Environment(PhoneModel.self) private var model
     @State private var path: [UUID] = []
     @State private var showingSettings = false
+    @State private var showingCounter = false
     @State private var deleting: Deck?
 
     var body: some View {
@@ -44,6 +45,9 @@ struct DeckListView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Impostazioni", systemImage: "gearshape") { showingSettings = true }
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Contatore di vita", systemImage: "heart.text.square") { showingCounter = true }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button("Nuovo mazzo", systemImage: "plus") { path.append(model.newDeck().id) }
                 }
@@ -51,15 +55,18 @@ struct DeckListView: View {
             .safeAreaInset(edge: .bottom) { SyncStatus() }
             .refreshable { await model.sync() }
             #if DEBUG
-            // Solo per provare: PHONE_OPEN=<nome mazzo> apre quel mazzo; PHONE_SETTINGS=1 le impostazioni.
+            // Solo per provare: PHONE_OPEN=<nome mazzo> apre quel mazzo; PHONE_SETTINGS=1 le impostazioni;
+            // PHONE_COUNTER=1 il contatore di vita.
             .task {
                 let env = ProcessInfo.processInfo.environment
                 if let name = env["PHONE_OPEN"], let deck = model.library.decks.first(where: { $0.name == name }) {
                     path = [deck.id]
                 }
                 if env["PHONE_SETTINGS"] != nil { showingSettings = true }
+                if env["PHONE_COUNTER"] != nil { showingCounter = true }
             }
             #endif
+            .fullScreenCover(isPresented: $showingCounter) { CounterView() }
             .sheet(isPresented: $showingSettings) {
                 NavigationStack { SettingsView() }
             }
