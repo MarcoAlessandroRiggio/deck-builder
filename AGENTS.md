@@ -267,9 +267,31 @@ Indentazione a 4 spazi, righe di circa 120 colonne, tipi `public` in `DeckCore` 
 Commenti `///` in italiano; nomi dei test in inglese camelCase, con dati costruiti da piccoli helper (`deck(...)`,
 `card(...)`). `AppModel` è `@MainActor`: non ha test, quindi tieni fuori da lì ciò che si può provare.
 
+## Iniziative e changelog
+
+Vale per **ogni agente** (e persona) che lavora sul repository.
+
+- `INITIATIVE.md` raccoglie ciò che vogliamo fare: un'iniziativa per sezione, con stato (`Da fare`, `In corso`,
+  `In attesa`, `Fatta`), perché, passi a caselle, domande aperte e follow-up.
+  - Prima di cominciare, leggilo: se il lavoro chiesto è (o tocca) un'iniziativa, seguine i passi e mettila
+    `In corso`. Un lavoro nuovo e non banale va aggiunto lì prima di farlo.
+  - Durante il lavoro spunta i passi fatti, scrivi le decisioni prese e le risposte dell'utente alle domande aperte,
+    e metti in *Follow-up* ciò che emerge e non fai subito. Non risolvere da solo una domanda aperta che spetta
+    all'utente: chiedi.
+- `CHANGELOG.md`: quando un'iniziativa (o una sua parte) è finita, cioè codice fatto, `swift build` e `swift test`
+  passano e README/AGENTS aggiornati, aggiungi le voci sotto *Non rilasciato* (Aggiunto / Cambiato / Corretto /
+  Tolto, dicendo se Mac, iPhone o entrambi) e togli l'iniziativa da `INITIATIVE.md`, lasciando una riga in
+  *Concluse*. Anche una correzione fuori dalle iniziative va nel changelog, se l'utente la vede.
+- La versione è `0.1.N` (`N` = numero della corsa CI, release `build-N`): quando l'utente chiede il push su `main`,
+  rinomina *Non rilasciato* in `## 0.1.N — AAAA-MM-GG` se conosci `N` (di solito l'ultima `build-N` + 1, da
+  verificare con `gh release list` o `git tag`), altrimenti lascialo e dillo all'utente.
+- Aggiorna i due file nello stesso commit del codice a cui si riferiscono.
+
 ## Come lavorare
 
-1. Cambia il codice; se è logica, in `DeckCore` con un test.
-2. `swift build` e `swift test` devono passare prima di dire che è finito.
-3. Commit piccoli e in italiano, con il motivo nel messaggio. Non pushare senza richiesta.
-4. Aggiorna `README.md` se cambia ciò che l'utente vede, e questo file se cambiano struttura o regole.
+1. Leggi `INITIATIVE.md` e aggiornalo (vedi sopra).
+2. Cambia il codice; se è logica, in `DeckCore` con un test.
+3. `swift build` e `swift test` devono passare prima di dire che è finito.
+4. Aggiorna `CHANGELOG.md` e `INITIATIVE.md`, `README.md` se cambia ciò che l'utente vede, e questo file se cambiano
+   struttura o regole.
+5. Commit piccoli e in italiano, con il motivo nel messaggio. Non pushare senza richiesta.
