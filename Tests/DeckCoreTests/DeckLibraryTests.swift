@@ -98,3 +98,25 @@ private func folder() -> URL {
     #expect(library.decks.map(\.name) == ["Remoto"])
     #expect(library.deck(remoteDeck.id)?.shared == true)
 }
+
+@Test func undoDoesNotOverwriteChangesArrivedFromElsewhere() {
+    var before = Deck(name: "Prima")
+    before.shared = true
+    var after = before
+    after.entries = [DeckEntry(card: "a", zone: .spellbook, count: 1)]
+    var synced = after
+    synced.entries = [DeckEntry(card: "a", zone: .spellbook, count: 1), DeckEntry(card: "b", zone: .spellbook, count: 2)]
+    #expect(Deck.restoring(before, undoing: after, from: synced) == synced)
+}
+
+@Test func undoKeepsFieldsTheActionDidNotTouch() {
+    let before = Deck(name: "Prima")
+    var after = before
+    after.name = "Dopo"
+    var current = after
+    current.notes = "scritte dopo"
+    current.entries = [DeckEntry(card: "b", zone: .spellbook, count: 2)]
+    let restored = Deck.restoring(before, undoing: after, from: current)
+    #expect(restored.name == "Prima")
+    #expect(restored.notes == "scritte dopo" && restored.entries == current.entries)
+}

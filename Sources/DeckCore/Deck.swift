@@ -69,11 +69,32 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         updatedAt = .now
     }
 
-    /// Il mazzo da ripristinare annullando il passaggio `before` → `after`. Se quel passaggio non toccava i
-    /// collegamenti con PSO restano quelli di `current`: un caricamento fatto nel frattempo non si dimentica.
+    /// Il mazzo da ripristinare annullando il passaggio `before` → `after`, partendo da `current`.
+    ///
+    /// Si riportano indietro solo i campi toccati da quel passaggio: note, caricamenti e il resto cambiato
+    /// dopo restano. Se uno di quei campi nel frattempo è cambiato ancora (per esempio con la sincronizzazione)
+    /// non si annulla nulla, per non sovrascrivere il lavoro altrui.
     public static func restoring(_ before: Deck, undoing after: Deck, from current: Deck) -> Deck {
-        var restored = before
-        if before.pso == after.pso { restored.pso = current.pso }
+        var restored = current
+        var conflict = false
+        func revert<Value: Equatable>(_ field: WritableKeyPath<Deck, Value>) {
+            guard before[keyPath: field] != after[keyPath: field] else { return }
+            if current[keyPath: field] == after[keyPath: field] {
+                restored[keyPath: field] = before[keyPath: field]
+            } else {
+                conflict = true
+            }
+        }
+        revert(\.name)
+        revert(\.notes)
+        revert(\.entries)
+        revert(\.tags)
+        revert(\.cardTags)
+        revert(\.published)
+        revert(\.shared)
+        if conflict { return current }
+        // Un caricamento su PSO fatto nel frattempo non si dimentica, e non impedisce di annullare.
+        if before.pso != after.pso, current.pso == after.pso { restored.pso = before.pso }
         return restored
     }
 
