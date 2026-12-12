@@ -117,8 +117,8 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `Update.swift` | `UpdateSource` (release GitHub e download), `DropTokenOnRedirect`, `UpdateInstaller` |
 | `ImageIndex.swift` | indice delle immagini della cartella locale (Drive) |
 | `RemoteImages.swift` | indirizzi delle immagini nel repo `sorcery-tcg-cards-db` (tabella set → cartella/prefisso) e `RemoteImageStore`, scaricamento su richiesta con cache su disco |
-| `ThresholdOdds.swift` | `ThresholdRequirement`, `AtlasProfile` e `ThresholdOdds`: probabilità esatta (ipergeometrica, senza simulazione) di avere soglia e mana con `k` siti in gioco, mano iniziale di 3 siti |
-| `ThresholdTable.swift` | tabella delle probabilità per 1–10 siti: tutte le soglie insieme, carte al loro costo (media pesata per copie), una riga per soglia dello Spellbook. Usata da Mac e iPhone |
+| `ThresholdOdds.swift` | `ThresholdRequirement`, `SiteKind` (siti contati dal testo: Valley of Delight, Mirror Realm; tabella `textSites` per slug), `AtlasProfile` e `ThresholdOdds`: probabilità esatta (senza simulazione) di avere soglia e mana con `k` siti in gioco, mano iniziale di 3 siti e mulligan di 0–3 siti; `probabilities` calcola più numeri di siti in una volta |
+| `ThresholdTable.swift` | tabella delle probabilità per 1–10 siti (con il mulligan scelto): tutte le soglie insieme, carte al loro costo (media pesata per copie), una riga per soglia dello Spellbook. Usata da Mac e iPhone, che la calcolano fuori dal thread principale |
 | `ZoneHeights.swift`, `ViewLogic.swift` | altezze e colonne; decisioni delle schermate: `CollapsedGroups`, `TagDestination`, `Selection`, `Names`, `PublishStatus`, `SyncPlan.downloadsToApply/removalsToApply`, `Deck.searchAdjust`, `gallerySections` |
 
 ### DeckBuilder
@@ -260,6 +260,10 @@ Tabella DynamoDB definita nel repository `deck-builder-infra` (CDK). Partizioni 
 - Nei test `#expect` non accetta chiamate mutanti: assegna prima il risultato a una `let`.
 - Se un file Swift è riscritto con script (Python, sed) controlla che non sia stato troncato: un `main` perso dà
   `_main undefined` al link, non un errore chiaro.
+
+- **PR in pila**: una PR aperta su un altro branch, se unita dopo la sua base, finisce in quel branch e non su
+  `main` (e quindi in nessuna release). Unita la base, cambia la base della PR figlia in `main`
+  (`gh pr edit <n> --base main`) prima di unirla, e scrivilo nella descrizione della PR.
 
 ## Convenzioni
 

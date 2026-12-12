@@ -9,15 +9,20 @@ struct ThresholdOddsView: View {
     let catalog: CardCatalog
     @State private var requirement = ThresholdRequirement()
     @State private var sites = 3
+    @State private var mulligan = 0
+    /// La tabella si calcola fuori dal thread principale: con il mulligan può volerci un attimo.
+    @State private var table: ThresholdTable?
 
     var body: some View {
         let profile = AtlasProfile(deck: deck, catalog: catalog)
         let inPlay = ThresholdOdds.sitesInPlay(sites, for: profile)
-        let odds = ThresholdOdds.probability(of: requirement, sites: inPlay, in: profile)
+        let byMulligan = ThresholdOdds.probabilities(
+            of: requirement, sites: inPlay, in: profile, mulligans: Array(0...ThresholdOdds.maxMulligan))
+        let odds = byMulligan[mulligan]
+        let textSites = ThresholdOdds.textSites(in: deck, catalog: catalog)
 
         VStack(alignment: .leading, spacing: 12) {
-            Text("La mano iniziale ha \(ThresholdOdds.openingSites) siti; poi ogni sito pescato va in gioco. "
-                + "Il testo delle carte e le altre fonti di soglia non sono considerati.")
+            Text(ThresholdOdds.modelSummary(textSites: textSites.map(\.name)))
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -26,20 +31,28 @@ struct ThresholdOddsView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Stepper("Siti in gioco: \(inPlay)", value: $sites, in: ThresholdOdds.siteRange(for: profile))
                         .monospacedDigit()
+                    Picker("Mulligan", selection: $mulligan) {
+                        ForEach(0...ThresholdOdds.maxMulligan, id: \.self) { Text(ThresholdOdds.mulliganLabel($0)).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .help("Siti della mano iniziale cambiati al più al mulligan: solo quelli che non servono")
                     Text(odds.formatted(.percent.precision(.fractionLength(1))))
                         .font(.system(size: 34, weight: .semibold).monospacedDigit())
                         .accessibilityLabel("Probabilità \(odds.formatted(.percent.precision(.fractionLength(1))))")
                     Text("di avere soglia e mana con \(inPlay) siti in gioco")
                         .font(.caption).foregroundStyle(.secondary)
+                    Text(Self.comparison(byMulligan))
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
 
             if let range = ThresholdOdds.chartRange(for: profile) {
-                Chart(Array(range), id: \.self) { count in
-                    BarMark(
-                        x: .value("Siti in gioco", "\(count)"),
-                        y: .value("Probabilità", ThresholdOdds.probability(of: requirement, sites: count, in: profile)))
-                    .foregroundStyle(count == inPlay ? Color.accentColor : Color.accentColor.opacity(0.45))
+                let values = ThresholdOdds.probabilities(
+                    of: requirement, sites: Array(range), in: profile, mulligan: mulligan)
+                Chart(Array(zip(range, values)), id: \.0) { count, value in
+                    BarMark(x: .value("Siti in gioco", "\(count)"), y: .value("Probabilità", value))
+                        .foregroundStyle(count == inPlay ? Color.accentColor : Color.accentColor.opacity(0.45))
                 }
                 .chartYScale(domain: 0...1)
                 .chartYAxis {
@@ -55,8 +68,33 @@ struct ThresholdOddsView: View {
             }
 
             Divider()
-            ThresholdTableView(table: ThresholdTable(deck: deck, catalog: catalog)) { requirement = $0 }
+            if let table, table.mulligan == mulligan {
+                ThresholdTableView(table: table) { requirement = $0 }
+            } else {
+                ProgressView().frame(maxWidth: .infinity)
+            }
         }
+        .task(id: TableKey(deck: deck, cards: catalog.cards.count, mulligan: mulligan)) {
+            let (deck, catalog, mulligan) = (deck, catalog, mulligan)
+            let computed = await Task.detached(priority: .userInitiated) {
+                ThresholdTable(deck: deck, catalog: catalog, mulligan: mulligan)
+            }.value
+            if !Task.isCancelled { table = computed }
+        }
+    }
+
+    private struct TableKey: Hashable {
+        var deck: Deck
+        var cards: Int
+        var mulligan: Int
+    }
+
+    /// «Senza mulligan 40% · 1 sito 45% · …»: la stessa probabilità per ogni numero di siti cambiati.
+    static func comparison(_ values: [Double]) -> String {
+        values.enumerated().map { count, value in
+            "\(count == 0 ? "Senza mulligan" : ThresholdOdds.mulliganLabel(count)) "
+                + value.formatted(.percent.precision(.fractionLength(1)))
+        }.joined(separator: " · ")
     }
 
     private var requirementEditor: some View {
