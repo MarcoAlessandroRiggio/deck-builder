@@ -75,3 +75,15 @@ import Testing
     #expect(try installedBuild(installed) == "6")
 }
 #endif
+
+#if os(macOS)
+@Test func anUpdateMustComeFromTheSameTeam() {
+    let requirement = UpdateInstaller.requirement(bundleID: "local.test", team: "ABCDE12345")
+    #expect(requirement.contains(#"identifier "local.test""#) && requirement.contains(#"subject.OU] = "ABCDE12345""#))
+    // Un eseguibile di sistema è di Apple ma non del team richiesto.
+    let binary = URL(filePath: "/usr/bin/true")
+    #expect(UpdateInstaller.satisfies(binary, requirement: "anchor apple"))
+    #expect(!UpdateInstaller.satisfies(binary, requirement: requirement))
+    #expect(UpdateInstaller.teamIdentifier(of: binary) == nil)
+}
+#endif

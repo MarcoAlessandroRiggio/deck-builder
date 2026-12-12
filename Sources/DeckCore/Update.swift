@@ -1,4 +1,7 @@
 import Foundation
+#if os(macOS)
+import Security
+#endif
 
 /// Una versione pubblicata dalla CI: il tag è `build-N`, l'app sta nell'allegato `DeckBuilder.zip`.
 public struct AppUpdate: Equatable, Sendable {
@@ -134,8 +137,41 @@ public enum UpdateInstaller {
             throw UpdateError.invalidPackage("non è più recente")
         }
         try run("/usr/bin/codesign", ["--verify", "--strict", new.path], failure: "la firma non torna")
+        // Una firma valida non basta: dev'essere dello stesso autore dell'app installata. Le copie firmate ad hoc
+        // (senza team) non hanno un autore da confrontare.
+        if let team = teamIdentifier(of: app),
+            !satisfies(new, requirement: requirement(bundleID: bundleID, team: team)) {
+            throw UpdateError.invalidPackage("è firmata da un altro autore")
+        }
 
         _ = try files.replaceItemAt(app, withItemAt: new)
+    }
+
+    /// Stesso identificativo e certificato Apple dello stesso team: regge anche al rinnovo del certificato.
+    static func requirement(bundleID: String, team: String) -> String {
+        "identifier \"\(bundleID)\" and anchor apple generic and certificate leaf[subject.OU] = \"\(team)\""
+    }
+
+    static func teamIdentifier(of app: URL) -> String? {
+        guard let code = staticCode(app) else { return nil }
+        var information: CFDictionary?
+        let flags = SecCSFlags(rawValue: kSecCSSigningInformation)
+        guard SecCodeCopySigningInformation(code, flags, &information) == errSecSuccess else { return nil }
+        return (information as? [String: Any])?[kSecCodeInfoTeamIdentifier as String] as? String
+    }
+
+    static func satisfies(_ app: URL, requirement text: String) -> Bool {
+        var requirement: SecRequirement?
+        guard let code = staticCode(app),
+            SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess, let requirement
+        else { return false }
+        return SecStaticCodeCheckValidity(code, [], requirement) == errSecSuccess
+    }
+
+    private static func staticCode(_ app: URL) -> SecStaticCode? {
+        var code: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess else { return nil }
+        return code
     }
 
     private static func run(_ tool: String, _ arguments: [String], failure: String) throws {
