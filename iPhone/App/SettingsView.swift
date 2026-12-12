@@ -38,6 +38,11 @@ struct SettingsView: View {
                 Text("Si scaricano dal repository sorcery-tcg-cards-db al primo uso e restano sul telefono.")
             }
             cloud
+            Section {
+                NavigationLink("Recupera mazzo…") { RecoverView() }
+            } footer: {
+                Text("Versioni sostituite dalla sincronizzazione e mazzi eliminati su questo iPhone.")
+            }
         }
         .navigationTitle("Impostazioni")
         .navigationBarTitleDisplayMode(.inline)

@@ -24,6 +24,9 @@ struct DeckView: View {
     @State private var renaming = false
     @State private var newName = ""
     @State private var showingOdds = false
+    @State private var showingNotes = false
+    @State private var renamingTag: String?
+    @State private var tagName = ""
 
     private static let zones: [Zone] = [.spellbook, .atlas, .collection, .maybeboard]
 
@@ -64,6 +67,16 @@ struct DeckView: View {
             .sheet(isPresented: $adding) { CardSearchView(deckID: deckID) }
             .sheet(item: $selection) { CardDetailView(deckID: deckID, slug: $0.slug) }
             .sheet(isPresented: $showingOdds) { ThresholdOddsView(deckID: deckID) }
+            .sheet(isPresented: $showingNotes) { notes(deck) }
+            .alert("Rinomina tag", isPresented: Binding(
+                get: { renamingTag != nil }, set: { if !$0 { renamingTag = nil } })
+            ) {
+                TextField("Nome", text: $tagName).accessibilityLabel("Nuovo nome del tag")
+                Button("Annulla", role: .cancel) {}
+                Button("Rinomina") {
+                    if let old = renamingTag { change { $0.renameTag(old, to: tagName) } }
+                }
+            }
             .alert("Rinomina mazzo", isPresented: $renaming) {
                 TextField("Nome", text: $newName).accessibilityLabel("Nome del mazzo")
                 Button("Annulla", role: .cancel) {}
@@ -127,7 +140,20 @@ struct DeckView: View {
                 } header: {
                     // Nei riquadri di zona il titolo c'è già.
                     if group.title != zone.label {
-                        Text("\(group.title) · \(group.count)")
+                        // Nella vista per tag il titolo ha il menu per rinominarlo o eliminarlo.
+                        if let tag = deck.tagDestination(of: group, grouping: grouping)?.name {
+                            Menu("\(group.title) · \(group.count)") {
+                                Button("Rinomina tag…", systemImage: "pencil") {
+                                    tagName = tag
+                                    renamingTag = tag
+                                }
+                                Button("Elimina tag", systemImage: "trash", role: .destructive) {
+                                    change { $0.deleteTag(tag) }
+                                }
+                            }
+                        } else {
+                            Text("\(group.title) · \(group.count)")
+                        }
                     }
                 }
             }
@@ -140,7 +166,7 @@ struct DeckView: View {
         let full = item.card.map { deck.room(for: $0, in: entry.zone) == 0 } ?? false
         return HStack(spacing: 8) {
             if entry.zone == .avatar {
-                Text("1").font(.body.monospacedDigit()).frame(width: 66)
+                Text("1").font(.body.monospacedDigit()).frame(width: 110)
             } else {
                 CopiesControl(
                     name: item.name, count: entry.count, canAdd: !full,
@@ -209,10 +235,34 @@ struct DeckView: View {
                     newName = deck.name
                     renaming = true
                 }
+                Button("Note del mazzo…", systemImage: "note.text") { showingNotes = true }
+                if deck.shared == true {
+                    Button("Rendi personale (sparisce agli altri)", systemImage: "person") {
+                        change { $0.shared = nil }
+                    }
+                } else if model.cloudUser != nil {
+                    Button("Condividi", systemImage: "person.2") { change { $0.shared = true } }
+                }
                 Button("Copia la lista", systemImage: "doc.on.doc") {
                     UIPasteboard.general.string = Decklist.export(deck, catalog: model.catalog)
                 }
             }
+        }
+    }
+
+    private func notes(_ deck: Deck) -> some View {
+        NavigationStack {
+            TextEditor(text: Binding(
+                get: { model.library.deck(deckID)?.notes ?? "" },
+                // Il campo di testo ha già il suo annullamento.
+                set: { text in model.library.update(deckID, undo: nil) { $0.notes = text } }))
+                .padding(.horizontal)
+                .accessibilityLabel("Note del mazzo")
+                .navigationTitle("Note")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button("Fine") { showingNotes = false } }
+                }
         }
     }
 

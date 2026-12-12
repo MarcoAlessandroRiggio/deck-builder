@@ -66,14 +66,14 @@ struct CopiesControl: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Button(action: remove) { Image(systemName: "minus.circle.fill") }
+            Button(action: remove) { symbol("minus.circle.fill") }
                 .disabled(!canRemove)
                 .accessibilityLabel("Una copia in meno di \(name)")
             Text("\(count)")
                 .font(.body.monospacedDigit())
                 .frame(minWidth: 22)
                 .accessibilityHidden(true)
-            Button(action: add) { Image(systemName: "plus.circle.fill") }
+            Button(action: add) { symbol("plus.circle.fill") }
                 .disabled(!canAdd)
                 .accessibilityLabel("Una copia in più di \(name)")
         }
@@ -82,6 +82,13 @@ struct CopiesControl: View {
         .foregroundStyle(.tint)
         .accessibilityElement(children: .contain)
         .accessibilityValue("\(count) copie")
+    }
+
+    /// L'area toccabile minima delle linee guida (44 punti).
+    private func symbol(_ name: String) -> some View {
+        Image(systemName: name)
+            .frame(width: 44, height: 44)
+            .contentShape(.rect)
     }
 }
 

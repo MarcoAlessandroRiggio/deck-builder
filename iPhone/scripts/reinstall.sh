@@ -74,6 +74,9 @@ if [ "${FORCE:-0}" != 1 ] && [ "$LAST" -gt 0 ] && [ "$AGE_DAYS" -lt "$MAX_AGE_DA
     exit 0
 fi
 
+# Si installa quello che c'è nella cartella: il log dice cosa, per non scambiarlo con l'ultima versione pubblicata.
+log "sorgenti: ramo $(git -C "$ROOT" branch --show-current 2>/dev/null), commit $(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null)$([ -n "$(git -C "$ROOT" status --porcelain 2>/dev/null)" ] && echo ', con modifiche non committate')"
+
 # Il telefono: il primo iPhone fisico abbinato (o quello indicato in DEVICE_ID). A riposo risulta «disconnected»
 # anche se è sulla rete: la raggiungibilità si verifica subito dopo, aprendo il collegamento.
 JSON="$STATE/devices.json"
