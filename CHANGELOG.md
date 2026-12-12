@@ -11,6 +11,11 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ## Non rilasciato
 
+### Corretto
+- Contatore di vita (iPhone): la vita non supera più 20, il massimo; a 20 il `+` è disattivato.
+
+## 0.1.33 — 2026-12-12
+
 ### Aggiunto
 - Contatore di vita (iPhone): due giocatori, vita da 20 a 0 (Death's Door), storico dei cambiamenti con annulla e
   separatori di turno, mana `disponibile/totale` con *Inizia turno*. Si apre dalla lista dei mazzi; opzione

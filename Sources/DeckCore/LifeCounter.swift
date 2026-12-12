@@ -33,6 +33,7 @@ public struct CounterEvent: Codable, Equatable, Sendable, Identifiable {
 
 /// Il contatore di un giocatore: vita (da 20 a 0, Death's Door), mana `disponibile/totale` e storico.
 public struct PlayerCounter: Codable, Equatable, Sendable {
+    /// La vita iniziale, che è anche il massimo.
     public static let startingLife = 20
     public static let maxMana = 99
     /// Tocchi dello stesso segno più vicini di così si uniscono in una voce sola.
@@ -59,6 +60,9 @@ public struct PlayerCounter: Codable, Equatable, Sendable {
 
     public var canUndo: Bool { !history.isEmpty }
 
+    /// Si può ancora guadagnare vita: non a Death's Door e non al massimo (20).
+    public var canGainLife: Bool { !isAtDeathsDoor && life < Self.startingLife }
+
     /// Una riga dello storico come si mostra: la voce e il turno in cui è avvenuta (0 prima del primo turno).
     public struct HistoryLine: Equatable, Sendable, Identifiable {
         public var event: CounterEvent
@@ -76,11 +80,13 @@ public struct PlayerCounter: Codable, Equatable, Sendable {
         .reversed()
     }
 
-    /// Cambia la vita di `delta`, senza scendere sotto 0 e senza cambiarla a Death's Door. Se l'ultima voce è un
-    /// cambiamento di vita dello stesso segno di meno di `mergeWindow` secondi prima, si unisce a quella.
+    /// Cambia la vita di `delta`, fra 0 e 20, senza cambiarla a Death's Door. Se l'ultima voce è un cambiamento di
+    /// vita dello stesso segno di meno di `mergeWindow` secondi prima, si unisce a quella.
+    /// Una partita salvata da una versione senza massimo può avere più di 20: lì un `+` non fa nulla e un `−` scende
+    /// normalmente.
     public mutating func adjustLife(by delta: Int, at date: Date = .now) {
         guard delta != 0, !isAtDeathsDoor else { return }
-        let new = max(0, life + delta)
+        let new = min(max(0, life + delta), max(Self.startingLife, life))
         guard new != life else { return }
         if var last = history.last, last.kind == .life, (last.delta > 0) == (delta > 0),
            date.timeIntervalSince(last.date) < Self.mergeWindow {

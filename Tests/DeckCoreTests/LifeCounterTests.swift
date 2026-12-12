@@ -40,6 +40,39 @@ private func player(mana total: Int = 0) -> PlayerCounter {
     #expect(p.history.count == 1)
 }
 
+@Test func lifeNeverGoesAboveTwenty() {
+    var p = PlayerCounter()
+    #expect(!p.canGainLife)
+    p.adjustLife(by: 3, at: t0)
+    #expect(p.life == 20)
+    #expect(p.history.isEmpty)
+    p.adjustLife(by: -5, at: at(10))
+    p.adjustLife(by: 8, at: at(20))
+    #expect(p.life == 20)
+    #expect(p.history.last?.deltaText == "+5")
+    #expect(!p.canGainLife)
+}
+
+@Test func mergedGainsStopAtTwenty() {
+    var p = PlayerCounter()
+    p.adjustLife(by: -2, at: t0)
+    p.adjustLife(by: 1, at: at(10))
+    p.adjustLife(by: 1, at: at(10.5))
+    p.adjustLife(by: 1, at: at(11))
+    #expect(p.life == 20)
+    #expect(p.history.map(\.deltaText) == ["\u{2212}2", "+2"])
+}
+
+@Test func lifeAboveTwentyFromAnOldSaveOnlyGoesDown() throws {
+    let old = #"{"life":23,"manaAvailable":0,"manaTotal":0,"history":[]}"#
+    var p = try JSONDecoder().decode(PlayerCounter.self, from: Data(old.utf8))
+    p.adjustLife(by: 1, at: t0)
+    #expect(p.life == 23)
+    #expect(p.history.isEmpty)
+    p.adjustLife(by: -1, at: at(10))
+    #expect(p.life == 22)
+}
+
 @Test func zeroDeltaChangesNothing() {
     var p = PlayerCounter()
     p.adjustLife(by: 0, at: t0)
@@ -85,7 +118,7 @@ private func player(mana total: Int = 0) -> PlayerCounter {
 
 @Test func historyIsShownNewestFirstWithItsTurn() {
     var p = PlayerCounter()
-    p.adjustLife(by: -1, at: t0)
+    p.adjustLife(by: -3, at: t0)
     p.startTurn(at: at(10))
     p.adjustLife(by: 2, at: at(20))
     p.startTurn(at: at(30))
@@ -98,10 +131,10 @@ private func player(mana total: Int = 0) -> PlayerCounter {
 
 @Test func undoRestoresTheLifeBeforeTheLastEntry() {
     var p = PlayerCounter()
-    p.adjustLife(by: -3, at: t0)
-    p.adjustLife(by: 5, at: at(10))
+    p.adjustLife(by: -5, at: t0)
+    p.adjustLife(by: 3, at: at(10))
     p.undoLast()
-    #expect(p.life == 17)
+    #expect(p.life == 15)
     #expect(p.history.count == 1)
 }
 
