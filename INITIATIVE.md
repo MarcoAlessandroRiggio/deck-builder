@@ -23,31 +23,48 @@ dopo ogni magia, quanto mana resta. Riferimento visivo: lo screenshot di un'altr
 per Death's Door); da quello **non** prendiamo i contatori di soglia né i dadi.
 
 **Cosa fa**
+- **Due giocatori**: il telefono sta sul tavolo fra i due; la metà dell'avversario è **capovolta** (come nello
+  screenshot), ognuno con la sua vita, il suo storico e il suo mana.
 - Vita da **20** a **0**: a 0 l'Avatar è a **Death's Door** (stato ben visibile, es. sfondo rosso e teschio). La vita
-  non scende sotto 0.
-- **Storico**: ogni cambiamento resta in una lista (es. `20 → 17  −3`, `17 → 19  +2`, `→ 0 Death's Door`).
-  Tocchi rapidi in sequenza (stesso segno, entro ~2 s) si **uniscono** in una sola voce, come fanno i contatori più
-  usati, così `−1 −1 −1` diventa `−3`.
-- **Mana `disponibile/totale`**: il totale si imposta (di solito = siti in gioco); il pulsante *Inizia turno* porta il
-  disponibile al totale; ogni magia lo abbassa con `−1` (o di più). Nessun conteggio di soglie.
-- **Nuova partita**: rimette vita 20, svuota lo storico e il mana (con conferma).
-- **Schermo sempre acceso** (opzione nelle Impostazioni dell'iPhone): mentre il contatore è aperto lo schermo non si
-  oscura (`UIApplication.shared.isIdleTimerDisabled`), e torna normale quando si esce dal contatore.
+  non scende sotto 0 e **a 0 non cambia più**: i pulsanti `+`/`−` di quel giocatore si disattivano.
+- **Storico** per giocatore: ogni cambiamento resta in una lista (es. `20 → 17  −3`, `17 → 19  +2`,
+  `→ 0 Death's Door`). Tocchi rapidi in sequenza (stesso segno, entro ~2 s) si **uniscono** in una sola voce, come
+  fanno i contatori più usati, così `−1 −1 −1` diventa `−3`.
+- **Annulla l'ultima voce**: riporta la vita al valore di prima (anche fuori da Death's Door, per correggere un errore
+  di tocco). È l'unico modo di uscire da 0.
+- **Mana `disponibile/totale`**: il totale si imposta **a mano** (di solito = siti in gioco); il pulsante
+  *Inizia turno* porta il disponibile al totale; ogni magia lo abbassa con `−1` (o di più). Nessun conteggio di soglie.
+- **Nuova partita**: rimette vita 20 a entrambi, svuota storico e mana (con conferma).
+- **Schermo sempre acceso** (opzione nelle Impostazioni dell'iPhone): **solo mentre il contatore è aperto** lo schermo
+  non si oscura (`UIApplication.shared.isIdleTimerDisabled`); uscendo dal contatore torna normale.
+- Il contatore è **slegato dai mazzi**: non legge l'Atlas né il mazzo aperto, e non salva nulla nei mazzi.
+
+**Decisioni** (risposte dell'utente, 2026-12-12)
+- Due giocatori, l'avversario capovolto.
+- A 0 la vita non si può più né guadagnare né perdere.
+- Lo storico ha *Annulla l'ultima voce*.
+- Il mana totale si imposta a mano: il contatore è completamente slegato dal deck building, per ora.
+- Schermo acceso solo nel contatore.
+- Solo iPhone, per ora.
+- Il pulsante che ripristina il mana si chiama *Inizia turno*.
 
 **Passi**
-- [ ] `DeckCore/LifeCounter.swift`: tipo puro `Codable` `LifeCounter` (vita, `isAtDeathsDoor`, mana `available/total`,
-  `history: [LifeChange]` con prima, dopo, data) e funzioni `adjustLife(by:at:)` (con limite a 0 e unione delle voci
-  vicine nel tempo: il tempo si passa come argomento, così i test non dipendono dall'orologio), `setManaTotal`,
-  `spendMana`, `startTurn`, `newGame`. Valori iniziali e finestra di unione come costanti.
-- [ ] `Tests/DeckCoreTests/LifeCounterTests.swift`: limite a 0 e Death's Door, unione delle voci (stesso segno,
-  entro la finestra; segno opposto o tempo scaduto = voce nuova), mana mai sotto 0 né sopra il totale, nuova partita,
-  decodifica di uno stato salvato.
-- [ ] iPhone `CounterView.swift`: vita grande al centro con zone tocca `+`/`−` (metà alta/bassa o pulsanti da 44 pt),
-  storico scorrevole, riga del mana `x/y` con `−1`, *Inizia turno* e modifica del totale, *Nuova partita*.
+- [ ] `DeckCore/LifeCounter.swift`: tipi puri `Codable`. `PlayerCounter` (vita, `isAtDeathsDoor`, mana
+  `available/total`, `history: [LifeChange]` con prima, dopo, data) con `adjustLife(by:at:)` (limite a 0, nessun
+  cambiamento a 0, unione delle voci vicine nel tempo: il tempo si passa come argomento, così i test non dipendono
+  dall'orologio), `undoLast()`, `setManaTotal`, `spendMana`, `startTurn`; `LifeCounter` con i due giocatori e
+  `newGame`. Valori iniziali e finestra di unione come costanti.
+- [ ] `Tests/DeckCoreTests/LifeCounterTests.swift`: limite a 0 e Death's Door, a 0 né `+` né `−`, annulla (anche da 0,
+  e dopo una voce unita torna al valore prima dell'unione), unione delle voci (stesso segno, entro la finestra; segno
+  opposto o tempo scaduto = voce nuova), mana mai sotto 0 né sopra il totale, *Inizia turno*, nuova partita,
+  giocatori indipendenti, decodifica di uno stato salvato.
+- [ ] iPhone `CounterView.swift`: due metà, quella in alto ruotata di 180°; in ognuna vita grande con `+`/`−`
+  (zone ampie o pulsanti da 44 pt), storico scorrevole con *Annulla*, riga del mana `x/y` con `−1`, *Inizia turno* e
+  modifica del totale. *Nuova partita* e *Chiudi* in una barra al centro.
   Si apre da un pulsante nella barra della lista dei mazzi (`fullScreenCover`).
 - [ ] Stato salvato in `UserDefaults` (JSON di `LifeCounter`), così chiudere l'app a metà partita non perde nulla.
   **Non** si sincronizza con DynamoDB.
-- [ ] Impostazioni iPhone: `Toggle("Schermo sempre acceso durante la partita")` (`@AppStorage("keepScreenOn")`),
+- [ ] Impostazioni iPhone: `Toggle("Schermo sempre acceso nel contatore")` (`@AppStorage("keepScreenOn")`),
   applicato in `onAppear`/`onDisappear` del contatore e quando l'app torna attiva.
 - [ ] Debug: `PHONE_COUNTER=1` apre il contatore all'avvio (per gli screenshot dal simulatore).
 - [ ] `swift build`, `swift test`, build iPhone senza firma; screenshot dal simulatore; verifica a mano dei tocchi
@@ -55,18 +72,11 @@ per Death's Door); da quello **non** prendiamo i contatori di soglia né i dadi.
 - [ ] README (sezione iPhone), AGENTS (tabella DeckCore, variabile `PHONE_COUNTER`), CHANGELOG.
 
 **Domande aperte** (da decidere con l'utente)
-- Un solo giocatore (il mio contatore) o **due**, con quello dell'avversario capovolto come nello screenshot?
-- Regole di Death's Door da rispettare nel contatore: a 0 si può ancora **guadagnare vita** e uscire da Death's Door,
-  o il contatore deve bloccarlo? Serve un pulsante «colpo mortale» / sconfitta?
-- Storico: basta la lista dei cambiamenti o si vuole anche **annullare** l'ultima voce? Separare per turno
-  (per esempio con *Inizia turno*, che oltre a ripristinare il mana aggiungerebbe un separatore allo storico)?
-- Mana: il totale si imposta a mano, oppure si può legare al mazzo aperto (siti nell'Atlas non dicono quanti sono in
-  gioco, quindi a mano sembra la scelta giusta)?
-- Lo schermo acceso vale solo nel contatore (proposta) o in tutta l'app?
-- Anche sul Mac? Proposta: no, solo iPhone (la logica in `DeckCore` lo renderebbe facile dopo).
+- Separare lo storico per turno: *Inizia turno* aggiunge anche un separatore allo storico di quel giocatore?
 
 **Follow-up**
-- (vuoto)
+- Contatore anche sul Mac (la logica in `DeckCore` lo rende facile).
+- Legare il contatore al mazzo (es. totale del mana proposto dall'Atlas): escluso per ora.
 
 ## Follow-up a sé
 
