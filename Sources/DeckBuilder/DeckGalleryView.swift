@@ -6,6 +6,7 @@ struct DeckGalleryView: View {
     let deck: Deck
     let grouping: Grouping
     @Environment(AppModel.self) private var model
+    @Environment(\.undoManager) private var undoManager
 
     private static let margin: CGFloat = 20
     private static let cardSpacing: CGFloat = 14
@@ -53,6 +54,26 @@ struct DeckGalleryView: View {
         }
     }
 
+    @ViewBuilder
+    private func menu(for entry: DeckEntry, card: Card) -> some View {
+        if entry.zone != .avatar {
+            Button("Aggiungi una copia") { change { $0.adjust(entry.card, in: entry.zone, by: 1) } }
+                .disabled(deck.room(for: card, in: entry.zone) == 0)
+            Button("Togli una copia") { change { $0.adjust(entry.card, in: entry.zone, by: -1) } }
+            Menu("Sposta in") {
+                ForEach(Zone.allowed(forAll: [card]).filter { $0 != entry.zone }) { zone in
+                    Button(zone.label) { change { $0.move(entry, to: zone, catalog: model.catalog) } }
+                }
+            }
+            Divider()
+        }
+        Button("Rimuovi dal mazzo", role: .destructive) { change { $0.removeEntries([entry.id]) } }
+    }
+
+    private func change(_ body: (inout Deck) -> Void) {
+        model.update(deck.id, undo: undoManager, body)
+    }
+
     private var emptyTarget: some View {
         Text("Trascina qui")
             .foregroundStyle(.secondary)
@@ -84,6 +105,8 @@ struct DeckGalleryView: View {
                             model.draggingTag = nil
                             return NSItemProvider(object: item.entry.id as NSString)
                         }
+                        // Le stesse azioni dell'elenco, per chi non trascina.
+                        .contextMenu { menu(for: item.entry, card: card) }
                 } else {
                     Label(item.name, systemImage: "questionmark.diamond")
                 }

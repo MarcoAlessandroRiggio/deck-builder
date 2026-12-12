@@ -16,11 +16,20 @@ enum ActiveSheet: String, Identifiable {
 @MainActor @Observable
 final class AppModel {
     private(set) var catalog = CardCatalog()
-    private(set) var decks: [Deck] = []
+    /// I mazzi: salvataggio, annullamento, eliminazioni e sincronizzazione sono in `DeckLibrary`, come su iPhone.
+    let library: DeckLibrary
+    var decks: [Deck] { library.decks }
     private(set) var images = ImageIndex()
     private(set) var isSyncing = false
     var syncMessage = ""
-    var errorMessage: String?
+    private var ownError: String?
+    var errorMessage: String? {
+        get { ownError ?? library.errorMessage }
+        set {
+            ownError = newValue
+            if newValue == nil { library.errorMessage = nil }
+        }
+    }
     var selection: SidebarItem? {
         // Analytics parte dall'ultimo mazzo aperto; dal menu si può poi scegliere un altro.
         didSet {
@@ -76,41 +85,27 @@ final class AppModel {
     /// La sessione Discord è scaduta o revocata: serve rifare l'accesso.
     var needsLogin = false
     @ObservationIgnored var pendingSync: Task<Void, Never>?
-    /// Mazzi eliminati qui e non ancora comunicati alla tabella.
-    @ObservationIgnored private(set) var deletions: [UUID: Date] = [:]
-    /// Mazzi il cui file non si legge: la sincronizzazione non deve sovrascriverli.
-    @ObservationIgnored private(set) var unreadableDecks: Set<UUID> = []
-    private var deletionsFile: URL { dataFolder.appending(path: "deletions.json") }
-
     private let dataFolder: URL
     /// Immagini scaricate al primo bisogno, quando non ci sono nella cartella locale.
     let remoteImages: RemoteImageStore
-    private let storage: DeckStorage
     private var cardsCache: URL { dataFolder.appending(path: "cards.json") }
 
     init() {
         // DECKBUILDER_DATA permette di provare l'app senza toccare i mazzi veri.
         dataFolder = ProcessInfo.processInfo.environment["DECKBUILDER_DATA"].map { URL(filePath: $0) }
             ?? URL.applicationSupportDirectory.appending(path: "DeckBuilder")
-        storage = DeckStorage(folder: dataFolder.appending(path: "decks"))
+        library = DeckLibrary(folder: dataFolder)
         remoteImages = RemoteImageStore(folder: dataFolder.appending(path: "image-cache"))
         accounts = UserDefaults.standard.stringArray(forKey: "accounts") ?? []
 
-        let loaded = storage.load()
-        decks = loaded.decks
-        if !loaded.unreadable.isEmpty {
-            errorMessage = "Mazzi non leggibili (lasciati intatti): \(loaded.unreadable.joined(separator: ", "))"
-        }
-        selection = decks.first.map { .deck($0.id) }
-        analyticsDeckID = decks.first?.id
-        unreadableDecks = Set(loaded.unreadable.compactMap { UUID(uuidString: String($0.dropLast(5))) })
-        if let data = try? Data(contentsOf: deletionsFile) {
-            deletions = (try? JSONDecoder().decode([UUID: Date].self, from: data)) ?? [:]
-        }
+        selection = library.decks.first.map { .deck($0.id) }
+        analyticsDeckID = library.decks.first?.id
         if allowsCloud {
             cloudUser = UserDefaults.standard.string(forKey: "cloudUser")
             usesDiscord = UserDefaults.standard.bool(forKey: "cloudDiscord")
         }
+
+        library.didChange = { [weak self] in self?.scheduleSync() }
 
         // La cartella scelta nelle Impostazioni, altrimenti quella predefinita nei dati dell'app.
         if let path = UserDefaults.standard.string(forKey: "imageFolder") {
@@ -171,7 +166,7 @@ final class AppModel {
         return deck(id)
     }
 
-    func deck(_ id: UUID) -> Deck? { decks.first { $0.id == id } }
+    func deck(_ id: UUID) -> Deck? { library.deck(id) }
 
     func startAdding() {
         guard selectedDeck != nil else { return }
@@ -182,93 +177,32 @@ final class AppModel {
     func newDeck() { insert(Deck(name: "Nuovo mazzo")) }
 
     func insert(_ deck: Deck) {
-        decks.append(deck)
-        persist(deck)
+        library.insert(deck)
         selection = .deck(deck.id)
     }
 
-    func duplicate(_ deck: Deck) {
-        var copy = deck
-        copy.id = UUID()
-        copy.name += " (copia)"
-        copy.published = [:]
-        copy.pso = nil
-        copy.shared = nil
-        insert(copy)
-    }
+    func duplicate(_ deck: Deck) { selection = .deck(library.duplicate(deck).id) }
 
     func trash(_ deck: Deck) {
-        do {
-            try remove(deck)
-            deletions[deck.id] = .now
-            saveDeletions()
-            scheduleSync()
-        } catch {
-            errorMessage = "Impossibile spostare il mazzo nel Cestino: \(error.localizedDescription)"
-        }
+        library.trash(deck)
+        fixSelection()
     }
 
     /// Versioni precedenti e mazzi eliminati, dalla più recente.
-    func backups() -> [DeckBackup] { storage.backups() }
+    func backups() -> [DeckBackup] { library.backups() }
 
-    func recover(_ backup: DeckBackup) { insert(backup.recovered()) }
+    func recover(_ backup: DeckBackup) { selection = .deck(library.recover(backup).id) }
 
     /// Unico punto di modifica di un mazzo: salva e registra l'annullamento.
     func update(_ id: UUID, undo: UndoManager?, _ change: (inout Deck) -> Void) {
-        guard let index = decks.firstIndex(where: { $0.id == id }) else { return }
-        let before = decks[index]
-        var after = before
-        change(&after)
-        guard after != before else { return }
-        after.updatedAt = .now
-        decks[index] = after
-        persist(after)
-        undo?.registerUndo(withTarget: self) { model in
-            MainActor.assumeIsolated {
-                model.update(id, undo: undo) { $0 = .restoring(before, undoing: after, from: $0) }
-            }
-        }
+        library.update(id, undo: undo, change)
     }
 
-    private func remove(_ deck: Deck) throws {
-        try storage.trash(deck)
-        decks.removeAll { $0.id == deck.id }
-        if selection == .deck(deck.id) { selection = decks.first.map { .deck($0.id) } }
-    }
-
-    /// Porta in locale il risultato della sincronizzazione, saltando i mazzi cambiati nel frattempo.
-    func apply(_ plan: SyncPlan, snapshot: [UUID: Date]) throws {
-        let local = Dictionary(decks.map { ($0.id, $0.updatedAt) }, uniquingKeysWith: { first, _ in first })
-        for deck in plan.downloadsToApply(local: local, snapshot: snapshot, deletions: deletions) {
-            if let old = self.deck(deck.id) { try storage.backup(old, ifReplacedBy: deck) }
-            try storage.save(deck)
-            if let i = decks.firstIndex(where: { $0.id == deck.id }) { decks[i] = deck } else { decks.append(deck) }
-        }
-        for id in plan.removalsToApply(local: local, snapshot: snapshot) {
-            if let deck = deck(id) { try remove(deck) }
-        }
-        if selection == nil { selection = decks.first.map { .deck($0.id) } }
-    }
-
-    func forget(deletions done: [UUID: Date]) {
-        for (id, date) in done where deletions[id] == date { deletions[id] = nil }
-        saveDeletions()
-    }
-
-    private func saveDeletions() {
-        do {
-            try FileManager.default.createDirectory(at: dataFolder, withIntermediateDirectories: true)
-            try JSONEncoder().encode(deletions).write(to: deletionsFile, options: .atomic)
-        } catch {
-            errorMessage = "Salvataggio non riuscito: \(error.localizedDescription)"
-        }
-    }
-
-    private func persist(_ deck: Deck) {
-        defer { scheduleSync() }
-        do { try storage.save(deck) } catch {
-            errorMessage = "Salvataggio non riuscito: \(error.localizedDescription)"
-        }
+    /// Dopo un'eliminazione (anche arrivata da un altro dispositivo) la selezione passa a un mazzo che c'è.
+    func fixSelection() {
+        if case .deck(let id) = selection, deck(id) != nil { return }
+        if selection == .analytics { return }
+        selection = decks.first.map { .deck($0.id) }
     }
 
     // MARK: Esportazione

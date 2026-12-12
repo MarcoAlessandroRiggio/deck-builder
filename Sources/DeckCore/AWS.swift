@@ -76,6 +76,11 @@ public struct DeckTable: Sendable {
     public var credentials: AWSCredentials
     public var region: String
     public var table: String
+    /// Si sostituisce nei test.
+    var transport: @Sendable (URLRequest) async throws -> (Data, Int) = { request in
+        let (data, response) = try await URLSession.shared.data(for: request)
+        return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+    }
 
     public init(credentials: AWSCredentials, region: String = "eu-central-1", table: String = "deckbuilder-decks") {
         self.credentials = credentials
@@ -156,8 +161,7 @@ public struct DeckTable: Sendable {
         request.timeoutInterval = 20
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         AWSSigner.sign(&request, credentials: credentials, region: region, service: service)
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let (data, status) = try await transport(request)
         guard status == 200 else {
             // DynamoDB risponde {"__type": "…#Codice", "message": "…"}; STS {"Error": {"Code", "Message"}}.
             let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]

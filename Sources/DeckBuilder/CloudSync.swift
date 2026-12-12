@@ -131,16 +131,8 @@ extension AppModel {
 
         do {
             let table = DeckTable(credentials: try await currentCredentials())
-            let remote = try await table.items(in: RemoteDeck.partition(user: user))
-                + table.items(in: RemoteDeck.sharedPartition)
-            // Fotografia presa dopo la lettura: quello che cambia da qui in poi resta com'è.
-            let snapshot = Dictionary(decks.map { ($0.id, $0.updatedAt) }, uniquingKeysWith: { first, _ in first })
-            let deleted = deletions
-            let plan = try SyncPlan(
-                local: decks, deletions: deleted, remote: remote, ignored: unreadableDecks, user: user)
-            for item in plan.uploads { try await table.put(item) }
-            try apply(plan, snapshot: snapshot)
-            forget(deletions: deleted)
+            try await library.sync(table: table, user: user)
+            fixSelection()
             lastSync = .now
             cloudError = nil
             needsLogin = false
@@ -164,6 +156,12 @@ struct SyncStatus: View {
                 if model.isCloudSyncing {
                     ProgressView().controlSize(.small)
                     Text("Sincronizzo…")
+                } else if model.needsLogin {
+                    // Senza accesso non si sincronizza più: va detto chiaramente, con la via per rimediare.
+                    SettingsLink {
+                        Label("Sessione scaduta: accedi di nuovo", systemImage: "exclamationmark.triangle.fill")
+                    }
+                    .foregroundStyle(.orange)
                 } else if let error = model.cloudError {
                     Label("Non sincronizzato", systemImage: "exclamationmark.icloud").help(error)
                 } else if let date = model.lastSync {

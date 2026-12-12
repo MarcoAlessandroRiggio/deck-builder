@@ -155,3 +155,71 @@ private func folder() -> URL {
     #expect(dates.count == DeckStorage.backupsPerDeck)
     #expect(dates.first == 12 && dates.last == 3)
 }
+
+/// Una tabella finta: risponde alle letture con gli elementi dati e conta le scritture.
+private actor FakeTable {
+    var items: [RemoteDeck]
+    private(set) var puts = 0
+    init(_ items: [RemoteDeck]) { self.items = items }
+
+    func answer(_ request: URLRequest) throws -> (Data, Int) {
+        let body = try #require(request.httpBody)
+        let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        guard let values = json["ExpressionAttributeValues"] as? [String: [String: String]],
+            let partition = values[":pk"]?["S"]
+        else {
+            puts += 1
+            return (Data("{}".utf8), 200)
+        }
+        let page = items.filter { $0.partition == partition }.map { item in
+            var attributes = ["pk": ["S": item.partition], "sk": ["S": item.id.uuidString], "ver": ["N": "\(item.version)"]]
+            if let body = item.body { attributes["body"] = ["S": body] }
+            return attributes
+        }
+        return (try JSONSerialization.data(withJSONObject: ["Items": page]), 200)
+    }
+}
+
+private func table(_ fake: FakeTable) -> DeckTable {
+    var table = DeckTable(credentials: AWSCredentials(accessKeyID: "test", secretAccessKey: "test"))
+    table.transport = { try await fake.answer($0) }
+    return table
+}
+
+@MainActor @Test func syncKeepsACopyOfTheVersionItReplaces() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let library = DeckLibrary(folder: root)
+    let local = Deck(name: "Sul Mac")
+    library.insert(local)
+
+    var newer = try #require(library.deck(local.id))
+    newer.name = "Da iPhone"
+    newer.updatedAt = newer.updatedAt.addingTimeInterval(60)
+    let fake = FakeTable([try RemoteDeck(deck: newer, partition: RemoteDeck.partition(user: "io"))])
+    try await library.sync(table: table(fake), user: "io")
+
+    #expect(library.deck(local.id)?.name == "Da iPhone")
+    #expect(library.backups().map(\.deck.name) == ["Sul Mac"])
+    #expect(await fake.puts == 0)
+}
+
+@MainActor @Test func syncUploadsNewDecksAndRemovesDeletedOnes() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let library = DeckLibrary(folder: root)
+    let kept = Deck(name: "Nuovo")
+    let gone = Deck(name: "Eliminato altrove")
+    library.insert(kept)
+    library.insert(gone)
+
+    let version = RemoteDeck.version(of: Date.now.addingTimeInterval(60))
+    let fake = FakeTable([
+        RemoteDeck(partition: RemoteDeck.partition(user: "io"), id: gone.id, version: version, body: nil)
+    ])
+    try await library.sync(table: table(fake), user: "io")
+
+    #expect(library.decks.map(\.id) == [kept.id])
+    #expect(library.backups().first?.deck.id == gone.id)
+    #expect(await fake.puts == 1)
+}

@@ -2,8 +2,7 @@ import Foundation
 import Observation
 
 /// L'insieme dei mazzi di un'installazione: li legge e li salva (un file per mazzo), ricorda quelli eliminati
-/// e li allinea con la tabella. L'app per iPhone lo usa così com'è; l'app Mac ha ancora la sua copia in
-/// `AppModel`, con la stessa logica.
+/// e li allinea con la tabella. Lo usano sia l'app Mac sia quella per iPhone.
 @MainActor @Observable
 public final class DeckLibrary {
     public private(set) var decks: [Deck] = []
@@ -85,6 +84,17 @@ public final class DeckLibrary {
             try FileManager.default.removeItem(at: storage.url(for: deck.id))
         }
         decks.removeAll { $0.id == deck.id }
+    }
+
+    // MARK: Copie di riserva
+
+    /// Versioni precedenti e mazzi eliminati, dalla più recente.
+    public func backups() -> [DeckBackup] { storage.backups() }
+
+    public func recover(_ backup: DeckBackup) -> Deck {
+        let deck = backup.recovered()
+        insert(deck)
+        return deck
     }
 
     // MARK: Sincronizzazione
