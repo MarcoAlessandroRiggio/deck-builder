@@ -10,12 +10,22 @@ struct ThresholdOddsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var requirement = ThresholdRequirement()
     @State private var sites = 3
+    @State private var mulligan = 0
+    /// La tabella si calcola fuori dal thread principale: con il mulligan può volerci un attimo.
+    @State private var table: ThresholdTable?
 
     var body: some View {
         NavigationStack {
             Group {
                 if let deck = model.library.deck(deckID) {
                     form(deck)
+                        .task(id: TableKey(deck: deck, cards: model.catalog.cards.count, mulligan: mulligan)) {
+                            let (catalog, mulligan) = (model.catalog, mulligan)
+                            let computed = await Task.detached(priority: .userInitiated) {
+                                ThresholdTable(deck: deck, catalog: catalog, mulligan: mulligan)
+                            }.value
+                            if !Task.isCancelled { table = computed }
+                        }
                 } else {
                     ContentUnavailableView("Mazzo non trovato", systemImage: "questionmark.folder")
                 }
@@ -28,13 +38,22 @@ struct ThresholdOddsView: View {
         }
     }
 
+    private struct TableKey: Hashable {
+        var deck: Deck
+        var cards: Int
+        var mulligan: Int
+    }
+
     private func form(_ deck: Deck) -> some View {
         let catalog = model.catalog
         let profile = AtlasProfile(deck: deck, catalog: catalog)
         let cards = ThresholdOdds.spellbookCards(in: deck, catalog: catalog)
         let inPlay = ThresholdOdds.sitesInPlay(sites, for: profile)
-        let odds = ThresholdOdds.probability(of: requirement, sites: inPlay, in: profile)
+        let byMulligan = ThresholdOdds.probabilities(
+            of: requirement, sites: inPlay, in: profile, mulligans: Array(0...ThresholdOdds.maxMulligan))
+        let odds = byMulligan[mulligan]
         let percent = odds.formatted(.percent.precision(.fractionLength(1)))
+        let textSites = ThresholdOdds.textSites(in: deck, catalog: catalog).map(\.name)
 
         return Form {
             Section {
@@ -45,13 +64,24 @@ struct ThresholdOddsView: View {
                 }
                 .accessibilityElement(children: .combine)
                 Stepper("Siti in gioco: \(inPlay)", value: $sites, in: ThresholdOdds.siteRange(for: profile))
+                Picker("Mulligan", selection: $mulligan) {
+                    ForEach(0...ThresholdOdds.maxMulligan, id: \.self) { count in
+                        Text(count == 0 ? "No" : ThresholdOdds.mulliganLabel(count)).tag(count)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityLabel("Siti cambiati al mulligan")
+                ForEach(1...ThresholdOdds.maxMulligan, id: \.self) { count in
+                    LabeledContent("Mulligan di \(ThresholdOdds.mulliganLabel(count))",
+                                   value: byMulligan[count].formatted(.percent.precision(.fractionLength(1))))
+                        .font(.footnote).foregroundStyle(count == mulligan ? .primary : .secondary)
+                }
                 if let range = ThresholdOdds.chartRange(for: profile) {
-                    Chart(Array(range), id: \.self) { count in
-                        BarMark(
-                            x: .value("Siti", "\(count)"),
-                            y: .value("Probabilità",
-                                      ThresholdOdds.probability(of: requirement, sites: count, in: profile)))
-                        .foregroundStyle(count == inPlay ? Color.accentColor : Color.accentColor.opacity(0.45))
+                    let values = ThresholdOdds.probabilities(
+                        of: requirement, sites: Array(range), in: profile, mulligan: mulligan)
+                    Chart(Array(zip(range, values)), id: \.0) { count, value in
+                        BarMark(x: .value("Siti", "\(count)"), y: .value("Probabilità", value))
+                            .foregroundStyle(count == inPlay ? Color.accentColor : Color.accentColor.opacity(0.45))
                     }
                     .chartYScale(domain: 0...1)
                     .chartYAxis {
@@ -63,8 +93,7 @@ struct ThresholdOddsView: View {
                     .frame(height: 140)
                 }
             } footer: {
-                Text("La mano iniziale ha \(ThresholdOdds.openingSites) siti; poi ogni sito pescato va in gioco. "
-                    + "Il testo delle carte e le altre fonti di soglia non sono considerati.")
+                Text(ThresholdOdds.modelSummary(textSites: textSites))
             }
 
             Section("Requisito") {
@@ -91,12 +120,18 @@ struct ThresholdOddsView: View {
             }
 
             Section {
-                ThresholdTableView(table: ThresholdTable(deck: deck, catalog: catalog)) { requirement = $0 }
-                    .listRowInsets(EdgeInsets())
+                if let table, table.mulligan == mulligan {
+                    ThresholdTableView(table: table) { requirement = $0 }
+                        .listRowInsets(EdgeInsets())
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
             } header: {
                 Text("Probabilità per soglia")
             } footer: {
-                Text("Una colonna per numero di siti in gioco. Tocca una soglia per usarla nel calcolatore.")
+                Text("Una colonna per numero di siti in gioco"
+                    + (mulligan > 0 ? ", con il mulligan di \(ThresholdOdds.mulliganLabel(mulligan))" : "")
+                    + ". Tocca una soglia per usarla nel calcolatore.")
             }
         }
     }

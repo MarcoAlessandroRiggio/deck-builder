@@ -12,6 +12,14 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 ## Non rilasciato
 
 ### Aggiunto
+- Probabilità di soglia (Mac e iPhone): selettore *Mulligan* (nessuno, 1, 2 o 3 siti). Si cambiano al più quei siti
+  della mano iniziale, solo quelli che non servono per la soglia; vale per calcolatore, grafico e tabella, e sotto la
+  percentuale c'è il confronto fra i quattro valori.
+- Probabilità di soglia (Mac e iPhone): Valley of Delight conta come l'elemento che serve, Mirror Realm come una copia
+  del sito migliore in gioco (nulla con soli siti incolori). La nota sotto il calcolatore elenca quelli del mazzo.
+
+### Cambiato
+- Probabilità di soglia (Mac e iPhone): la tabella si calcola fuori dal thread principale e ogni soglia una volta sola.
 - Sviluppo: `INITIATIVE.md` (iniziative in corso, follow-up e domande aperte) e questo `CHANGELOG.md`.
 
 ## 0.1.22 — 2026-12-12
