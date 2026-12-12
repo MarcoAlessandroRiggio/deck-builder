@@ -19,7 +19,7 @@ struct DeckGalleryView: View {
             } description: {
                 Text("Aggiungi le prime carte.")
             } actions: {
-                Button("Aggiungi carte") { model.sheet = .addCards }.buttonStyle(.borderedProminent)
+                Button("Aggiungi carte") { model.startAdding() }.buttonStyle(.borderedProminent)
             }
         } else {
             GeometryReader { geometry in

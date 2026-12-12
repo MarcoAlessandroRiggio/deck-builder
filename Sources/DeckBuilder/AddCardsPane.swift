@@ -1,13 +1,13 @@
 import DeckCore
 import SwiftUI
 
-/// Popup per aggiungere carte: ricerca, anteprime e quantità sotto ogni carta.
-struct CardSearchSheet: View {
+/// Aggiunta di carte dentro la finestra del mazzo: ricerca e anteprime a sinistra, il mazzo a destra
+/// (`DeckSidePane`), così si vede sempre cosa c'è già.
+struct AddCardsPane: View {
     let deckID: UUID
-    /// Quello della finestra principale, così ⌘Z annulla anche dopo la chiusura del popup.
+    /// Quello della finestra principale.
     let undo: UndoManager?
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @State private var filter = CardFilter()
     @State private var destination = Destination.deck
     @FocusState private var searching: Bool
@@ -36,8 +36,8 @@ struct CardSearchSheet: View {
                     .frame(maxHeight: .infinity)
             } else {
                 ScrollView {
-                    // Cinque carte per riga.
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 5), spacing: 20) {
+                    // Quante colonne stanno: la larghezza dipende dalla finestra.
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 16)], spacing: 20) {
                         ForEach(results) { card in cell(card) }
                     }
                     .padding(16)
@@ -48,8 +48,6 @@ struct CardSearchSheet: View {
             Divider()
             footer(count: results.count)
         }
-        // Sta nella larghezza minima della finestra principale (1100).
-        .frame(width: 1060, height: 640)
         .onAppear { searching = true }
     }
 
@@ -100,7 +98,7 @@ struct CardSearchSheet: View {
         return VStack(spacing: 8) {
             CardImage(card: card, maxPixels: 420)
                 // Altezza fissa: i siti sono orizzontali e i bottoni devono restare allineati.
-                .frame(height: 250)
+                .frame(height: 220)
                 .help(card.name)
             Text(card.name).font(.callout).lineLimit(1)
             if copies == 0, full {
@@ -131,13 +129,6 @@ struct CardSearchSheet: View {
         HStack {
             Text("\(count) carte").foregroundStyle(.secondary)
             Spacer()
-            if let deck = model.deck(deckID) {
-                Text("Spellbook \(deck.total(in: .spellbook)) · Atlas \(deck.total(in: .atlas)) · Collection \(deck.total(in: .collection))")
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-            // Esc chiude; Invio resta alla ricerca.
-            Button("Fine") { dismiss() }.keyboardShortcut(.cancelAction)
         }
         .padding(12)
     }
@@ -174,9 +165,82 @@ struct CardSearchSheet: View {
     private func adjust(_ card: Card, by delta: Int) {
         let zone = destination.zone(for: card)
         model.hoverSlug = card.slug
+        if delta > 0 { model.lastAdded = card.slug }
         model.update(deckID, undo: undo) { deck in
             // Vale anche per l'Invio dalla ricerca.
             deck.searchAdjust(card, in: zone, by: delta)
         }
+    }
+}
+
+/// Il mazzo in forma compatta, a destra della ricerca: zone, totali e copie con − / +.
+struct DeckSidePane: View {
+    let deckID: UUID
+    let undo: UndoManager?
+    @Environment(AppModel.self) private var model
+
+    private static let zones: [Zone] = [.avatar, .spellbook, .atlas, .collection, .maybeboard]
+
+    var body: some View {
+        if let deck = model.deck(deckID) {
+            ScrollViewReader { proxy in
+                List {
+                    ForEach(Self.zones) { zone in
+                        let groups = deck.groups(in: [zone], by: .zone, catalog: model.catalog)
+                        let items = groups.flatMap(\.items)
+                        if zone != .avatar || !items.isEmpty {
+                            Section {
+                                ForEach(items) { item in row(item, deck: deck) }
+                                if items.isEmpty {
+                                    Text("Vuoto").foregroundStyle(.secondary)
+                                }
+                            } header: {
+                                HStack {
+                                    Text(zone.label)
+                                    Spacer()
+                                    Text(zone == .collection
+                                        ? "\(deck.total(in: zone))/\(DeckRules.maximumCollection)"
+                                        : "\(deck.total(in: zone))")
+                                        .monospacedDigit()
+                                }
+                            }
+                        }
+                    }
+                }
+                .onChange(of: model.lastAdded) {
+                    guard let slug = model.lastAdded,
+                        let entry = deck.entries.first(where: { $0.card == slug })
+                    else { return }
+                    withAnimation { proxy.scrollTo(entry.id, anchor: .center) }
+                }
+            }
+            .accessibilityLabel("Carte del mazzo")
+        }
+    }
+
+    private func row(_ item: DeckGroup.Item, deck: Deck) -> some View {
+        let entry = item.entry
+        let full = item.card.map { deck.room(for: $0, in: entry.zone) == 0 } ?? false
+        let latest = model.lastAdded == entry.card
+        return HStack(spacing: 6) {
+            Text("\(entry.count)").monospacedDigit().frame(width: 18, alignment: .trailing)
+            Text(item.name).lineLimit(1)
+            Spacer(minLength: 4)
+            if entry.zone != .avatar {
+                Button("Togli una copia di \(item.name)", systemImage: "minus") { change(entry, by: -1) }
+                Button("Aggiungi una copia di \(item.name)", systemImage: "plus") { change(entry, by: 1) }
+                    .disabled(full)
+            }
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.borderless)
+        .listRowBackground(latest ? Color.green.opacity(0.18) : nil)
+        .id(entry.id)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func change(_ entry: DeckEntry, by delta: Int) {
+        if delta > 0 { model.lastAdded = entry.card }
+        model.update(deckID, undo: undo) { $0.adjust(entry.card, in: entry.zone, by: delta) }
     }
 }

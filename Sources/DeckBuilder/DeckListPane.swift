@@ -31,7 +31,7 @@ struct DeckListPane: View {
                 } description: {
                     Text("Aggiungi le prime carte.")
                 } actions: {
-                    Button("Aggiungi carte") { model.sheet = .addCards }.buttonStyle(.borderedProminent)
+                    Button("Aggiungi carte") { model.startAdding() }.buttonStyle(.borderedProminent)
                 }
             } else {
                 // Tre colonne: Spellbook, Atlas, e Collection sopra Maybeboard. Se lo Spellbook non sta

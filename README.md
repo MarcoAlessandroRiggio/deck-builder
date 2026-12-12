@@ -58,7 +58,7 @@ L’app è firmata con un certificato Apple gratuito, ma non notarizzata: dopo g
 
 ## Uso
 
-- **Aggiungere carte:** il bottone “Aggiungi carte” (⌘F) apre la ricerca con le anteprime. Sotto ogni carta aggiungi e regoli le copie, verso il mazzo, la Collection o il Maybeboard; Invio aggiunge il primo risultato.
+- **Aggiungere carte:** il bottone “Aggiungi carte” (⌘F) mostra la ricerca con le anteprime e, a destra, il mazzo sempre visibile (la carta appena aggiunta è evidenziata); “Fine” o Esc tornano al mazzo. Sotto ogni carta aggiungi e regoli le copie, verso il mazzo, la Collection o il Maybeboard; Invio aggiunge il primo risultato.
 - **Mazzi:** nella barra laterale sono divisi per Avatar, in ordine alfabetico; quelli senza Avatar stanno in fondo. Ogni gruppo si può chiudere.
 - **Copie:** l’editor non va oltre il limite della rarità (Ordinary 4, Exceptional 3, Elite 2, Unique 1), contando insieme mazzo e Collection; il Maybeboard è libero. Fanno eccezione le carte il cui testo lo permette. Le liste importate restano come sono, e Analytics segnala gli eccessi.
 - **Tag:** seleziona una o più carte, clic destro ▸ Tag. Raggruppando per tag puoi trascinare una carta sull'intestazione.

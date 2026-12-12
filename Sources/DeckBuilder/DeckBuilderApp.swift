@@ -41,7 +41,7 @@ struct DeckBuilderApp: App {
             }
             CommandMenu("Mazzo") {
                 Group {
-                    Button("Aggiungi carte…") { model.sheet = .addCards }
+                    Button("Aggiungi carte…") { model.startAdding() }
                         .keyboardShortcut("f")
                     Button("Copia lista") { model.copySelectedList() }
                         .keyboardShortcut("c", modifiers: [.command, .shift])

@@ -9,7 +9,7 @@ enum SidebarItem: Hashable {
 }
 
 enum ActiveSheet: String, Identifiable {
-    case addCards, importList, importPSO, publish, sampleHand
+    case importList, importPSO, publish, sampleHand
     var id: String { rawValue }
 }
 
@@ -23,8 +23,15 @@ final class AppModel {
     var errorMessage: String?
     var selection: SidebarItem? {
         // Analytics parte dall'ultimo mazzo aperto; dal menu si può poi scegliere un altro.
-        didSet { if case .deck(let id) = selection { analyticsDeckID = id } }
+        didSet {
+            if case .deck(let id) = selection { analyticsDeckID = id }
+            if selection != oldValue { isAdding = false }
+        }
     }
+    /// Si stanno aggiungendo carte al mazzo aperto: l'editor mostra la ricerca e il mazzo a destra.
+    var isAdding = false
+    /// Ultima carta aggiunta, evidenziata nell'elenco del mazzo.
+    var lastAdded: String?
     var sheet: ActiveSheet?
     /// Mazzo scelto nella sezione Analytics.
     var analyticsDeckID: UUID?
@@ -161,6 +168,12 @@ final class AppModel {
     }
 
     func deck(_ id: UUID) -> Deck? { decks.first { $0.id == id } }
+
+    func startAdding() {
+        guard selectedDeck != nil else { return }
+        lastAdded = nil
+        isAdding = true
+    }
 
     func newDeck() { insert(Deck(name: "Nuovo mazzo")) }
 

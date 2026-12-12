@@ -30,8 +30,6 @@ struct ContentView: View {
         }
         .sheet(item: $model.sheet) { sheet in
             switch sheet {
-            case .addCards:
-                if let deck = model.selectedDeck { CardSearchSheet(deckID: deck.id, undo: undoManager) }
             case .importList: ImportSheet()
             case .importPSO: PSOImportSheet()
             case .publish: PublishSheet(undo: undoManager)

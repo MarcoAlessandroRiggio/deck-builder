@@ -126,7 +126,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 `AppModel.swift` è lo stato dell'app (`@MainActor @Observable`): mazzi, selezione, cartelle, sync. Ogni modifica a
 un mazzo passa da `AppModel.update(_:undo:_:)`, che salva, registra l'annullamento e avvia la sincronizzazione.
 `DeckBuilderApp` (ingresso e menu), `ContentView` (barra laterale), `DeckEditorView`, `AnalyticsView`, `InspectorPane` (anteprima), `CardViews`, `ElementIcon`, `FlowLayout` (componenti), `DeckListPane` (elenco a tre colonne), `DeckGalleryView`
-(immagini), `CardSearchSheet`, `Sheets` (import, pubblicazione, mano di prova, impostazioni), `CloudSync`
+(immagini), `AddCardsPane` (ricerca e, a destra, `DeckSidePane`: l'aggiunta di carte avviene dentro la finestra del mazzo, non in un foglio), `Sheets` (import, pubblicazione, mano di prova, impostazioni), `CloudSync`
 (sincronizzazione e Portachiavi), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone),
 `ThresholdOddsView` (probabilità di soglia, dentro Analytics).
 
