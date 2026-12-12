@@ -118,7 +118,6 @@ private struct PlayerHalf: View {
 
     private var mana: some View {
         HStack(spacing: 0) {
-            Image(systemName: "drop.fill").foregroundStyle(.cyan).accessibilityHidden(true)
             stepButton("Togli 1 mana", symbol: "minus") { player.adjustMana(by: -1) }
                 .disabled(player.manaAvailable == 0)
             Text("\(player.manaAvailable)/\(player.manaTotal)")
