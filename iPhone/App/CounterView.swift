@@ -77,9 +77,10 @@ private struct PlayerHalf: View {
         ZStack {
             HStack(spacing: 0) {
                 lifeButton("Togli 1 vita", symbol: "minus", delta: -1, alignment: .leading)
+                    .disabled(player.isAtDeathsDoor)
                 lifeButton("Aggiungi 1 vita", symbol: "plus", delta: 1, alignment: .trailing)
+                    .disabled(!player.canGainLife)
             }
-            .disabled(player.isAtDeathsDoor)
             VStack(spacing: 0) {
                 if player.isAtDeathsDoor {
                     Image(systemName: "heart.slash.fill").font(.system(size: 44)).foregroundStyle(.red)
