@@ -137,6 +137,30 @@ public struct LifeCounter: Codable, Equatable, Sendable {
         players = [PlayerCounter(), PlayerCounter()]
     }
 
+    /// Una riga dello storico unico: il giocatore (indice in `players`) e la sua riga.
+    public struct HistoryLine: Equatable, Sendable, Identifiable {
+        public var player: Int
+        public var line: PlayerCounter.HistoryLine
+        public var id: UUID { line.id }
+    }
+
+    /// Le voci di entrambi i giocatori, dalla più recente. A parità di ora, l'ordine in cui sono avvenute per ogni
+    /// giocatore resta quello del suo storico.
+    public var historyNewestFirst: [HistoryLine] {
+        let all = players.indices.flatMap { index in
+            players[index].historyNewestFirst.enumerated().map { (offset, line) in
+                (line: HistoryLine(player: index, line: line), offset: offset)
+            }
+        }
+        return all.sorted { a, b in
+            let (da, db) = (a.line.line.event.date, b.line.line.event.date)
+            if da != db { return da > db }
+            if a.line.player != b.line.player { return a.line.player < b.line.player }
+            return a.offset < b.offset
+        }
+        .map(\.line)
+    }
+
     public mutating func newGame() {
         self = LifeCounter()
     }

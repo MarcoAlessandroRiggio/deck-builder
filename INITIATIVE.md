@@ -36,3 +36,5 @@ Dall'iniziativa *Analytics: siti con soglia dal testo e mulligan*:
 
 - *Analytics: siti con soglia dal testo e mulligan*: vedi `CHANGELOG.md`, 0.1.27.
 - *Contatore di vita e mana (iPhone)*: verificato sul telefono; vedi `CHANGELOG.md`, 0.1.33.
+- *Contatore: storico unico in un foglio, nomi «Io» e «Te» (iPhone)*: verificato sul telefono; vedi
+  `CHANGELOG.md`, *Non rilasciato*.

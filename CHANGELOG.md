@@ -11,6 +11,13 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ## Non rilasciato
 
+### Cambiato
+- Contatore di vita (iPhone): lo storico non sta più nelle due metà ma si apre con il pulsante *Storico*; è unico
+  per i due giocatori, dal più recente, con l'ora di ogni cambiamento. I giocatori si chiamano «Io» (in basso) e
+  «Te» (in alto), e il nome compare in ogni metà.
+
+## 0.1.35 — 2026-12-12
+
 ### Corretto
 - Contatore di vita (iPhone): la vita non supera più 20, il massimo; a 20 il `+` è disattivato.
 
