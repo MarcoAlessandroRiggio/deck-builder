@@ -6,7 +6,8 @@ import UniformTypeIdentifiers
 /// Rilascio di una carta direttamente su una zona: una copia, oppure tutte tenendo premuto ⌘.
 /// Il testo trascinato è `DeckEntry.id`.
 private struct ZoneDropModifier: ViewModifier {
-    let zone: Zone
+    /// La zona di arrivo per la voce trascinata; nil se lì non può andare.
+    let zone: @MainActor (String) -> Zone?
     let deck: Deck
     @Environment(AppModel.self) private var model
     @Environment(\.undoManager) private var undoManager
@@ -25,9 +26,11 @@ private struct ZoneDropModifier: ViewModifier {
             }
             .onDrop(of: [.plainText], delegate: ZoneDropDelegate(
                 accepts: {
-                    model.draggingEntry.map { deck.canDrag($0, to: zone, catalog: model.catalog) } ?? false
+                    guard let entryID = model.draggingEntry, let zone = zone(entryID) else { return false }
+                    return deck.canDrag(entryID, to: zone, catalog: model.catalog)
                 },
                 move: { entryID, copies in
+                    guard let zone = zone(entryID) else { return }
                     model.update(deck.id, undo: undoManager) { deck in
                         deck.drag(entryID, to: zone, catalog: model.catalog, copies: copies)
                     }
@@ -69,5 +72,12 @@ private struct ZoneDropDelegate: DropDelegate {
 }
 
 extension View {
-    func zoneDrop(_ zone: Zone, deck: Deck) -> some View { modifier(ZoneDropModifier(zone: zone, deck: deck)) }
+    func zoneDrop(_ zone: Zone, deck: Deck) -> some View {
+        modifier(ZoneDropModifier(zone: { _ in zone }, deck: deck))
+    }
+
+    /// Quando la zona dipende dalla carta (il «Mazzo»: Spellbook o Atlas).
+    func zoneDrop(_ zone: @escaping @MainActor (String) -> Zone?, deck: Deck) -> some View {
+        modifier(ZoneDropModifier(zone: zone, deck: deck))
+    }
 }

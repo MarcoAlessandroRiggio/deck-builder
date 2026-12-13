@@ -306,3 +306,15 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
     #expect(catalog.search(filter).map(\.name) == ["Minion 8 8"])
     #expect(!filter.isEmpty)
 }
+
+@Test func droppingOnTheDeckPicksTheNaturalZone() {
+    let catalog = CardCatalog(cards: [avatar, bolt, tower])
+    var deck = Deck(name: "x")
+    deck.adjust(bolt.slug, in: .maybeboard, by: 1)
+    deck.adjust(tower.slug, in: .collection, by: 1)
+    deck.adjust(avatar.slug, in: .maybeboard, by: 1)
+    #expect(deck.mainZone(forEntry: "maybeboard/\(bolt.slug)", catalog: catalog) == .spellbook)
+    #expect(deck.mainZone(forEntry: "collection/\(tower.slug)", catalog: catalog) == .atlas)
+    #expect(deck.mainZone(forEntry: "maybeboard/\(avatar.slug)", catalog: catalog) == nil)
+    #expect(deck.mainZone(forEntry: "spellbook/assente", catalog: catalog) == nil)
+}

@@ -178,6 +178,14 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
             || catalog[entry.card].map({ Zone.natural(for: $0) == zone }) == true
     }
 
+    /// La zona del mazzo (Spellbook o Atlas) in cui finisce la voce, per chi la rilascia sul «Mazzo» senza
+    /// distinguere le due; nil per l'Avatar e per le carte sconosciute.
+    public func mainZone(forEntry entryID: String, catalog: CardCatalog) -> Zone? {
+        guard let entry = entries.first(where: { $0.id == entryID }), let card = catalog[entry.card] else { return nil }
+        let zone = Zone.natural(for: card)
+        return zone == .avatar ? nil : zone
+    }
+
     /// Sposta per trascinamento. Senza `copies` si spostano tutte.
     /// Restituisce false se lo spostamento non è possibile.
     @discardableResult

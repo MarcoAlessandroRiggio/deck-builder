@@ -13,6 +13,8 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ### Aggiunto
 - Filtro *Forza* dei minion nella ricerca delle carte (attacco o difesa), su Mac e iPhone.
+- In *Aggiungi carte* (Mac) le carte si trascinano fra mazzo, Collection e Maybeboard nella colonna a destra, o si
+  spostano con il tasto destro.
 
 ## 0.1.38 — 2026-12-13
 

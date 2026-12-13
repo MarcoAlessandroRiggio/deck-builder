@@ -182,45 +182,59 @@ struct AddCardsPane: View {
     }
 }
 
-/// Il mazzo in forma compatta, a destra della ricerca: zone, totali e copie con − / +.
+/// Il mazzo in forma compatta, a destra della ricerca: zone, totali e copie con − / +. Le carte si
+/// trascinano fra il mazzo, la Collection e il Maybeboard (una copia; con ⌘ tutte).
 struct DeckSidePane: View {
     let deckID: UUID
     let undo: UndoManager?
     @Environment(AppModel.self) private var model
 
-    private static let zones: [Zone] = [.avatar, .spellbook, .atlas, .collection, .maybeboard]
-
     var body: some View {
         if let deck = model.deck(deckID) {
             ScrollViewReader { proxy in
-                List {
-                    ForEach(Self.zones) { zone in
-                        let groups = deck.groups(in: [zone], by: .zone, catalog: model.catalog)
-                        let items = groups.flatMap(\.items)
-                        if zone != .avatar || !items.isEmpty {
-                            Section {
-                                ForEach(items) { item in row(item, deck: deck) }
-                                if items.isEmpty {
-                                    Text("Vuoto").foregroundStyle(.secondary)
-                                }
-                            } header: {
-                                HStack {
-                                    Text(zone.label)
-                                    Spacer()
-                                    Text(zone == .collection
-                                        ? "\(deck.total(in: zone))/\(DeckRules.maximumCollection)"
-                                        : "\(deck.total(in: zone))")
-                                        .monospacedDigit()
-                                }
-                            }
-                        }
-                    }
+                // Tre riquadri, ciascuno bersaglio per intero: si ridimensionano trascinando le linee.
+                VSplitView {
+                    block([.avatar, .spellbook, .atlas], deck: deck)
+                        .zoneDrop({ deck.mainZone(forEntry: $0, catalog: model.catalog) }, deck: deck)
+                        .frame(minHeight: 160, idealHeight: 420, maxHeight: .infinity)
+                    block([.collection], deck: deck)
+                        .zoneDrop(.collection, deck: deck)
+                        .frame(minHeight: 80, idealHeight: 140, maxHeight: .infinity)
+                    block([.maybeboard], deck: deck)
+                        .zoneDrop(.maybeboard, deck: deck)
+                        .frame(minHeight: 80, idealHeight: 140, maxHeight: .infinity)
                 }
                 .onChange(of: model.additions) {
                     if let id = model.lastAdded { withAnimation { proxy.scrollTo(id, anchor: .center) } }
                 }
             }
+            .accessibilityElement(children: .contain)
             .accessibilityLabel("Carte del mazzo")
+        }
+    }
+
+    private func block(_ zones: [Zone], deck: Deck) -> some View {
+        List {
+            ForEach(zones) { zone in
+                let items = deck.groups(in: [zone], by: .zone, catalog: model.catalog).flatMap(\.items)
+                if zone != .avatar || !items.isEmpty {
+                    Section {
+                        ForEach(items) { item in row(item, deck: deck) }
+                        if items.isEmpty {
+                            Text("Trascina qui").foregroundStyle(.secondary)
+                        }
+                    } header: {
+                        HStack {
+                            Text(zone.label)
+                            Spacer()
+                            Text(zone == .collection
+                                ? "\(deck.total(in: zone))/\(DeckRules.maximumCollection)"
+                                : "\(deck.total(in: zone))")
+                                .monospacedDigit()
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -240,8 +254,26 @@ struct DeckSidePane: View {
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.borderless)
+        .contentShape(.rect)
         .listRowBackground(latest ? Color.green.opacity(0.18) : nil)
         .id(entry.id)
+        .itemProvider {
+            model.draggingEntry = entry.id
+            model.draggingTag = nil
+            return NSItemProvider(object: entry.id as NSString)
+        }
+        // La stessa cosa senza trascinare.
+        .contextMenu {
+            if entry.zone != .avatar {
+                Menu("Sposta in") {
+                    ForEach(Zone.allowed(forAll: [item.card]).filter { $0 != entry.zone && $0 != .avatar }) { zone in
+                        Button(zone.label) {
+                            model.update(deckID, undo: undo) { $0.move(entry, to: zone, catalog: model.catalog) }
+                        }
+                    }
+                }
+            }
+        }
         .accessibilityElement(children: .contain)
     }
 
