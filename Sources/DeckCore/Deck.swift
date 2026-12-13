@@ -57,6 +57,8 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
     public var shared: Bool?
     /// Account PSO (id Discord) -> mazzo collegato là; assente se non ce ne sono.
     public var pso: [String: PSOLink]?
+    /// Cartella scelta dall'utente, mostrata dentro il gruppo dell'Avatar; assente se il mazzo è fuori.
+    public var folder: String?
 
     public init(name: String) {
         id = UUID()
@@ -67,6 +69,12 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         cardTags = [:]
         published = [:]
         updatedAt = .now
+    }
+
+    /// Mette il mazzo in una cartella; un nome vuoto (o nil) lo toglie.
+    public mutating func setFolder(_ name: String?) {
+        let name = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        folder = name.isEmpty ? nil : name
     }
 
     /// Il mazzo da ripristinare annullando il passaggio `before` → `after`, partendo da `current`.
@@ -92,6 +100,7 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         revert(\.cardTags)
         revert(\.published)
         revert(\.shared)
+        revert(\.folder)
         if conflict { return current }
         // Un caricamento su PSO fatto nel frattempo non si dimentica, e non impedisce di annullare.
         if before.pso != after.pso, current.pso == after.pso { restored.pso = before.pso }

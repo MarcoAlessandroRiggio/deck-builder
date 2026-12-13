@@ -107,7 +107,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `Deck.swift` | `Zone`, `DeckEntry`, `Deck`: copie, limiti di rarità, spostamenti, tag |
 | `Card.swift`, `CardCatalog.swift` | carta dell'API ufficiale, ricerca e filtri |
 | `Grouping.swift` | raggruppamenti (zona, tag, tipo, costo, elemento, rarità), `Deck.sections` e `groups(in:by:)`, `mainZones` (il tag vale solo per Avatar e Spellbook) |
-| `AvatarGroup.swift` | gruppi di mazzi per Avatar nella barra laterale |
+| `AvatarGroup.swift` | gruppi di mazzi per Avatar e, dentro, le cartelle dell'utente (`Deck.folder`, righe in `DeckListRow`) |
 | `Decklist.swift`, `Curiosa.swift` | esportazione/importazione testuale e import da link Curiosa |
 | `PSO.swift`, `PSOClient.swift` | Play Sorcery Online: dati e decisioni (corpo da inviare, collegamento `Deck.pso`, stato e azione) e richieste alla Lambda `PsoBroker`, che custodisce secret e token |
 | `Stats.swift` | `DeckStats`, `DeckRules` (limiti di copie per rarità, minimi del mazzo, massimo Collection; l'eccezione "any number of" nel testo della carta) e `SampleHand` |

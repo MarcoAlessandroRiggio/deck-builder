@@ -44,6 +44,12 @@ final class AppModel {
     /// Cresce a ogni aggiunta, per tornare a mostrarla anche se è la stessa di prima.
     var additions = 0
     var sheet: ActiveSheet?
+    /// Il mazzo da mettere in una cartella nuova, e quello di cui si rinomina la cartella (barra laterale e menu).
+    var newFolderFor: Deck?
+    var renamingFolderOf: Deck?
+    var folderName = ""
+    /// L'annullamento della finestra, per i comandi della barra dei menu.
+    @ObservationIgnored weak var windowUndo: UndoManager?
     /// Mazzo scelto nella sezione Analytics.
     var analyticsDeckID: UUID?
     /// Ultima carta passata sotto il mouse.
@@ -203,6 +209,26 @@ final class AppModel {
         if case .deck(let id) = selection, deck(id) != nil { return }
         if selection == .analytics { return }
         selection = decks.first.map { .deck($0.id) }
+    }
+
+    // MARK: Cartelle
+
+    func askNewFolder(for deck: Deck) {
+        folderName = ""
+        newFolderFor = deck
+    }
+
+    func askRenameFolder(of deck: Deck) {
+        folderName = deck.folder ?? ""
+        renamingFolderOf = deck
+    }
+
+    func setFolder(_ name: String?, of decks: [Deck], undo: UndoManager?) {
+        for deck in decks { update(deck.id, undo: undo) { $0.setFolder(name) } }
+    }
+
+    func dissolveFolder(of deck: Deck, undo: UndoManager?) {
+        setFolder(nil, of: AvatarGroup.folderMates(of: deck, among: decks), undo: undo)
     }
 
     // MARK: Esportazione

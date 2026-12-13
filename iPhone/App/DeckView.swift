@@ -27,6 +27,8 @@ struct DeckView: View {
     @State private var showingNotes = false
     @State private var renamingTag: String?
     @State private var tagName = ""
+    @State private var askingFolder = false
+    @State private var folderName = ""
 
     private static let zones: [Zone] = [.spellbook, .atlas, .collection, .maybeboard]
 
@@ -68,6 +70,11 @@ struct DeckView: View {
             .sheet(item: $selection) { CardDetailView(deckID: deckID, slug: $0.slug) }
             .sheet(isPresented: $showingOdds) { ThresholdOddsView(deckID: deckID) }
             .sheet(isPresented: $showingNotes) { notes(deck) }
+            .alert("Nuova cartella", isPresented: $askingFolder) {
+                TextField("Es. Torneo", text: $folderName).accessibilityLabel("Nome della cartella")
+                Button("Annulla", role: .cancel) {}
+                Button("Crea") { change { $0.setFolder(folderName) } }
+            }
             .alert("Rinomina tag", isPresented: Binding(
                 get: { renamingTag != nil }, set: { if !$0 { renamingTag = nil } })
             ) {
@@ -234,6 +241,10 @@ struct DeckView: View {
                 Button("Rinomina…", systemImage: "pencil") {
                     newName = deck.name
                     renaming = true
+                }
+                FolderMenu(deck: deck) {
+                    folderName = ""
+                    askingFolder = true
                 }
                 Button("Note del mazzo…", systemImage: "note.text") { showingNotes = true }
                 if deck.shared == true {

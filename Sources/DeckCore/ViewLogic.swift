@@ -157,6 +157,9 @@ public struct CollapsedGroups: Equatable, Sendable {
     /// Un mazzo appena scelto (nuovo, importato, duplicato) deve vedersi anche se il suo gruppo era chiuso.
     public mutating func reveal(_ deck: Deck) {
         ids.remove(AvatarGroup.id(of: deck))
+        if let folder = deck.folder {
+            ids.remove(DeckFolder.id(avatar: AvatarGroup.id(of: deck), name: folder))
+        }
     }
 }
 

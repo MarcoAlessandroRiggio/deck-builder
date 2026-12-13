@@ -4,10 +4,16 @@ import SwiftUI
 /// La lista dei mazzi, divisi per Avatar come nell'app Mac.
 struct DeckListView: View {
     @Environment(PhoneModel.self) private var model
+    @Environment(\.undoManager) private var undoManager
     @State private var path: [UUID] = []
     @State private var showingSettings = false
     @State private var showingCounter = false
     @State private var deleting: Deck?
+    /// Cartelle chiuse.
+    @State private var collapsed = CollapsedGroups()
+    @State private var newFolderFor: Deck?
+    @State private var renamingFolder: DeckFolder?
+    @State private var folderName = ""
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -15,15 +21,11 @@ struct DeckListView: View {
             List {
                 ForEach(groups) { group in
                     Section(group.title) {
-                        ForEach(group.decks) { deck in
-                            NavigationLink(value: deck.id) { row(deck) }
-                                .swipeActions(edge: .trailing) {
-                                    Button("Elimina", systemImage: "trash", role: .destructive) { deleting = deck }
-                                    Button("Duplica", systemImage: "plus.square.on.square") {
-                                        _ = model.library.duplicate(deck)
-                                    }
-                                    .tint(.blue)
-                                }
+                        ForEach(group.rows(collapsed: collapsed)) { item in
+                            switch item {
+                            case .folder(let folder): folderRow(folder)
+                            case .deck(let deck, let inFolder): link(deck).padding(.leading, inFolder ? 20 : 0)
+                            }
                         }
                     }
                 }
@@ -36,6 +38,27 @@ struct DeckListView: View {
                         Text("Crea un mazzo, oppure collega l'account nelle impostazioni per averli da sincronizzare.")
                     } actions: {
                         Button("Nuovo mazzo") { path.append(model.newDeck().id) }.buttonStyle(.borderedProminent)
+                    }
+                }
+            }
+            .alert("Nuova cartella", isPresented: Binding(
+                get: { newFolderFor != nil }, set: { if !$0 { newFolderFor = nil } })
+            ) {
+                TextField("Es. Torneo", text: $folderName).accessibilityLabel("Nome della cartella")
+                Button("Annulla", role: .cancel) {}
+                Button("Crea") {
+                    if let deck = newFolderFor { setFolder(folderName, of: [deck]) }
+                }
+            }
+            .alert("Rinomina cartella", isPresented: Binding(
+                get: { renamingFolder != nil }, set: { if !$0 { renamingFolder = nil } })
+            ) {
+                TextField("Nome", text: $folderName).accessibilityLabel("Nuovo nome della cartella")
+                Button("Annulla", role: .cancel) {}
+                Button("Rinomina") {
+                    // Un nome vuoto non scioglie la cartella: per quello c'è il comando apposta.
+                    if let folder = renamingFolder, !folderName.trimmingCharacters(in: .whitespaces).isEmpty {
+                        setFolder(folderName, of: folder.decks)
                     }
                 }
             }
@@ -88,6 +111,64 @@ struct DeckListView: View {
                 Text(model.library.errorMessage ?? "")
             }
         }
+    }
+
+    private func link(_ deck: Deck) -> some View {
+        NavigationLink(value: deck.id) { row(deck) }
+            .swipeActions(edge: .trailing) {
+                Button("Elimina", systemImage: "trash", role: .destructive) { deleting = deck }
+                Button("Duplica", systemImage: "plus.square.on.square") {
+                    _ = model.library.duplicate(deck)
+                }
+                .tint(.blue)
+            }
+            .contextMenu {
+                FolderMenu(deck: deck) {
+                    folderName = ""
+                    newFolderFor = deck
+                }
+            }
+    }
+
+    private func folderRow(_ folder: DeckFolder) -> some View {
+        Button {
+            collapsed.toggle(folder.id)
+        } label: {
+            HStack {
+                Label(folder.name, systemImage: "folder")
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.bold())
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(collapsed.contains(folder.id) ? 0 : 90))
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Cartella \(folder.name)")
+        .accessibilityValue(collapsed.contains(folder.id) ? "chiusa" : "aperta")
+        // Le stesse azioni anche con lo swipe: il menu da tocco prolungato non si scopre da solo.
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button("Sciogli", systemImage: "folder.badge.minus") { setFolder(nil, of: folder.decks) }
+            Button("Rinomina", systemImage: "pencil") {
+                folderName = folder.name
+                renamingFolder = folder
+            }
+            .tint(.blue)
+        }
+        .contextMenu {
+            Button("Rinomina cartella…", systemImage: "pencil") {
+                folderName = folder.name
+                renamingFolder = folder
+            }
+            Button("Sciogli cartella (i mazzi restano)", systemImage: "folder.badge.minus") {
+                setFolder(nil, of: folder.decks)
+            }
+        }
+    }
+
+    private func setFolder(_ name: String?, of decks: [Deck]) {
+        for deck in decks { model.library.update(deck.id, undo: undoManager) { $0.setFolder(name) } }
     }
 
     private func row(_ deck: Deck) -> some View {

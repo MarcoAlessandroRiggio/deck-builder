@@ -37,6 +37,7 @@ struct ContentView: View {
             case .sampleHand: SampleHandSheet()
             }
         }
+        .onChange(of: undoManager, initial: true) { model.windowUndo = undoManager }
         // All'avvio e tornando all'app si prendono le modifiche fatte altrove.
         .task {
             await model.syncDecks()
@@ -64,7 +65,6 @@ struct SidebarView: View {
     @State private var deleting: Deck?
     /// Gruppi di Avatar chiusi.
     @State private var collapsed = CollapsedGroups()
-
     private func row(_ deck: Deck) -> some View {
         Label(deck.name, systemImage: deck.shared == true ? "person.2" : "rectangle.stack")
             .help(deck.shared == true ? "Mazzo condiviso" : "")
@@ -75,6 +75,7 @@ struct SidebarView: View {
                     renaming = deck
                 }
                 Button("Duplica") { model.duplicate(deck) }
+                FolderMenu(deck: deck, undo: undoManager, model: model)
                 if deck.shared == true {
                     Button("Rendi personale (sparisce agli altri)") {
                         model.update(deck.id, undo: undoManager) { $0.shared = nil }
@@ -87,6 +88,30 @@ struct SidebarView: View {
             }
     }
 
+    private func folderRow(_ folder: DeckFolder) -> some View {
+        Button {
+            collapsed.toggle(folder.id)
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "chevron.right")
+                    .font(.caption2.bold())
+                    .rotationEffect(.degrees(collapsed.contains(folder.id) ? 0 : 90))
+                Label(folder.name, systemImage: "folder")
+                Spacer()
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Cartella \(folder.name)")
+        .accessibilityValue(collapsed.contains(folder.id) ? "chiusa" : "aperta")
+        .contextMenu {
+            if let deck = folder.decks.first {
+                Button("Rinomina cartella…") { model.askRenameFolder(of: deck) }
+                Button("Sciogli cartella (i mazzi restano)") { model.dissolveFolder(of: deck, undo: undoManager) }
+            }
+        }
+    }
+
     var body: some View {
         @Bindable var model = model
         List(selection: $model.selection) {
@@ -95,7 +120,12 @@ struct SidebarView: View {
                 // quando il contenuto di un gruppo cambia (es. un mazzo cambia Avatar).
                 Section {
                     if !collapsed.contains(group.id) {
-                        ForEach(group.decks) { row($0) }
+                        ForEach(group.rows(collapsed: collapsed)) { item in
+                            switch item {
+                            case .folder(let folder): folderRow(folder)
+                            case .deck(let deck, let inFolder): row(deck).padding(.leading, inFolder ? 18 : 0)
+                            }
+                        }
                     }
                 } header: {
                     Button {
@@ -146,6 +176,32 @@ struct SidebarView: View {
                 }
             }
         }
+        // La cartella del mazzo aperto si apre quando cambia, così resta in vista (anche dai comandi di menu).
+        .onChange(of: model.selectedDeck?.folder) {
+            if let deck = model.selectedDeck { collapsed.reveal(deck) }
+        }
+        .alert("Nuova cartella", isPresented: Binding(
+            get: { model.newFolderFor != nil }, set: { if !$0 { model.newFolderFor = nil } })
+        ) {
+            TextField("Es. Torneo", text: $model.folderName).accessibilityLabel("Nome della cartella")
+            Button("Annulla", role: .cancel) {}
+            Button("Crea") {
+                if let deck = model.newFolderFor { model.setFolder(model.folderName, of: [deck], undo: undoManager) }
+            }
+        }
+        .alert("Rinomina cartella", isPresented: Binding(
+            get: { model.renamingFolderOf != nil }, set: { if !$0 { model.renamingFolderOf = nil } })
+        ) {
+            TextField("Nome", text: $model.folderName).accessibilityLabel("Nuovo nome della cartella")
+            Button("Annulla", role: .cancel) {}
+            Button("Rinomina") {
+                // Un nome vuoto non scioglie la cartella: per quello c'è il comando apposta.
+                if let deck = model.renamingFolderOf, !model.folderName.trimmingCharacters(in: .whitespaces).isEmpty {
+                    model.setFolder(
+                        model.folderName, of: AvatarGroup.folderMates(of: deck, among: model.decks), undo: undoManager)
+                }
+            }
+        }
         .confirmationDialog(
             "Spostare “\(deleting?.name ?? "")” nel Cestino?",
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
@@ -155,6 +211,33 @@ struct SidebarView: View {
             }
         } message: {
             if deleting?.shared == true { Text("Il mazzo è condiviso: sparirà anche agli altri.") }
+        }
+    }
+}
+
+/// Il sottomenu «Cartella» di un mazzo, per il menu contestuale e per la barra dei menu.
+struct FolderMenu: View {
+    let deck: Deck
+    let undo: UndoManager?
+    /// Passato a mano: nella barra dei menu non c'è l'ambiente della finestra.
+    let model: AppModel
+
+    var body: some View {
+        Menu("Cartella") {
+            let names = AvatarGroup.folderNames(for: deck, among: model.decks)
+            ForEach(names, id: \.self) { name in
+                Toggle(name, isOn: Binding(
+                    get: { deck.folder == name },
+                    set: { on in model.setFolder(on ? name : nil, of: [deck], undo: undo) }))
+            }
+            if !names.isEmpty { Divider() }
+            Button("Nuova cartella…") { model.askNewFolder(for: deck) }
+            if deck.folder != nil {
+                Button("Togli dalla cartella") { model.setFolder(nil, of: [deck], undo: undo) }
+                Divider()
+                Button("Rinomina cartella…") { model.askRenameFolder(of: deck) }
+                Button("Sciogli cartella (i mazzi restano)") { model.dissolveFolder(of: deck, undo: undo) }
+            }
         }
     }
 }

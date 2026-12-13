@@ -15,6 +15,9 @@ Le cose che vogliamo fare, con i passi, i follow-up e le domande aperte. Lo tien
 
 ## Follow-up a sé
 
+Da *Cartelle dentro gli Avatar* (conclusa): trascinare un mazzo sulla cartella, oggi si usa il menu.
+
+
 Dall'iniziativa *Contatore di vita e mana (iPhone)*:
 - Contatore anche sul Mac (la logica in `DeckCore` lo rende facile).
 - Legare il contatore al mazzo (es. totale del mana proposto dall'Atlas): escluso per ora, il contatore è slegato
@@ -34,6 +37,7 @@ Dall'iniziativa *Analytics: siti con soglia dal testo e mulligan*:
 
 ## Concluse
 
+- *Cartelle dentro gli Avatar*: vedi `CHANGELOG.md`, 0.1.38.
 - *Analytics: siti con soglia dal testo e mulligan*: vedi `CHANGELOG.md`, 0.1.27.
 - *Contatore di vita e mana (iPhone)*: verificato sul telefono; vedi `CHANGELOG.md`, 0.1.33.
 - *Contatore: storico unico in un foglio, nomi «Io» e «Te» (iPhone)*: verificato sul telefono; vedi

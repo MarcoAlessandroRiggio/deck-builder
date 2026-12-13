@@ -53,6 +53,10 @@ struct DeckBuilderApp: App {
                         .keyboardShortcut("h", modifiers: [.command, .shift])
                 }
                 .disabled(model.selectedDeck == nil)
+                if let deck = model.selectedDeck {
+                    // I comandi delle cartelle non stanno solo nel menu contestuale.
+                    FolderMenu(deck: deck, undo: model.windowUndo, model: model)
+                }
                 Divider()
                 Button("Sincronizza mazzi") { Task { await model.syncDecks() } }
                     .keyboardShortcut("r")

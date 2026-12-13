@@ -309,3 +309,34 @@ private func remote(_ id: UUID, at date: Date) -> Deck {
         local: [same: t0, changed: t1], snapshot: [same: t0, changed: t0, gone: t0])
     #expect(applied == [same])
 }
+
+@Test func foldersGroupDecksInsideTheirAvatar() {
+    var a = Deck(name: "a"), b = Deck(name: "b"), c = Deck(name: "c")
+    a.setFolder("  Torneo ")
+    b.setFolder("Prove")
+    c.setFolder("   ")
+    #expect(a.folder == "Torneo" && c.folder == nil)
+
+    let group = AvatarGroup.group([a, b, c], catalog: CardCatalog())[0]
+    #expect(group.folders.map(\.name) == ["Prove", "Torneo"])
+    #expect(AvatarGroup.folderNames(for: c, among: [a, b, c]) == ["Prove", "Torneo"])
+    #expect(AvatarGroup.folderMates(of: a, among: [a, b, c]).map(\.name) == ["a"])
+    #expect(AvatarGroup.folderMates(of: c, among: [a, b, c]).isEmpty)
+
+    var collapsed = CollapsedGroups()
+    collapsed.toggle(group.folders[0].id)
+    let rows = group.rows(collapsed: collapsed).map(\.id)
+    #expect(rows == [group.folders[0].id, group.folders[1].id, a.id.uuidString, c.id.uuidString])
+
+    collapsed.reveal(b)
+    #expect(collapsed == CollapsedGroups())
+}
+
+@Test func decksWithoutAFolderStillLoadAndUndoRestoresTheFolder() throws {
+    let before = Deck(name: "x")
+    let data = try JSONEncoder().encode(before)
+    #expect(try JSONDecoder().decode(Deck.self, from: data).folder == nil)
+    var after = before
+    after.setFolder("Torneo")
+    #expect(Deck.restoring(before, undoing: after, from: after).folder == nil)
+}

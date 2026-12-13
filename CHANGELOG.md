@@ -9,7 +9,13 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
-## Non rilasciato
+## 0.1.38 — 2026-12-13
+
+### Aggiunto
+- Cartelle dentro i gruppi di Avatar, per raggruppare i mazzi (Mac e iPhone). Le versioni precedenti dell’app, se
+  salvano un mazzo, ne perdono la cartella.
+
+## 0.1.37 — 2026-12-13
 
 ### Cambiato
 - Contatore di vita (iPhone): lo storico non sta più nelle due metà ma si apre con il pulsante *Storico*; è unico
