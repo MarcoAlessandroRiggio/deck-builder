@@ -188,6 +188,8 @@ struct DeckSidePane: View {
     let deckID: UUID
     let undo: UndoManager?
     @Environment(AppModel.self) private var model
+    @AppStorage("sidePaneCollection") private var showCollection = true
+    @AppStorage("sidePaneMaybeboard") private var showMaybeboard = true
 
     var body: some View {
         if let deck = model.deck(deckID) {
@@ -197,14 +199,15 @@ struct DeckSidePane: View {
                     mainBlock(deck)
                         .zoneDrop({ deck.mainZone(forEntry: $0, catalog: model.catalog) }, deck: deck)
                         .frame(minHeight: 160, idealHeight: 420, maxHeight: .infinity)
-                    block(.collection, deck: deck)
-                        .zoneDrop(.collection, deck: deck)
-                        .frame(minHeight: 80, idealHeight: 140, maxHeight: .infinity)
-                    block(.maybeboard, deck: deck)
-                        .zoneDrop(.maybeboard, deck: deck)
-                        .frame(minHeight: 80, idealHeight: 140, maxHeight: .infinity)
+                    block(.collection, open: $showCollection, deck: deck)
+                    block(.maybeboard, open: $showMaybeboard, deck: deck)
                 }
+                // Aprendo o chiudendo un riquadro le altezze si ridistribuiscono.
+                .id("\(showCollection)-\(showMaybeboard)")
                 .onChange(of: model.additions) {
+                    // Una carta aggiunta a un riquadro chiuso lo riapre, così si vede.
+                    if model.lastAdded?.hasPrefix(Zone.collection.rawValue + "/") == true { showCollection = true }
+                    if model.lastAdded?.hasPrefix(Zone.maybeboard.rawValue + "/") == true { showMaybeboard = true }
                     if let id = model.lastAdded { withAnimation { proxy.scrollTo(id, anchor: .center) } }
                 }
             }
@@ -235,18 +238,42 @@ struct DeckSidePane: View {
         }
     }
 
-    private func block(_ zone: Zone, deck: Deck) -> some View {
+    /// Collection e Maybeboard: chiusi restano la sola intestazione, su cui si può ancora rilasciare.
+    private func block(_ zone: Zone, open: Binding<Bool>, deck: Deck) -> some View {
         let items = deck.groups(in: [zone], by: .zone, catalog: model.catalog).flatMap(\.items)
-        return List {
-            Section {
-                ForEach(items) { item in row(item, deck: deck) }
-                if items.isEmpty { emptyRow }
-            } header: {
-                header(zone.label, zone == .collection
-                    ? "\(deck.total(in: zone))/\(DeckRules.maximumCollection)"
-                    : "\(deck.total(in: zone))")
+        let count = zone == .collection
+            ? "\(deck.total(in: zone))/\(DeckRules.maximumCollection)"
+            : "\(deck.total(in: zone))"
+        return VStack(spacing: 0) {
+            Button {
+                open.wrappedValue.toggle()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.bold())
+                        .rotationEffect(.degrees(open.wrappedValue ? 90 : 0))
+                    header(zone.label, count)
+                }
+                .font(.subheadline.bold())
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
+                .frame(height: 30)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(zone.label), \(count)")
+            .accessibilityValue(open.wrappedValue ? "aperto" : "chiuso")
+            if open.wrappedValue {
+                List {
+                    ForEach(items) { item in row(item, deck: deck) }
+                    if items.isEmpty { emptyRow }
+                }
             }
         }
+        .zoneDrop(zone, deck: deck)
+        .frame(
+            minHeight: open.wrappedValue ? 80 : 30, idealHeight: open.wrappedValue ? 140 : 30,
+            maxHeight: open.wrappedValue ? .infinity : 30)
     }
 
     private var emptyRow: some View { Text("Trascina qui").foregroundStyle(.secondary) }
