@@ -9,6 +9,11 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## Non rilasciato
+
+### Cambiato
+- In *Aggiungi carte* (Mac) lo Spellbook nella colonna a destra è diviso per tipo di carta.
+
 ## 0.1.39 — 2026-12-13
 
 ### Aggiunto

@@ -318,3 +318,14 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
     #expect(deck.mainZone(forEntry: "maybeboard/\(avatar.slug)", catalog: catalog) == nil)
     #expect(deck.mainZone(forEntry: "spellbook/assente", catalog: catalog) == nil)
 }
+
+@Test func sidePaneSplitsTheSpellbookByType() {
+    let catalog = CardCatalog(cards: [avatar, bolt, tower, unique])
+    var deck = Deck(name: "x")
+    for card in [avatar, bolt, unique] { deck.adjust(card.slug, in: Zone.natural(for: card), by: 1) }
+    deck.adjust(tower.slug, in: .atlas, by: 2)
+    deck.adjust(bolt.slug, in: .collection, by: 1)
+    let groups = deck.typeSections(catalog: catalog)
+    #expect(groups.map(\.title) == ["Avatar", "Artifact", "Magic", "Atlas"])
+    #expect(groups.map(\.count) == [1, 1, 1, 2])
+}

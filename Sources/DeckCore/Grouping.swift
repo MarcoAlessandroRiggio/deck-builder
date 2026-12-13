@@ -107,6 +107,13 @@ extension Deck {
             groups(in: side, by: grouping == .tag ? .zone : grouping, catalog: catalog))
     }
 
+    /// Il riquadro «Mazzo» di *Aggiungi carte*: l'Avatar, lo Spellbook diviso per tipo e l'Atlas (tutto di siti).
+    public func typeSections(catalog: CardCatalog) -> [DeckGroup] {
+        groups(in: [.avatar], by: .zone, catalog: catalog)
+            + groups(in: [.spellbook], by: .type, catalog: catalog)
+            + groups(in: [.atlas], by: .zone, catalog: catalog)
+    }
+
     /// I gruppi delle sole voci che stanno nelle zone indicate.
     public func groups(in zones: Set<Zone>, by grouping: Grouping, catalog: CardCatalog) -> [DeckGroup] {
         var part = self

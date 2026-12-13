@@ -194,13 +194,13 @@ struct DeckSidePane: View {
             ScrollViewReader { proxy in
                 // Tre riquadri, ciascuno bersaglio per intero: si ridimensionano trascinando le linee.
                 VSplitView {
-                    block([.avatar, .spellbook, .atlas], deck: deck)
+                    mainBlock(deck)
                         .zoneDrop({ deck.mainZone(forEntry: $0, catalog: model.catalog) }, deck: deck)
                         .frame(minHeight: 160, idealHeight: 420, maxHeight: .infinity)
-                    block([.collection], deck: deck)
+                    block(.collection, deck: deck)
                         .zoneDrop(.collection, deck: deck)
                         .frame(minHeight: 80, idealHeight: 140, maxHeight: .infinity)
-                    block([.maybeboard], deck: deck)
+                    block(.maybeboard, deck: deck)
                         .zoneDrop(.maybeboard, deck: deck)
                         .frame(minHeight: 80, idealHeight: 140, maxHeight: .infinity)
                 }
@@ -213,28 +213,49 @@ struct DeckSidePane: View {
         }
     }
 
-    private func block(_ zones: [Zone], deck: Deck) -> some View {
+    private func mainBlock(_ deck: Deck) -> some View {
         List {
-            ForEach(zones) { zone in
-                let items = deck.groups(in: [zone], by: .zone, catalog: model.catalog).flatMap(\.items)
-                if zone != .avatar || !items.isEmpty {
-                    Section {
-                        ForEach(items) { item in row(item, deck: deck) }
-                        if items.isEmpty {
-                            Text("Trascina qui").foregroundStyle(.secondary)
-                        }
-                    } header: {
-                        HStack {
-                            Text(zone.label)
-                            Spacer()
-                            Text(zone == .collection
-                                ? "\(deck.total(in: zone))/\(DeckRules.maximumCollection)"
-                                : "\(deck.total(in: zone))")
-                                .monospacedDigit()
-                        }
-                    }
+            // Il totale dello Spellbook, che diviso per tipo non avrebbe un'intestazione sua.
+            header("Spellbook", "\(deck.total(in: .spellbook))").font(.headline)
+            if deck.total(in: .spellbook) == 0 { emptyRow }
+            ForEach(deck.typeSections(catalog: model.catalog)) { group in
+                Section {
+                    ForEach(group.items) { item in row(item, deck: deck) }
+                } header: {
+                    header(group.title, "\(group.count)")
                 }
             }
+            if deck.total(in: .atlas) == 0 {
+                Section {
+                    emptyRow
+                } header: {
+                    header(Zone.atlas.label, "0")
+                }
+            }
+        }
+    }
+
+    private func block(_ zone: Zone, deck: Deck) -> some View {
+        let items = deck.groups(in: [zone], by: .zone, catalog: model.catalog).flatMap(\.items)
+        return List {
+            Section {
+                ForEach(items) { item in row(item, deck: deck) }
+                if items.isEmpty { emptyRow }
+            } header: {
+                header(zone.label, zone == .collection
+                    ? "\(deck.total(in: zone))/\(DeckRules.maximumCollection)"
+                    : "\(deck.total(in: zone))")
+            }
+        }
+    }
+
+    private var emptyRow: some View { Text("Trascina qui").foregroundStyle(.secondary) }
+
+    private func header(_ title: String, _ count: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(count).monospacedDigit()
         }
     }
 
