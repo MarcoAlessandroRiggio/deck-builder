@@ -60,6 +60,8 @@ final class AppModel {
     @ObservationIgnored var draggingEntry: String?
     /// Tag da cui parte il trascinamento, nella vista per tag.
     @ObservationIgnored var draggingTag: String?
+    /// Il mazzo trascinato nella barra laterale.
+    @ObservationIgnored var draggingDeck: UUID?
     /// Slug della carta mostrata nell'ispettore.
     var previewSlug: String? { pinnedSlug ?? hoverSlug }
 

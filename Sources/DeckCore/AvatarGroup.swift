@@ -65,6 +65,12 @@ extension AvatarGroup {
         } + decks.filter { $0.folder == nil }.map { .deck($0, inFolder: false) }
     }
 
+    /// Se trascinare `deck` sul gruppo `avatar` (nella cartella `folder`, o fuori con nil) cambia qualcosa:
+    /// le cartelle sono di un Avatar, quindi non si trascina fra gruppi diversi.
+    public static func canDrop(_ deck: Deck, on avatar: String, folder: String?) -> Bool {
+        id(of: deck) == avatar && deck.folder != folder
+    }
+
     /// I mazzi nella stessa cartella di `deck` (stesso Avatar e stesso nome); vuoto se è fuori dalle cartelle.
     public static func folderMates(of deck: Deck, among decks: [Deck]) -> [Deck] {
         guard let folder = deck.folder else { return [] }

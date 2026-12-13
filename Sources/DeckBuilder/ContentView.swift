@@ -65,10 +65,19 @@ struct SidebarView: View {
     @State private var deleting: Deck?
     /// Gruppi di Avatar chiusi.
     @State private var collapsed = CollapsedGroups()
-    private func row(_ deck: Deck) -> some View {
+    private func row(_ deck: Deck, avatar: String) -> some View {
         Label(deck.name, systemImage: deck.shared == true ? "person.2" : "rectangle.stack")
             .help(deck.shared == true ? "Mazzo condiviso" : "")
+            .frame(maxWidth: .infinity, alignment: .leading)
             .tag(SidebarItem.deck(deck.id))
+            .itemProvider {
+                model.draggingDeck = deck.id
+                // Un trascinamento di carte rimasto a metà non deve valere per questo.
+                model.draggingEntry = nil
+                return NSItemProvider(object: deck.id.uuidString as NSString)
+            }
+            // Rilasciare su un mazzo vale come rilasciare nella sua cartella (o fuori, se non ne ha).
+            .folderDrop(avatar: avatar, folder: deck.folder)
             .contextMenu {
                 Button("Rinomina…") {
                     newName = deck.name
@@ -102,6 +111,7 @@ struct SidebarView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .folderDrop(avatar: folder.avatar, folder: folder.name)
         .accessibilityLabel("Cartella \(folder.name)")
         .accessibilityValue(collapsed.contains(folder.id) ? "chiusa" : "aperta")
         .contextMenu {
@@ -123,7 +133,8 @@ struct SidebarView: View {
                         ForEach(group.rows(collapsed: collapsed)) { item in
                             switch item {
                             case .folder(let folder): folderRow(folder)
-                            case .deck(let deck, let inFolder): row(deck).padding(.leading, inFolder ? 18 : 0)
+                            case .deck(let deck, let inFolder):
+                                row(deck, avatar: group.id).padding(.leading, inFolder ? 18 : 0)
                             }
                         }
                     }
@@ -140,6 +151,8 @@ struct SidebarView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    // Rilasciare sull'Avatar toglie il mazzo dalla cartella.
+                    .folderDrop(avatar: group.id, folder: nil)
                     .accessibilityLabel(group.title)
                     .accessibilityValue(collapsed.contains(group.id) ? "chiuso" : "aperto")
                     .accessibilityHint("Mostra o nasconde i mazzi del gruppo")

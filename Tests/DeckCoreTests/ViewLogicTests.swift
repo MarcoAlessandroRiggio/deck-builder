@@ -322,6 +322,10 @@ private func remote(_ id: UUID, at date: Date) -> Deck {
     #expect(AvatarGroup.folderNames(for: c, among: [a, b, c]) == ["Prove", "Torneo"])
     #expect(AvatarGroup.folderMates(of: a, among: [a, b, c]).map(\.name) == ["a"])
     #expect(AvatarGroup.folderMates(of: c, among: [a, b, c]).isEmpty)
+    #expect(AvatarGroup.canDrop(c, on: group.id, folder: "Prove"))
+    #expect(AvatarGroup.canDrop(a, on: group.id, folder: nil))
+    #expect(!AvatarGroup.canDrop(a, on: group.id, folder: "Torneo"))
+    #expect(!AvatarGroup.canDrop(c, on: "altro_avatar", folder: "Prove"))
 
     var collapsed = CollapsedGroups()
     collapsed.toggle(group.folders[0].id)

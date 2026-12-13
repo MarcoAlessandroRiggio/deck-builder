@@ -14,6 +14,9 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 ### Cambiato
 - In *Aggiungi carte* (Mac) la colonna del mazzo si allarga trascinando la linea che la separa dalla ricerca.
 
+### Aggiunto
+- I mazzi si trascinano nelle cartelle della barra laterale, e sul nome dell’Avatar per toglierli (Mac).
+
 ## 0.1.40 — 2026-12-13
 
 ### Cambiato
