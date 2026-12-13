@@ -9,7 +9,7 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
-## Non rilasciato
+## 0.1.41 — 2026-12-13
 
 ### Cambiato
 - In *Aggiungi carte* (Mac) la colonna del mazzo si allarga trascinando la linea che la separa dalla ricerca.
