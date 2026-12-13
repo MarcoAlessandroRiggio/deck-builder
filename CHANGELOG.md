@@ -9,6 +9,11 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## Non rilasciato
+
+### Aggiunto
+- Filtro *Forza* dei minion nella ricerca delle carte (attacco o difesa), su Mac e iPhone.
+
 ## 0.1.38 — 2026-12-13
 
 ### Aggiunto

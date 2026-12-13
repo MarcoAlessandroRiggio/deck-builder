@@ -286,3 +286,23 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
     deck.retag([bolt.slug], from: nil, to: nil)
     #expect(deck.cardTags[bolt.slug] == nil)
 }
+
+@Test func powerFilterMatchesAttackOrDefenseOfMinions() {
+    func unit(_ type: String, _ attack: Int?, _ defense: Int?) -> Card {
+        var unit = card("\(type) \(attack ?? -1) \(defense ?? -1)", type: type)
+        unit.engine.attack = attack
+        unit.engine.defense = defense
+        return unit
+    }
+    let catalog = CardCatalog(cards: [
+        unit("Minion", 2, 2), unit("Minion", 1, 3), unit("Minion", 8, 8), unit("Magic", 2, 2), unit("Minion", nil, nil),
+    ])
+    var filter = CardFilter()
+    filter.power = 2
+    #expect(catalog.search(filter).map(\.name) == ["Minion 2 2"])
+    filter.power = 3
+    #expect(catalog.search(filter).map(\.name) == ["Minion 1 3"])
+    filter.power = 7
+    #expect(catalog.search(filter).map(\.name) == ["Minion 8 8"])
+    #expect(!filter.isEmpty)
+}

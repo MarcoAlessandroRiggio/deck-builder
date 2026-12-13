@@ -74,7 +74,7 @@ struct CardSearchView: View {
     }
 
     private var filterMenu: some View {
-        Menu("Filtri", systemImage: filter.type == nil && filter.rarity == nil && filter.cost == nil && filter.set == nil
+        Menu("Filtri", systemImage: filter.type == nil && filter.rarity == nil && filter.cost == nil && filter.power == nil && filter.set == nil
             ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {
             Picker("Tipo", selection: $filter.type) {
                 Text("Tutti i tipi").tag(String?.none)
@@ -87,6 +87,10 @@ struct CardSearchView: View {
             Picker("Costo", selection: $filter.cost) {
                 Text("Qualsiasi costo").tag(Int?.none)
                 ForEach(0..<8, id: \.self) { Text($0 == 7 ? "7+" : "\($0)").tag(Int?.some($0)) }
+            }
+            Picker("Forza", selection: $filter.power) {
+                Text("Qualsiasi forza").tag(Int?.none)
+                ForEach(0..<8, id: \.self) { Text($0 == 7 ? "Forza 7+" : "Forza \($0)").tag(Int?.some($0)) }
             }
             Picker("Set", selection: $filter.set) {
                 Text("Tutti i set").tag(String?.none)

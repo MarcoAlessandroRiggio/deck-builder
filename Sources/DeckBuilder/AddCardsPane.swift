@@ -147,6 +147,10 @@ struct AddCardsPane: View {
                 Text("Tutti").tag(Int?.none)
                 ForEach(0..<8, id: \.self) { Text($0 == 7 ? "7+" : "\($0)").tag(Int?.some($0)) }
             }
+            Picker("Forza", selection: $filter.power) {
+                Text("Tutte").tag(Int?.none)
+                ForEach(0..<8, id: \.self) { Text($0 == 7 ? "7+" : "\($0)").tag(Int?.some($0)) }
+            }
             Picker("Set", selection: $filter.set) {
                 Text("Tutti").tag(String?.none)
                 ForEach(model.catalog.sets, id: \.self) { Text($0).tag(String?.some($0)) }
@@ -154,7 +158,7 @@ struct AddCardsPane: View {
             Divider()
             Button("Azzera filtri") { filter = CardFilter() }
         } label: {
-            Image(systemName: filter.type == nil && filter.rarity == nil && filter.cost == nil && filter.set == nil
+            Image(systemName: filter.type == nil && filter.rarity == nil && filter.cost == nil && filter.power == nil && filter.set == nil
                 ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
         }
         .menuStyle(.borderlessButton)

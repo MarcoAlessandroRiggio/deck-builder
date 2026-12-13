@@ -7,6 +7,8 @@ public struct CardFilter: Equatable, Sendable {
     public var rarity: String?
     public var set: String?
     public var cost: Int?
+    /// Forza ("body") dei minion: l'attacco o la difesa.
+    public var power: Int?
 
     public init() {}
 
@@ -19,6 +21,12 @@ public struct CardFilter: Equatable, Sendable {
         // 7 significa "7 o più".
         if let cost {
             guard let c = card.cost, cost >= 7 ? c >= 7 : c == cost else { return false }
+        }
+        // Anche qui 7 significa "7 o più". Basta uno dei due valori, per le carte con attacco e difesa diversi.
+        if let power {
+            let values = [card.engine.attack, card.engine.defense].compactMap { $0 }
+            guard card.engine.type == "Minion", values.contains(where: { power >= 7 ? $0 >= 7 : $0 == power })
+            else { return false }
         }
         if !elements.isEmpty, elements.isDisjoint(with: card.elements) { return false }
 
