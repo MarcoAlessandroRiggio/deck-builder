@@ -235,6 +235,39 @@ private func player(mana total: Int = 0) -> PlayerCounter {
     #expect(game.players[1].history.isEmpty)
 }
 
+@Test func sharedHistoryMixesBothPlayersNewestFirst() {
+    var game = LifeCounter()
+    game.players[1].adjustLife(by: -2, at: t0)
+    game.players[0].startTurn(at: at(5))
+    game.players[0].adjustLife(by: -4, at: at(10))
+    game.players[1].adjustLife(by: 1, at: at(15))
+    let lines = game.historyNewestFirst
+    #expect(lines.map(\.player) == [1, 0, 0, 1])
+    #expect(lines.map(\.line.event.deltaText) == ["+1", "\u{2212}4", "+0", "\u{2212}2"])
+    #expect(lines.map(\.line.turn) == [0, 1, 1, 0])
+}
+
+@Test func sharedHistoryUsesTheTimeOfTheLastMergedTap() {
+    var game = LifeCounter()
+    game.players[0].adjustLife(by: -1, at: t0)
+    game.players[1].adjustLife(by: -1, at: at(0.5))
+    game.players[0].adjustLife(by: -1, at: at(1))
+    let lines = game.historyNewestFirst
+    #expect(lines.map(\.player) == [0, 1])
+    #expect(lines.first?.line.event.date == at(1))
+    #expect(lines.first?.line.event.delta == -2)
+}
+
+@Test func sharedHistoryKeepsEachPlayersOrderOnEqualTimes() {
+    var game = LifeCounter()
+    game.players[0].adjustLife(by: -1, at: t0)
+    game.players[0].startTurn(at: t0)
+    game.players[1].adjustLife(by: -1, at: t0)
+    let lines = game.historyNewestFirst
+    #expect(lines.map(\.player) == [0, 0, 1])
+    #expect(lines.map(\.line.event.kind) == [.turnStart, .life, .life])
+}
+
 @Test func newGameResetsBothPlayers() {
     var game = LifeCounter()
     game.players[0].adjustLife(by: -20, at: t0)

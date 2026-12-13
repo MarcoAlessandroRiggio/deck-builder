@@ -1,23 +1,26 @@
 import DeckCore
 import SwiftUI
 
-/// Il contatore di vita e mana per due giocatori: l'avversario nella metà in alto, capovolta, così il telefono sta
-/// sul tavolo fra i due. Slegato dai mazzi; lo stato si salva solo su questo iPhone.
+/// Il contatore di vita e mana per due giocatori: «Te» nella metà in alto, capovolta, «Io» in basso, così il
+/// telefono sta sul tavolo fra i due. Slegato dai mazzi; lo stato si salva solo su questo iPhone.
 struct CounterView: View {
     static let storageKey = "lifeCounter"
+    /// I nomi dei giocatori, nell'ordine di `LifeCounter.players`.
+    static let names = ["Te", "Io"]
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("keepScreenOn") private var keepScreenOn = false
     @State private var game = LifeCounter.restored(from: UserDefaults.standard.data(forKey: storageKey))
     @State private var confirmingNewGame = false
+    @State private var showingHistory = false
 
     var body: some View {
         VStack(spacing: 0) {
-            PlayerHalf(player: $game.players[0], name: "Avversario")
+            PlayerHalf(player: $game.players[0], name: Self.names[0])
                 .rotationEffect(.degrees(180))
             controls
-            PlayerHalf(player: $game.players[1], name: "Tu")
+            PlayerHalf(player: $game.players[1], name: Self.names[1])
         }
         .background(Color.black)
         .environment(\.colorScheme, .dark)
@@ -26,6 +29,15 @@ struct CounterView: View {
         .onAppear(perform: applyScreenSetting)
         .onChange(of: scenePhase) { if scenePhase == .active { applyScreenSetting() } }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        #if DEBUG
+        // Solo per provare: PHONE_COUNTER=history apre anche lo storico.
+        .task { if ProcessInfo.processInfo.environment["PHONE_COUNTER"] == "history" { showingHistory = true } }
+        #endif
+        .sheet(isPresented: $showingHistory) {
+            CounterHistoryView(lines: game.historyNewestFirst, names: Self.names)
+                .presentationDetents([.medium, .large])
+                .preferredColorScheme(.dark)
+        }
     }
 
     private var controls: some View {
@@ -33,6 +45,9 @@ struct CounterView: View {
             Button("Chiudi", systemImage: "xmark") { dismiss() }
                 .labelStyle(.iconOnly)
                 .frame(width: 44, height: 44)
+            Spacer()
+            Button("Storico", systemImage: "clock.arrow.circlepath") { showingHistory = true }
+                .frame(minHeight: 44)
             Spacer()
             Button("Nuova partita", systemImage: "arrow.counterclockwise") { confirmingNewGame = true }
                 .frame(minHeight: 44)
@@ -54,7 +69,8 @@ struct CounterView: View {
     }
 }
 
-/// La metà di un giocatore: mana in alto, vita al centro (tocca a sinistra per −1, a destra per +1), storico in basso.
+/// La metà di un giocatore: nome e mana in alto, vita al centro (tocca a sinistra per −1, a destra per +1),
+/// *Inizia turno* e *Annulla* in basso.
 private struct PlayerHalf: View {
     @Binding var player: PlayerCounter
     let name: String
@@ -63,7 +79,7 @@ private struct PlayerHalf: View {
         VStack(spacing: 8) {
             mana
             life.frame(maxHeight: .infinity)
-            history
+            turnButtons
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -119,6 +135,7 @@ private struct PlayerHalf: View {
 
     private var mana: some View {
         HStack(spacing: 0) {
+            Text(name).font(.headline).foregroundStyle(.secondary).padding(.trailing, 8)
             stepButton("Togli 1 mana", symbol: "minus") { player.adjustMana(by: -1) }
                 .disabled(player.manaAvailable == 0)
             Text("\(player.manaAvailable)/\(player.manaTotal)")
@@ -145,55 +162,67 @@ private struct PlayerHalf: View {
         .accessibilityLabel(label)
     }
 
-    private var history: some View {
-        HStack(alignment: .top, spacing: 12) {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 2) {
-                    ForEach(player.historyNewestFirst) { line in
-                        historyRow(line)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+    private var turnButtons: some View {
+        HStack {
+            Button("Inizia turno") { player.startTurn() }
+                .buttonStyle(.borderedProminent)
+                .frame(minHeight: 44)
+            Spacer()
+            Button("Annulla", systemImage: "arrow.uturn.backward") { player.undoLast() }
+                .buttonStyle(.bordered)
+                .frame(minHeight: 44)
+                .disabled(!player.canUndo)
+                .accessibilityLabel("Annulla l'ultima voce di \(name)")
+        }
+    }
+}
+
+/// Lo storico unico dei due giocatori, dal più recente, con l'ora di ogni cambiamento.
+private struct CounterHistoryView: View {
+    let lines: [LifeCounter.HistoryLine]
+    let names: [String]
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List(lines) { line in
+                row(line)
             }
-            .frame(height: 96)
             .overlay {
-                if player.history.isEmpty {
-                    Text("Nessun cambiamento").font(.footnote).foregroundStyle(.tertiary)
+                if lines.isEmpty {
+                    ContentUnavailableView("Nessun cambiamento", systemImage: "clock",
+                                           description: Text("Qui compaiono i cambi di vita e gli inizi di turno."))
                 }
             }
-            VStack(spacing: 8) {
-                Button("Inizia turno") { player.startTurn() }
-                    .buttonStyle(.borderedProminent)
-                    .frame(minHeight: 44)
-                Button("Annulla", systemImage: "arrow.uturn.backward") { player.undoLast() }
-                    .buttonStyle(.bordered)
-                    .frame(minHeight: 44)
-                    .disabled(!player.canUndo)
-            }
-            .fixedSize()
+            .navigationTitle("Storico")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fine") { dismiss() } } }
         }
     }
 
-    @ViewBuilder
-    private func historyRow(_ line: PlayerCounter.HistoryLine) -> some View {
-        let event = line.event
-        switch event.kind {
-        case .life:
-            HStack(spacing: 8) {
+    private func row(_ line: LifeCounter.HistoryLine) -> some View {
+        let event = line.line.event
+        return HStack(spacing: 12) {
+            Text(names[line.player])
+                .font(.subheadline.bold())
+                .frame(width: 28, alignment: .leading)
+            switch event.kind {
+            case .life:
                 Text("\(event.before) → \(event.after)").monospacedDigit()
                 Text(event.deltaText)
                     .monospacedDigit()
                     .foregroundStyle(event.delta < 0 ? .red : .green)
                 if event.after == 0 { Text("Death's Door").foregroundStyle(.red) }
+            case .turnStart:
+                Text("Inizio turno \(line.line.turn)").foregroundStyle(.secondary)
             }
-            .font(.callout)
-        case .turnStart:
-            HStack(spacing: 6) {
-                Text("Inizio turno \(line.turn)").font(.caption.bold()).foregroundStyle(.secondary)
-                Rectangle().fill(.secondary.opacity(0.4)).frame(height: 1)
-            }
-            .padding(.vertical, 2)
+            Spacer(minLength: 8)
+            Text(event.date, format: .dateTime.hour().minute().second())
+                .font(.footnote)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
