@@ -19,11 +19,14 @@ struct DeckEditorView: View {
             Group {
                 if model.isAdding {
                     // Ricerca a sinistra, il mazzo a destra: si vede sempre cosa c'è già.
-                    HStack(spacing: 0) {
+                    // La linea fra le due parti si trascina per allargare il mazzo.
+                    HSplitView {
                         AddCardsPane(deckID: deckID, undo: undoManager)
-                        Divider()
+                            .frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
+                            // Lo spazio in più va alla ricerca: il mazzo parte stretto.
+                            .layoutPriority(1)
                         DeckSidePane(deckID: deckID, undo: undoManager)
-                            .frame(width: 280)
+                            .frame(minWidth: 260, idealWidth: 280, maxWidth: 520, maxHeight: .infinity)
                     }
                 } else {
                     switch viewMode {
