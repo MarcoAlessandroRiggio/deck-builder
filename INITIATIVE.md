@@ -15,6 +15,10 @@ Le cose che vogliamo fare, con i passi, i follow-up e le domande aperte. Lo tien
 
 ## Follow-up a sé
 
+Dall'iniziativa *Confronto fra due liste*:
+- Confronto anche su iPhone (la logica è già in `DeckCore`, `DeckDiff`).
+- Applicare le differenze al mazzo: non chiesto finora.
+
 Dall'iniziativa *Contatore di vita e mana (iPhone)*:
 - Contatore anche sul Mac (la logica in `DeckCore` lo rende facile).
 - Legare il contatore al mazzo (es. totale del mana proposto dall'Atlas): escluso per ora, il contatore è slegato
@@ -34,6 +38,7 @@ Dall'iniziativa *Analytics: siti con soglia dal testo e mulligan*:
 
 ## Concluse
 
+- *Confronto fra due liste (Mac)*: verificato dall'utente; vedi `CHANGELOG.md`, *Non rilasciato*.
 - *Cartelle dentro gli Avatar*: vedi `CHANGELOG.md`, 0.1.38.
 - *Analytics: siti con soglia dal testo e mulligan*: vedi `CHANGELOG.md`, 0.1.27.
 - *Contatore di vita e mana (iPhone)*: verificato sul telefono; vedi `CHANGELOG.md`, 0.1.33.

@@ -1,0 +1,63 @@
+import Testing
+
+@testable import DeckCore
+
+private func card(_ name: String, category: String = "Spell") -> Card {
+    Card(
+        name: name, slug: name.lowercased(),
+        engine: .init(
+            type: "Minion", category: category, rarity: "Ordinary", rules: nil, cost: 1, attack: nil, defense: nil,
+            life: nil, water: 0, earth: 0, fire: 0, air: 0, elements: [], subtypes: [], keywords: []),
+        printings: [])
+}
+
+private let catalog = CardCatalog(cards: [card("Bolt"), card("Axe"), card("Tower", category: "Site")])
+
+private func deck(_ entries: [(String, Zone, Int)]) -> Deck {
+    var deck = Deck(name: "x")
+    for (slug, zone, count) in entries { deck.adjust(slug, in: zone, by: count) }
+    return deck
+}
+
+@Test func diffListsCopiesByZone() {
+    let diff = DeckDiff(
+        deck([("bolt", .spellbook, 4), ("tower", .atlas, 2)]),
+        deck([("bolt", .spellbook, 2), ("axe", .spellbook, 3), ("tower", .atlas, 2)]),
+        catalog: catalog)
+
+    #expect(diff.sections.map(\.zone) == [.spellbook, .atlas])
+    #expect(diff.sections[0].rows.map(\.name) == ["Axe", "Bolt"])
+    #expect(diff.sections[0].rows.map(\.delta) == [3, -2])
+    #expect(diff.sections[0].mine == 4)
+    #expect(diff.sections[0].theirs == 5)
+    #expect(diff.added == 3)
+    #expect(diff.removed == 2)
+    #expect(diff.visibleSections(includingEqual: false).map(\.zone) == [.spellbook])
+    #expect(diff.visibleSections(includingEqual: true).map(\.zone) == [.spellbook, .atlas])
+}
+
+@Test func diffShowsCardMovedBetweenZonesInBoth() {
+    let diff = DeckDiff(
+        deck([("bolt", .spellbook, 1)]), deck([("bolt", .collection, 1)]), catalog: catalog)
+
+    #expect(diff.sections.map(\.zone) == [.spellbook, .collection])
+    #expect(diff.added == 1)
+    #expect(diff.removed == 1)
+    #expect(!diff.isIdentical)
+}
+
+@Test func diffIgnoresMaybeboard() {
+    let diff = DeckDiff(
+        deck([("bolt", .spellbook, 2), ("axe", .maybeboard, 1)]), deck([("bolt", .spellbook, 2)]), catalog: catalog)
+
+    #expect(diff.isIdentical)
+    #expect(diff.visibleSections(includingEqual: false).isEmpty)
+}
+
+@Test func diffAgainstPastedList() {
+    let pasted = Decklist.parse("3 Bolt\n\nSideboard\n1 Axe", name: "x", catalog: catalog)
+    let diff = DeckDiff(deck([("bolt", .spellbook, 3)]), pasted.deck, catalog: catalog)
+
+    #expect(diff.visibleSections(includingEqual: false).map(\.zone) == [.collection])
+    #expect(diff.added == 1)
+}

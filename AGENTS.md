@@ -110,6 +110,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `AvatarGroup.swift` | gruppi di mazzi per Avatar e, dentro, le cartelle dell'utente (`Deck.folder`, righe in `DeckListRow`) |
 | `Decklist.swift`, `Curiosa.swift` | esportazione/importazione testuale e import da link Curiosa |
 | `PSO.swift`, `PSOClient.swift` | Play Sorcery Online: dati e decisioni (corpo da inviare, collegamento `Deck.pso`, stato e azione) e richieste alla Lambda `PsoBroker`, che custodisce secret e token |
+| `DeckDiff.swift` | confronto fra due liste, zona per zona (senza Maybeboard) |
 | `Stats.swift` | `DeckStats`, `DeckRules` (limiti di copie per rarità, minimi del mazzo, massimo Collection; l'eccezione "any number of" nel testo della carta) e `SampleHand` |
 | `DeckStorage.swift`, `DeckLibrary.swift` | un file JSON per mazzo, con copie di riserva (`DeckBackup`, in `decks-backups`) prima di sostituzioni ed eliminazioni; `DeckLibrary` (`@MainActor @Observable`) raccoglie i mazzi, le modifiche con annulla, le eliminazioni e la sincronizzazione (usata da Mac e iPhone; nei test la tabella si finge con `DeckTable.transport`) |
 | `DeckSync.swift`, `AWS.swift` | piano di sincronizzazione con DynamoDB; firma SigV4, STS e DynamoDB senza SDK |
@@ -130,7 +131,7 @@ annullamento, sincronizzazione).
 `DeckBuilderApp` (ingresso e menu), `ContentView` (barra laterale), `DeckEditorView`, `AnalyticsView`, `InspectorPane` (anteprima), `CardViews`, `ElementIcon`, `FlowLayout` (componenti), `DeckListPane` (elenco a tre colonne), `DeckGalleryView`
 (immagini), `AddCardsPane` (ricerca e, a destra, `DeckSidePane`: l'aggiunta di carte avviene dentro la finestra del mazzo, non in un foglio), `Sheets` (import, pubblicazione, mano di prova, impostazioni), `CloudSync`
 (sincronizzazione e Portachiavi), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone),
-`ThresholdOddsView` (probabilità di soglia, dentro Analytics), `PSOViews` (account, caricamento e import PSO).
+`ThresholdOddsView` (probabilità di soglia, dentro Analytics), `DiffSheet` (confronto fra liste), `PSOViews` (account, caricamento e import PSO).
 
 ## App per iPhone (`iPhone/`)
 

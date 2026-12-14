@@ -9,6 +9,12 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## Non rilasciato
+
+### Aggiunto
+- *Confronta* (Mac, ⇧⌘D o il pulsante con le due frecce): le differenze, zona per zona, fra il mazzo aperto e un
+  altro mazzo, una lista incollata o un link di Curiosa, che non vengono salvati.
+
 ## 0.1.42 — 2026-12-14
 
 ### Cambiato

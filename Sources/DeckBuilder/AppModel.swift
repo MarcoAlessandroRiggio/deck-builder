@@ -9,7 +9,7 @@ enum SidebarItem: Hashable {
 }
 
 enum ActiveSheet: String, Identifiable {
-    case importList, importPSO, recover, publish, sampleHand
+    case importList, importPSO, recover, publish, sampleHand, diff
     var id: String { rawValue }
 }
 

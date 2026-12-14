@@ -45,6 +45,8 @@ struct DeckBuilderApp: App {
                 Group {
                     Button("Aggiungi carte…") { model.startAdding() }
                         .keyboardShortcut("f")
+                    Button("Confronta con…") { model.sheet = .diff }
+                        .keyboardShortcut("d", modifiers: [.command, .shift])
                     Button("Copia lista") { model.copySelectedList() }
                         .keyboardShortcut("c", modifiers: [.command, .shift])
                     Button("Carica su Play Sorcery Online…") { model.sheet = .publish }
