@@ -93,7 +93,7 @@ struct DeckEditorView: View {
             }
             Button("Mano di prova", systemImage: "hand.raised") { model.sheet = .sampleHand }
                 .help("Mano di prova")
-            Button("Confronta", systemImage: "arrow.left.arrow.right") { model.sheet = .diff }
+            Button("Confronta", systemImage: "arrow.left.arrow.right") { model.selection = .compare }
                 .help("Confronta con un altro mazzo o un’altra lista")
             Button("Copia lista", systemImage: "doc.on.doc") { model.copyList(of: deck) }
                 .help("Copia la lista negli appunti")

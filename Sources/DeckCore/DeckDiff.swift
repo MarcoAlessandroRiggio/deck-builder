@@ -8,13 +8,16 @@ public struct DeckDiff: Equatable, Sendable {
     public static let zones: [Zone] = [.avatar, .spellbook, .atlas, .collection]
 
     public struct Row: Equatable, Sendable, Identifiable {
+        public var zone: Zone
         public var card: String  // slug
         public var name: String
         public var mine: Int
         public var theirs: Int
         /// Positivo se l'altra lista ha più copie.
         public var delta: Int { theirs - mine }
-        public var id: String { card }
+        /// Con la zona: la stessa carta può avere una riga in più zone, e le righe di una `List` devono
+        /// avere identificativi diversi.
+        public var id: String { "\(zone.rawValue)/\(card)" }
     }
 
     public struct Section: Equatable, Sendable, Identifiable {
@@ -35,7 +38,7 @@ public struct DeckDiff: Equatable, Sendable {
             }
             let (a, b) = (copies(mine), copies(theirs))
             let rows = Set(a.keys).union(b.keys)
-                .map { Row(card: $0, name: catalog[$0]?.name ?? $0, mine: a[$0] ?? 0, theirs: b[$0] ?? 0) }
+                .map { Row(zone: zone, card: $0, name: catalog[$0]?.name ?? $0, mine: a[$0] ?? 0, theirs: b[$0] ?? 0) }
                 .sorted { ($0.name, $0.card) < ($1.name, $1.card) }
             return rows.isEmpty ? nil : Section(zone: zone, rows: rows)
         }

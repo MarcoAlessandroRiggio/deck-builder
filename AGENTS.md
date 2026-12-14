@@ -131,7 +131,7 @@ annullamento, sincronizzazione).
 `DeckBuilderApp` (ingresso e menu), `ContentView` (barra laterale), `DeckEditorView`, `AnalyticsView`, `InspectorPane` (anteprima), `CardViews`, `ElementIcon`, `FlowLayout` (componenti), `DeckListPane` (elenco a tre colonne), `DeckGalleryView`
 (immagini), `AddCardsPane` (ricerca e, a destra, `DeckSidePane`: l'aggiunta di carte avviene dentro la finestra del mazzo, non in un foglio), `Sheets` (import, pubblicazione, mano di prova, impostazioni), `CloudSync`
 (sincronizzazione e Portachiavi), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone),
-`ThresholdOddsView` (probabilità di soglia, dentro Analytics), `DiffSheet` (confronto fra liste), `PSOViews` (account, caricamento e import PSO).
+`ThresholdOddsView` (probabilità di soglia, dentro Analytics), `CompareView` (sezione Confronto), `PSOViews` (account, caricamento e import PSO).
 
 ## App per iPhone (`iPhone/`)
 

@@ -41,6 +41,8 @@ private func deck(_ entries: [(String, Zone, Int)]) -> Deck {
         deck([("bolt", .spellbook, 1)]), deck([("bolt", .collection, 1)]), catalog: catalog)
 
     #expect(diff.sections.map(\.zone) == [.spellbook, .collection])
+    let ids = diff.sections.flatMap(\.rows).map(\.id)
+    #expect(Set(ids).count == ids.count)
     #expect(diff.added == 1)
     #expect(diff.removed == 1)
     #expect(!diff.isIdentical)

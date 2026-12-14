@@ -9,6 +9,15 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## 0.1.44 — 2026-12-14
+
+### Cambiato
+- Il confronto fra liste (Mac) non è più una finestrella: è la sezione *Confronto*, sotto *Strumenti*, con
+  l’anteprima delle carte al passaggio del mouse. Il pulsante con le due frecce e ⇧⌘D portano lì.
+
+### Corretto
+- Nel confronto, una carta diversa sia nello Spellbook sia nella Collection ripeteva la stessa riga (Mac).
+
 ## 0.1.43 — 2026-12-14
 
 ### Aggiunto

@@ -16,6 +16,8 @@ struct ContentView: View {
                 DeckEditorView(deckID: id).id(id)
             case .analytics:
                 AnalyticsView()
+            case .compare:
+                CompareView()
             default:
                 ContentUnavailableView {
                     Label("Nessun mazzo", systemImage: "rectangle.stack")
@@ -35,7 +37,6 @@ struct ContentView: View {
             case .recover: RecoverSheet()
             case .publish: PublishSheet(undo: undoManager)
             case .sampleHand: SampleHandSheet()
-            case .diff: DiffSheet()
             }
         }
         .onChange(of: undoManager, initial: true) { model.windowUndo = undoManager }
@@ -162,6 +163,7 @@ struct SidebarView: View {
             }
             Section("Strumenti") {
                 Label("Analytics", systemImage: "chart.bar.xaxis").tag(SidebarItem.analytics)
+                Label("Confronto", systemImage: "arrow.left.arrow.right").tag(SidebarItem.compare)
             }
         }
         // Il mazzo appena scelto (nuovo, importato, duplicato) deve vedersi anche se il suo gruppo era chiuso.

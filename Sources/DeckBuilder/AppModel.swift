@@ -6,10 +6,11 @@ import SwiftUI
 enum SidebarItem: Hashable {
     case deck(UUID)
     case analytics
+    case compare
 }
 
 enum ActiveSheet: String, Identifiable {
-    case importList, importPSO, recover, publish, sampleHand, diff
+    case importList, importPSO, recover, publish, sampleHand
     var id: String { rawValue }
 }
 
@@ -31,9 +32,12 @@ final class AppModel {
         }
     }
     var selection: SidebarItem? {
-        // Analytics parte dall'ultimo mazzo aperto; dal menu si può poi scegliere un altro.
+        // Analytics e Confronto partono dall'ultimo mazzo aperto; dal menu si può poi scegliere un altro.
         didSet {
-            if case .deck(let id) = selection { analyticsDeckID = id }
+            if case .deck(let id) = selection {
+                analyticsDeckID = id
+                comparison.deckID = id
+            }
             if selection != oldValue { isAdding = false }
         }
     }
@@ -52,6 +56,8 @@ final class AppModel {
     @ObservationIgnored weak var windowUndo: UndoManager?
     /// Mazzo scelto nella sezione Analytics.
     var analyticsDeckID: UUID?
+    /// Scelte della sezione Confronto.
+    var comparison = Comparison()
     /// Ultima carta passata sotto il mouse.
     var hoverSlug: String?
     /// Carta selezionata: finché c'è, l'anteprima resta su di lei.
@@ -108,6 +114,7 @@ final class AppModel {
 
         selection = library.decks.first.map { .deck($0.id) }
         analyticsDeckID = library.decks.first?.id
+        comparison.deckID = analyticsDeckID
         if allowsCloud {
             cloudUser = UserDefaults.standard.string(forKey: "cloudUser")
             usesDiscord = UserDefaults.standard.bool(forKey: "cloudDiscord")
@@ -209,7 +216,7 @@ final class AppModel {
     /// Dopo un'eliminazione (anche arrivata da un altro dispositivo) la selezione passa a un mazzo che c'è.
     func fixSelection() {
         if case .deck(let id) = selection, deck(id) != nil { return }
-        if selection == .analytics { return }
+        if selection == .analytics || selection == .compare { return }
         selection = decks.first.map { .deck($0.id) }
     }
 
