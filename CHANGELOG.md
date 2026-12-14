@@ -9,7 +9,7 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
-## Non rilasciato
+## 0.1.42 — 2026-12-14
 
 ### Cambiato
 - In *Aggiungi carte* (Mac) i riquadri Collection e Maybeboard si chiudono con un clic sull’intestazione.
