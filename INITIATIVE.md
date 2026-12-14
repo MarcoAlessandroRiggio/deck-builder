@@ -38,7 +38,7 @@ Dall'iniziativa *Analytics: siti con soglia dal testo e mulligan*:
 
 ## Concluse
 
-- *Confronto fra due liste (Mac)*: verificato dall'utente; vedi `CHANGELOG.md`, *Non rilasciato*.
+- *Confronto fra due liste (Mac)*: verificato dall'utente; vedi `CHANGELOG.md`, 0.1.43.
 - *Cartelle dentro gli Avatar*: vedi `CHANGELOG.md`, 0.1.38.
 - *Analytics: siti con soglia dal testo e mulligan*: vedi `CHANGELOG.md`, 0.1.27.
 - *Contatore di vita e mana (iPhone)*: verificato sul telefono; vedi `CHANGELOG.md`, 0.1.33.

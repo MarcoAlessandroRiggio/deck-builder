@@ -9,7 +9,7 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
-## Non rilasciato
+## 0.1.43 — 2026-12-14
 
 ### Aggiunto
 - *Confronta* (Mac, ⇧⌘D o il pulsante con le due frecce): le differenze, zona per zona, fra il mazzo aperto e un
