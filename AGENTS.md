@@ -110,7 +110,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `AvatarGroup.swift` | gruppi di mazzi per Avatar e, dentro, le cartelle dell'utente (`Deck.folder`, righe in `DeckListRow`) |
 | `Decklist.swift`, `Curiosa.swift` | esportazione/importazione testuale e import da link Curiosa |
 | `PSO.swift`, `PSOClient.swift` | Play Sorcery Online: dati e decisioni (corpo da inviare, collegamento `Deck.pso`, stato e azione) e richieste alla Lambda `PsoBroker`, che custodisce secret e token |
-| `DeckDiff.swift`, `StatsComparison.swift`, `Comparison.swift` | confronto fra due liste, zona per zona (senza Maybeboard); `Comparison` tiene le scelte della schermata (mazzo, altra lista, testo o link) e decide qual è «l'altra lista»; `StatsComparison` mette le analytics (`DeckStats`, `DeckRules`) delle due liste una accanto all'altra. Usati da Mac e iPhone |
+| `DeckDiff.swift`, `Comparison.swift` | confronto fra due liste, zona per zona (senza Maybeboard); `Comparison` tiene le scelte della schermata (mazzo, altra lista, testo o link) e decide qual è «l'altra lista»; la pagina Analytics (Mac) affianca due `DeckStatsView`. Usati da Mac e iPhone |
 | `Stats.swift` | `DeckStats`, `DeckRules` (limiti di copie per rarità, minimi del mazzo, massimo Collection; l'eccezione "any number of" nel testo della carta) e `SampleHand` |
 | `DeckStorage.swift`, `DeckLibrary.swift` | un file JSON per mazzo, con copie di riserva (`DeckBackup`, in `decks-backups`) prima di sostituzioni ed eliminazioni; `DeckLibrary` (`@MainActor @Observable`) raccoglie i mazzi, le modifiche con annulla, le eliminazioni e la sincronizzazione (usata da Mac e iPhone; nei test la tabella si finge con `DeckTable.transport`) |
 | `DeckSync.swift`, `AWS.swift` | piano di sincronizzazione con DynamoDB; firma SigV4, STS e DynamoDB senza SDK |
@@ -149,7 +149,7 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
 - Solo in Debug, per provare senza toccare lo schermo: variabili d'ambiente `PHONE_DATA` (cartella dati; disattiva
   anche la sincronizzazione), `PHONE_OPEN` (nome mazzo), `PHONE_ZONE`, `PHONE_VIEW=gallery|list`, `PHONE_SEARCH`,
   `PHONE_CARD` (slug della carta), `PHONE_SETTINGS`, `PHONE_ODDS` (probabilità di soglia del mazzo aperto), `PHONE_COMPARE` (confronto del mazzo aperto; con
-  `PHONE_COMPARE_TEXT` la lista incollata, con `PHONE_COMPARE_OTHER` il nome di un altro mazzo, con `PHONE_COMPARE_PAGE=analytics` la pagina delle analytics),
+  `PHONE_COMPARE_TEXT` la lista incollata, con `PHONE_COMPARE_OTHER` il nome di un altro mazzo),
   `PHONE_COUNTER` (contatore di vita; `=history` apre anche lo storico; lo stato sta in `UserDefaults`, chiave
   `lifeCounter`). Con `simctl`: prefisso `SIMCTL_CHILD_`.
 - Rinnovo della firma gratuita (7 giorni): `iPhone/scripts/reinstall.sh` (compila e installa con `devicectl`, solo se

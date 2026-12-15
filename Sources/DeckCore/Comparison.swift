@@ -13,7 +13,7 @@ public struct Comparison: Sendable {
     /// Lista incollata o link di Curiosa, con `source == .text`.
     public var text = ""
     public var showEqual = false
-    /// Cosa mostrare del confronto: le carte o le analytics.
+    /// Cosa mostrare del confronto (Mac): le carte o le analytics dei due mazzi.
     public var page = Page.cards
     /// La lista letta dal link di Curiosa.
     public var downloaded: Decklist.ImportResult?
@@ -58,11 +58,5 @@ public struct Comparison: Sendable {
     public func diff(among decks: [Deck], catalog: CardCatalog) -> DeckDiff? {
         guard let mine = mine(among: decks), let other = other(among: decks, catalog: catalog) else { return nil }
         return DeckDiff(mine, other, catalog: catalog)
-    }
-
-    /// Le analytics delle due liste, una accanto all'altra.
-    public func stats(among decks: [Deck], catalog: CardCatalog) -> StatsComparison? {
-        guard let mine = mine(among: decks), let other = other(among: decks, catalog: catalog) else { return nil }
-        return StatsComparison(mine, other, catalog: catalog)
     }
 }

@@ -100,35 +100,3 @@ private func deck(_ entries: [(String, Zone, Int)]) -> Deck {
     comparison.textChanged()
     #expect(comparison.diff(among: [a], catalog: catalog) == nil)
 }
-
-@Test func statsComparisonPutsTheTwoListsSideBySide() {
-    let a = deck([("bolt", .spellbook, 4), ("tower", .atlas, 2)])
-    let b = deck([("bolt", .spellbook, 2), ("axe", .spellbook, 3), ("tower", .atlas, 2)])
-    let stats = StatsComparison(a, b, catalog: catalog)
-
-    let cards = stats.sections[0].metrics
-    #expect(cards.map(\.title) == ["Spellbook", "Atlas", "Collection"])
-    #expect(cards.map(\.mine) == [4, 2, 0])
-    #expect(cards.map(\.theirs) == [5, 2, 0])
-    #expect(cards[0].delta == 1 && cards[1].isEqual)
-
-    let curve = stats.sections[1].metrics
-    #expect(curve[0].title == "Costo medio" && curve[0].isDecimal && curve[0].isEqual)
-    #expect(curve[2].title == "Costo 1" && curve[2].mine == 4 && curve[2].theirs == 5)
-
-    // Senza le misure uguali restano solo le differenze: carte nello Spellbook, carte di costo 1, tipo.
-    let differences = stats.visibleSections(includingEqual: false)
-    #expect(differences.map(\.title) == ["Carte", "Curva di mana", "Tipi nello Spellbook"])
-    #expect(differences[0].metrics.map(\.title) == ["Spellbook"])
-    #expect(stats.visibleSections(includingEqual: true).count == stats.sections.count)
-    #expect(stats.mineIssues.contains { $0.hasPrefix("Spellbook:") })
-}
-
-@Test func comparisonStatsNeedBothLists() {
-    let a = deck([("bolt", .spellbook, 1)])
-    var comparison = Comparison(deckID: a.id)
-    #expect(comparison.stats(among: [a], catalog: catalog) == nil)
-    comparison.source = .text
-    comparison.text = "1 Bolt"
-    #expect(comparison.stats(among: [a], catalog: catalog) != nil)
-}

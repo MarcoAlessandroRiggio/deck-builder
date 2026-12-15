@@ -9,6 +9,11 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## 0.1.47 — 2026-12-15
+
+### Cambiato
+- *Confronto* (Mac): la pagina *Analytics* non è più una tabella di differenze ma la schermata Analytics di entrambe le liste, una accanto all’altra. Su iPhone la pagina Analytics del confronto è tolta (non c’è una schermata Analytics da affiancare).
+
 ## 0.1.46 — 2026-12-15
 
 ### Aggiunto
