@@ -24,6 +24,9 @@ final class PhoneModel {
     let allowsCloud = ProcessInfo.processInfo.environment["PHONE_DATA"] == nil
 
     @ObservationIgnored private var account: CloudAccount?
+    /// Un accesso che aspetta la conferma: i mazzi di questo iPhone sono di un altro utente.
+    var accountSwitch: AccountSwitch?
+    @ObservationIgnored private var pendingSignIn: (account: CloudAccount, user: String, previous: DiscordSession?)?
     /// L'accesso è con Discord (altrimenti si usano ancora le vecchie chiavi AWS salvate).
     var usesDiscord = false {
         didSet { if allowsCloud { UserDefaults.standard.set(usesDiscord, forKey: "cloudDiscord") } }
@@ -78,20 +81,54 @@ final class PhoneModel {
     // MARK: Sincronizzazione
 
     /// Completa l'accesso con Discord, controlla di poter leggere i propri mazzi e fa il primo allineamento.
+    /// Se i mazzi di questo iPhone sono di un altro utente, si ferma e chiede conferma (`accountSwitch`).
     func signIn(_ authorization: DiscordAuthorization, callback: URL) async throws {
         let session = try await DiscordClient().signIn(authorization, callback: callback)
+        // Se l'accesso nuovo non riesce, la sessione che c'era (ancora valida) non va persa.
+        let previous = Keychain.loadDiscord()
         try Keychain.saveDiscord(session)
         let signedIn = CloudAccount(session: session) { try Keychain.saveDiscord($0) }
+        let user: String
         do {
             let lease = try await signedIn.lease()
             _ = try await DeckTable(credentials: lease.credentials)
                 .items(in: RemoteDeck.partition(user: lease.user))
-            account = signedIn
-            cloudUser = lease.user
+            user = lease.user
         } catch {
-            Keychain.deleteDiscord()
+            if let previous { try? Keychain.saveDiscord(previous) } else { Keychain.deleteDiscord() }
             throw error
         }
+        if case .confirm(let before) = SyncOwner.decision(
+            saved: library.syncOwner, signingIn: user, hasDecks: !library.decks.isEmpty)
+        {
+            pendingSignIn = (signedIn, user, previous)
+            accountSwitch = AccountSwitch(previous: before, new: user)
+            return
+        }
+        await finishSignIn(signedIn, user: user)
+    }
+
+    /// La persona ha confermato: i mazzi di questo iPhone passano al nuovo utente.
+    func confirmAccountSwitch() async {
+        guard let pending = pendingSignIn else { return }
+        pendingSignIn = nil
+        accountSwitch = nil
+        library.adoptOwner(pending.user)
+        await finishSignIn(pending.account, user: pending.user)
+    }
+
+    /// La persona ha annullato: resta l'accesso di prima, se c'era.
+    func cancelAccountSwitch() {
+        if let pending = pendingSignIn {
+            if let previous = pending.previous { try? Keychain.saveDiscord(previous) } else { Keychain.deleteDiscord() }
+        }
+        pendingSignIn = nil
+        accountSwitch = nil
+    }
+
+    private func finishSignIn(_ signedIn: CloudAccount, user: String) async {
+        account = signedIn
+        cloudUser = user
         // Da qui le chiavi AWS non servono più.
         Keychain.delete()
         usesDiscord = true
@@ -142,10 +179,13 @@ final class PhoneModel {
         do {
             let table = DeckTable(credentials: try await currentCredentials())
             try await library.sync(table: table, user: user)
+            // Scollegato mentre si sincronizzava: l'esito non riguarda più nessun account.
+            guard cloudUser == user else { return }
             lastSync = .now
             cloudError = nil
             needsLogin = false
         } catch {
+            guard cloudUser == user else { return }
             if error as? DiscordError == .loginAgain {
                 needsLogin = true
                 account = nil
@@ -178,13 +218,21 @@ enum Keychain {
         read(discord).flatMap { try? JSONDecoder().decode(DiscordSession.self, from: $0) }
     }
 
+    /// Aggiorna la voce se c'è, altrimenti la aggiunge: mai «cancella e poi aggiungi», che se fallisce a metà
+    /// perde la sessione (il token di rinnovo di Discord cambia a ogni uso, quello vecchio non vale più).
     static func saveDiscord(_ session: DiscordSession) throws {
-        remove(discord)
-        var new = query(discord)
-        new[kSecValueData as String] = try JSONEncoder().encode(session)
+        let data = try JSONEncoder().encode(session)
         // Solo su questo dispositivo e solo dopo il primo sblocco.
-        new[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let status = SecItemAdd(new as CFDictionary, nil)
+        let accessible = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        var status = SecItemUpdate(
+            query(discord) as CFDictionary,
+            [kSecValueData as String: data, kSecAttrAccessible as String: accessible] as CFDictionary)
+        if status == errSecItemNotFound {
+            var new = query(discord)
+            new[kSecValueData as String] = data
+            new[kSecAttrAccessible as String] = accessible
+            status = SecItemAdd(new as CFDictionary, nil)
+        }
         guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
     }
 

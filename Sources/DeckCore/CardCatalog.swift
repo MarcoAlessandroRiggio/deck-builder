@@ -54,8 +54,16 @@ public struct CardCatalog: Sendable {
         byName = Dictionary(sorted.map { (Self.normalize($0.name), $0) }, uniquingKeysWith: { a, _ in a })
     }
 
+    /// Una carta che non si legge (campo nuovo o inatteso) viene saltata: le altre restano. Se non se ne legge
+    /// nessuna, il formato è cambiato davvero e l'errore si segnala, così il catalogo in cache non si perde.
     public static func decode(_ data: Data) throws -> CardCatalog {
-        CardCatalog(cards: try JSONDecoder().decode([Card].self, from: data))
+        struct Lossy: Decodable {
+            var card: Card?
+            init(from decoder: Decoder) throws { card = try? Card(from: decoder) }
+        }
+        let cards = try JSONDecoder().decode([Lossy].self, from: data).compactMap(\.card)
+        if cards.isEmpty { _ = try JSONDecoder().decode([Card].self, from: data) }
+        return CardCatalog(cards: cards)
     }
 
     public subscript(slug: String) -> Card? { bySlug[slug] }

@@ -142,3 +142,32 @@ private func deck(linkedAt revision: String? = nil, copies: Int = 2) -> Deck {
     // Annullando il passaggio che ha portato qui la versione di PSO torna anche il collegamento di prima.
     #expect(Deck.restoring(before, undoing: uploaded, from: uploaded).pso == nil)
 }
+
+@Test func idsFromOutsideCannotChangeTheRequestPath() async throws {
+    let server = Server([(200, remote(revision: "1")), (200, remote(revision: "1"))])
+    for bad in ["..", ".", ""] {
+        await #expect(throws: PSOError.self) { _ = try await server.client.deck(bad, of: account) }
+        await #expect(throws: PSOError.self) { _ = try await server.client.decks(of: bad) }
+    }
+    #expect(server.requests.isEmpty)
+    // Gli altri caratteri non cambiano il percorso: restano dentro il loro segmento.
+    _ = try await server.client.deck("../x?y", of: account)
+    #expect(server.requests.first?.url?.absoluteString
+        == "https://pso.example/accounts/\(account)/decks/..%2Fx%3Fy")
+    _ = try await server.client.deck("mdVuxFMk7MkV", of: account)
+    #expect(server.requests.last?.url?.path == "/accounts/\(account)/decks/mdVuxFMk7MkV")
+}
+
+@Test func onlyPSOPagesOpenForTheAuthorization() async throws {
+    for good in ["https://playsorceryonline.com/oauth/authorize?state=a", "https://www.playsorceryonline.com/x"] {
+        #expect(PSOClient.isAuthorizationPage(URL(string: good)!))
+    }
+    for bad in [
+        "http://playsorceryonline.com/x", "https://playsorceryonline.com.evil.example/x",
+        "https://evilplaysorceryonline.com/x", "file:///etc/hosts", "deckbuilder-pso:/x",
+    ] {
+        #expect(!PSOClient.isAuthorizationPage(URL(string: bad)!))
+    }
+    let server = Server([(200, #"{"url":"https://evil.example/login"}"#)])
+    await #expect(throws: PSOError.self) { _ = try await server.client.authorizationURL() }
+}

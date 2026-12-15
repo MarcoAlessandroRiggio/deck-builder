@@ -314,7 +314,7 @@ struct DeckSidePane: View {
         .contextMenu {
             if entry.zone != .avatar {
                 Menu("Sposta in") {
-                    ForEach(Zone.allowed(forAll: [item.card]).filter { $0 != entry.zone && $0 != .avatar }) { zone in
+                    ForEach(Zone.moveTargets(for: item.card, from: entry.zone)) { zone in
                         Button(zone.label) {
                             model.update(deckID, undo: undo) { $0.move(entry, to: zone, catalog: model.catalog) }
                         }

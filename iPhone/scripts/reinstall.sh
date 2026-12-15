@@ -35,7 +35,10 @@ log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; }
 notify() {
     local text="$1" mode="${2:-}" app="$STATE/Notifier.app" source="$ROOT/iPhone/scripts/notifier/main.swift"
     local args=(--title "Deck Builder per iPhone" --body "$text")
-    [ "$mode" = "--info" ] || args+=(--command "FORCE=1 /bin/bash '$SCRIPT'")
+    # Il comando passa da /bin/sh -c: gli apostrofi del percorso si chiudono e si riaprono, così non lo rompono.
+    local apostrophe="'" quote="'\\''" quoted
+    quoted="${SCRIPT//$apostrophe/$quote}"
+    [ "$mode" = "--info" ] || args+=(--command "FORCE=1 /bin/bash '$quoted'")
     if [ ! -d "$app" ] || [ "$source" -nt "$app/Contents/MacOS/Notifier" ]; then
         "$ROOT/iPhone/scripts/notifier/build.sh" "$STATE" "$PREFIX.deckbuilder.notifier" >> "$LOG" 2>&1 \
             || { log "app delle notifiche non compilata"; return 1; }
@@ -69,6 +72,10 @@ trap 'rmdir "$LOCK"' EXIT
 
 NOW=$(date +%s)
 LAST=$(cat "$STATE/last-install" 2>/dev/null || echo 0)
+# Un file rovinato (non un numero) vale «mai installata»: si reinstalla invece di fermarsi sul confronto.
+case "$LAST" in ''|*[!0-9]*) LAST=0 ;; esac
+case "$MAX_AGE_DAYS" in ''|*[!0-9]*) MAX_AGE_DAYS=4 ;; esac
+case "$WARN_AGE_DAYS" in ''|*[!0-9]*) WARN_AGE_DAYS=5 ;; esac
 AGE_DAYS=$(( (NOW - LAST) / 86400 ))
 if [ "${FORCE:-0}" != 1 ] && [ "$LAST" -gt 0 ] && [ "$AGE_DAYS" -lt "$MAX_AGE_DAYS" ]; then
     exit 0

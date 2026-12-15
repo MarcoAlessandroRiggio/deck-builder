@@ -92,6 +92,9 @@ final class AppModel {
     /// Falso nelle istanze di prova (DECKBUILDER_DATA).
     let allowsCloud = ProcessInfo.processInfo.environment["DECKBUILDER_DATA"] == nil
     @ObservationIgnored var cloudAccount: CloudAccount?
+    /// Un accesso che aspetta la conferma: i mazzi di questo Mac sono di un altro utente.
+    var accountSwitch: AccountSwitch?
+    @ObservationIgnored var pendingSignIn: (account: CloudAccount, user: String, previous: DiscordSession?)?
     /// L'accesso è con Discord (altrimenti si usano ancora le vecchie chiavi AWS salvate).
     var usesDiscord = false {
         didSet { if allowsCloud { UserDefaults.standard.set(usesDiscord, forKey: "cloudDiscord") } }

@@ -214,7 +214,7 @@ struct DeckView: View {
     private func moveMenu(_ item: DeckGroup.Item, deck: Deck) -> some View {
         if item.entry.zone != .avatar {
             Section("Sposta in") {
-                ForEach(Zone.allowed(forAll: [item.card]).filter { $0 != item.entry.zone && $0 != .avatar }) { target in
+                ForEach(Zone.moveTargets(for: item.card, from: item.entry.zone)) { target in
                     Button(target.label) {
                         change { $0.move(item.entry, to: target, catalog: model.catalog) }
                     }

@@ -223,3 +223,57 @@ private func table(_ fake: FakeTable) -> DeckTable {
     #expect(library.backups().first?.deck.id == gone.id)
     #expect(await fake.puts == 1)
 }
+
+@Test func twoBackupsInTheSameMillisecondBothSurvive() throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let storage = DeckStorage(folder: folder.appending(path: "decks"))
+    let at = Date(timeIntervalSince1970: 1_800_000_000)
+    var deck = Deck(name: "uno")
+    try storage.backup(deck, reason: .replaced, at: at)
+    deck.name = "due"
+    try storage.backup(deck, reason: .replaced, at: at)
+    #expect(Set(storage.backups().map(\.deck.name)) == ["uno", "due"])
+}
+
+@MainActor @Test func aClockInTheFutureIsBroughtBackToNow() throws {
+    let root = folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let library = DeckLibrary(folder: root)
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    var wrong = Deck(name: "futuro")
+    wrong.updatedAt = now.addingTimeInterval(86_400)
+    var fine = Deck(name: "ok")
+    fine.updatedAt = now.addingTimeInterval(60)  // dentro la tolleranza
+    library.insert(wrong)
+    library.insert(fine)
+
+    #expect(library.healClock(now: now) == 1)
+    #expect(library.deck(wrong.id)?.updatedAt == now)
+    #expect(library.deck(fine.id)?.updatedAt == fine.updatedAt)
+    // Anche su disco, e una seconda volta non c'è più nulla da correggere.
+    #expect(DeckLibrary(folder: root).deck(wrong.id)?.updatedAt == now)
+    #expect(library.healClock(now: now) == 0)
+}
+
+@MainActor @Test func decksBelongToTheLastUserAndSwitchingNeedsAConfirmation() throws {
+    let root = folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let library = DeckLibrary(folder: root)
+    library.insert(Deck(name: "mio"))
+    #expect(library.syncOwner == nil)
+    #expect(SyncOwner.decision(saved: library.syncOwner, signingIn: "ada", hasDecks: true) == .proceed)
+
+    library.adoptOwner("ada")
+    #expect(DeckLibrary(folder: root).syncOwner == "ada")
+    #expect(SyncOwner.decision(saved: "ada", signingIn: "ada", hasDecks: true) == .proceed)
+    #expect(SyncOwner.decision(saved: "ada", signingIn: "bea", hasDecks: true) == .confirm(previous: "ada"))
+    // Senza mazzi non c'è nulla da caricare nello spazio sbagliato.
+    #expect(SyncOwner.decision(saved: "ada", signingIn: "bea", hasDecks: false) == .proceed)
+
+    // Le eliminazioni in sospeso erano di Ada: Bea non le eredita.
+    library.trash(library.decks[0])
+    #expect(!library.deletions.isEmpty)
+    library.adoptOwner("bea")
+    #expect(library.deletions.isEmpty && library.syncOwner == "bea")
+}

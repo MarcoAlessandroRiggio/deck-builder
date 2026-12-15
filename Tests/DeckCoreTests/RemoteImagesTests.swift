@@ -169,3 +169,18 @@ private let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3]
     #expect(!RemoteImageStore.isImage(Data("version https://git-lfs".utf8)))
     #expect(!RemoteImageStore.isImage(Data()))
 }
+
+@Test func imageIndexFindsFilesInSubfoldersByLowercasedSlug() throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: "indice-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: root) }
+    let nested = root.appending(path: "Alpha/B")
+    try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
+    for name in ["001-Abundance-b-f.PNG", "002-bolt-b-s.jpg", "note.txt", ".nascosto.png"] {
+        try Data([0]).write(to: nested.appending(path: name))
+    }
+    let index = ImageIndex(folder: root)
+    // Il testo e i file nascosti non contano; maiuscole ed estensione non importano.
+    #expect(index.count == 2)
+    #expect(ImageIndex().count == 0)
+    #expect(ImageIndex(folder: root.appending(path: "non-esiste")).count == 0)
+}

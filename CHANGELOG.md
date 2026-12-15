@@ -9,6 +9,38 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## 0.1.49 — 2026-12-16
+
+### Aggiunto
+- Accedendo con un utente diverso da quello dei mazzi presenti sul dispositivo (Mac e iPhone), l'app chiede conferma
+  prima di caricarli nel suo spazio; annullando resta l'accesso di prima.
+
+### Corretto
+- Sessione Discord e token degli aggiornamenti nel Portachiavi si aggiornano sul posto (prima: cancella e aggiungi,
+  che se falliva a metà faceva perdere la sessione). Mac e iPhone.
+- I mazzi conservano i campi scritti da una versione più recente dell'app: un Mac o un iPhone non aggiornato non li
+  fa più sparire alla prima modifica.
+- Le date di modifica nel futuro (orologio sbagliato) si riportano a «adesso» prima di sincronizzare, così non
+  battono le modifiche vere fatte dopo.
+
+- PSO (Mac e iPhone): gli identificativi di account e mazzi entrano nell'indirizzo solo codificati (niente `..` o `/`
+  che portino a un'altra richiesta), e la pagina di autorizzazione si apre solo se è di PSO, in https.
+- Aggiornamenti (Mac): timeout e tetto di dimensione per la descrizione della release e per lo zip; i redirect
+  non-https non si seguono, e anche la richiesta della release non fa uscire il token da GitHub.
+- Curiosa e immagini (Mac e iPhone): tetto di dimensione per la pagina del mazzo e per ogni immagine.
+- Catalogo carte (Mac e iPhone): una carta che non si legge viene saltata, le altre restano (prima falliva tutto
+  l'aggiornamento).
+- Eliminazione di un mazzo su iPhone (senza Cestino): se la copia di riserva non riesce, il mazzo non si cancella.
+  Due copie di riserva nello stesso millisecondo non si sovrascrivono più.
+- Sincronizzazione (Mac e iPhone): scollegando l'account mentre si sincronizza, l'esito non rimette «sessione
+  scaduta» o l'ultimo aggiornamento; un accesso con Discord non riuscito non cancella più la sessione precedente.
+- Script: `build-app.sh` rifiuta un `BUILD_NUMBER` non numerico; il pulsante «Riprova» delle notifiche regge un
+  apostrofo nel percorso; un `last-install` rovinato non blocca più il rinnovo.
+- L'importazione di una lista (Mac) la rilegge solo quando il testo cambia, non a ogni ridisegno.
+
+### Cambiato
+- CI: su `main` la corsa fallisce se manca il certificato di firma o l’app esce senza team (una release ad hoc blocca gli aggiornamenti); la release si crea come bozza e si pubblica dopo aver caricato i file; le corse su `main` non si annullano più a vicenda; il portachiavi temporaneo della firma si cancella a fine corsa.
+
 ## 0.1.48 — 2026-12-15
 
 ### Corretto

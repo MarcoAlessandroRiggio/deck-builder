@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import DeckCore
@@ -99,4 +100,17 @@ private func deck(_ entries: [(String, Zone, Int)]) -> Deck {
     #expect(comparison.diff(among: [a], catalog: catalog)?.added == 2)
     comparison.textChanged()
     #expect(comparison.diff(among: [a], catalog: catalog) == nil)
+}
+
+@Test func aCardThatCannotBeReadDoesNotLoseTheCatalog() throws {
+    let good = try JSONEncoder().encode([card("Bolt"), card("Axe")])
+    var list = try #require(JSONSerialization.jsonObject(with: good) as? [[String: Any]])
+    list.insert(["name": "Rotta", "slug": 5], at: 1)
+    let mixed = try JSONSerialization.data(withJSONObject: list)
+    #expect(try CardCatalog.decode(mixed).cards.map(\.name) == ["Axe", "Bolt"])
+
+    // Se non se ne legge nessuna il formato è cambiato: errore, e si tiene il catalogo che c'era.
+    let broken = try JSONSerialization.data(withJSONObject: [["name": "Rotta"], ["slug": 1]])
+    #expect(throws: (any Error).self) { try CardCatalog.decode(broken) }
+    #expect(try CardCatalog.decode(Data("[]".utf8)).cards.isEmpty)
 }

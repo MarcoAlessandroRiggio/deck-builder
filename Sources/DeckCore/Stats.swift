@@ -12,6 +12,11 @@ public struct DeckStats: Sendable {
     public var siteThreshold: [Element: Int] = [:]
     public var averageCost: Double = 0
 
+    /// I tipi dello Spellbook in ordine alfabetico, con le copie.
+    public var typeCounts: [(type: String, count: Int)] {
+        types.sorted { $0.key < $1.key }.map { (type: $0.key, count: $0.value) }
+    }
+
     public init(deck: Deck, catalog: CardCatalog) {
         var costSum = 0
         var costCount = 0

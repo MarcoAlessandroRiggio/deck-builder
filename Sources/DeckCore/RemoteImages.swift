@@ -129,7 +129,7 @@ public actor RemoteImageStore {
             guard let http = response as? HTTPURLResponse else { return Outcome() }
             if http.statusCode == 404 { return Outcome(notFound: true) }
             // Un errore del server o una pagina di testo non devono finire fra le immagini.
-            guard http.statusCode == 200, isImage(data) else { return Outcome() }
+            guard http.statusCode == 200, data.count <= maxImageBytes, isImage(data) else { return Outcome() }
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try data.write(to: local, options: .atomic)
             return Outcome(file: local)
@@ -137,6 +137,9 @@ public actor RemoteImageStore {
             return Outcome()
         }
     }
+
+    /// Un'immagine di carta pesa meno di un MB: oltre questo tetto non è una carta e non si tiene.
+    static let maxImageBytes = 15_000_000
 
     /// PNG o JPEG, dai primi byte.
     static func isImage(_ data: Data) -> Bool {

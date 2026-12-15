@@ -75,6 +75,17 @@ struct SettingsView: View {
         } footer: {
             Text("Serve un account Discord abilitato. La sessione resta nel Portachiavi di questo iPhone.")
         }
+        // Ogni via di chiusura passa da un pulsante: la scelta si fa lì, non quando l'avviso scompare.
+        .alert(
+            "Cambiare utente?",
+            isPresented: Binding(get: { model.accountSwitch != nil }, set: { _ in }),
+            presenting: model.accountSwitch
+        ) { change in
+            Button("Carica i mazzi come \(change.new)") { Task { await model.confirmAccountSwitch() } }
+            Button("Annulla", role: .cancel) { model.cancelAccountSwitch() }
+        } message: { change in
+            Text("I mazzi di questo iPhone sono di «\(change.previous)». Se continui finiscono nello spazio di «\(change.new)», che li vedrà. Per averne di diversi, annulla ed elimina prima quelli di questo iPhone.")
+        }
     }
 
     @ViewBuilder

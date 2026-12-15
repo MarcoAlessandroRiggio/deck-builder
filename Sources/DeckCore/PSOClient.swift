@@ -39,10 +39,33 @@ public struct PSOClient: Sendable {
 
     // MARK: Account
 
-    /// La pagina di PSO su cui autorizzare l'app.
+    /// Il sito di PSO: la pagina di autorizzazione dev'essere qui, in https.
+    static let host = "playsorceryonline.com"
+
+    /// La pagina di PSO su cui autorizzare l'app. Un indirizzo che non sia di PSO (server compromesso o
+    /// risposta sbagliata) non si apre nel browser.
     public func authorizationURL() async throws -> URL {
         struct Response: Decodable { var url: URL }
-        return try await send("POST", "link", as: Response.self).url
+        let url = try await send("POST", "link", as: Response.self).url
+        guard Self.isAuthorizationPage(url) else {
+            throw PSOError.server("Il server ha indicato una pagina che non è di PSO: collegamento annullato.")
+        }
+        return url
+    }
+
+    static func isAuthorizationPage(_ url: URL) -> Bool {
+        guard url.scheme == "https", let host = url.host()?.lowercased() else { return false }
+        return host == Self.host || host.hasSuffix("." + Self.host)
+    }
+
+    /// Un identificativo preso da una risposta o da un mazzo scaricato diventa un segmento dell'indirizzo:
+    /// niente `/`, `..` o altro che porti a un'altra richiesta.
+    static func segment(_ id: String) throws -> String {
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.~")
+        guard !id.isEmpty, id != ".", id != "..", id.count <= 128,
+            let encoded = id.addingPercentEncoding(withAllowedCharacters: allowed)
+        else { throw PSOError.server("Identificativo PSO non valido.") }
+        return encoded
     }
 
     /// Completa il collegamento con l'indirizzo a cui è tornato il browser aperto su `authorization`.
@@ -64,28 +87,29 @@ public struct PSOClient: Sendable {
     }
 
     public func unlink(_ account: String) async throws {
-        _ = try await data("DELETE", "accounts/\(account)")
+        _ = try await data("DELETE", "accounts/\(Self.segment(account))")
     }
 
     // MARK: Mazzi
 
     public func decks(of account: String) async throws -> [PSODeck] {
-        try await send("GET", "accounts/\(account)/decks", as: PSODeckList.self).decks
+        try await send("GET", "accounts/\(Self.segment(account))/decks", as: PSODeckList.self).decks
     }
 
     public func deck(_ id: String, of account: String) async throws -> PSODeck {
-        try await send("GET", "accounts/\(account)/decks/\(id)", as: PSODeck.self)
+        try await send("GET", "accounts/\(Self.segment(account))/decks/\(Self.segment(id))", as: PSODeck.self)
     }
 
     public func create(_ deck: PSODeckBody, for account: String) async throws -> PSODeck {
-        try await send("POST", "accounts/\(account)/decks", body: JSONEncoder().encode(deck), as: PSODeck.self)
+        try await send(
+            "POST", "accounts/\(Self.segment(account))/decks", body: JSONEncoder().encode(deck), as: PSODeck.self)
     }
 
     public func replace(
         _ id: String, of account: String, with deck: PSODeckBody, revision: String
     ) async throws -> PSODeck {
         try await send(
-            "PUT", "accounts/\(account)/decks/\(id)", body: JSONEncoder().encode(deck), revision: revision,
+            "PUT", "accounts/\(Self.segment(account))/decks/\(Self.segment(id))", body: JSONEncoder().encode(deck), revision: revision,
             as: PSODeck.self)
     }
 
@@ -100,7 +124,15 @@ public struct PSOClient: Sendable {
     private func data(_ method: String, _ path: String, body: Data? = nil, revision: String? = nil) async throws -> Data {
         var renew = false
         while true {
-            var request = URLRequest(url: server.appending(path: path))
+            guard var components = URLComponents(url: server, resolvingAgainstBaseURL: false) else {
+                throw PSOError.server("Indirizzo del server PSO non valido.")
+            }
+            // `path` ha già i segmenti codificati da `segment`.
+            var base = components.percentEncodedPath
+            while base.hasSuffix("/") { base.removeLast() }
+            components.percentEncodedPath = base + "/" + path
+            guard let url = components.url else { throw PSOError.server("Indirizzo del server PSO non valido.") }
+            var request = URLRequest(url: url)
             request.httpMethod = method
             request.timeoutInterval = 30
             request.httpBody = body

@@ -124,3 +124,26 @@ func writesAndReadsTheRealTable() async throws {
     #expect(written && !rejected)
     #expect(read.contains(item))
 }
+
+@Test func fieldsFromANewerAppSurviveALoadAndSave() throws {
+    let newer = #"{"id":"11111111-1111-1111-1111-111111111111","name":"x","notes":"","entries":[],"tags":[],"# +
+        #""cardTags":{},"published":{},"updatedAt":0,"sleeves":{"color":"red","count":3,"on":true,"x":null},"# +
+        #""rating":[1,2.5,"a"],"folder":"Prove"}"#
+    var deck = try JSONDecoder().decode(Deck.self, from: Data(newer.utf8))
+    #expect(deck.folder == "Prove")
+    #expect(Set(deck.unknownFields.keys) == ["sleeves", "rating"])
+
+    deck.name = "y"  // una modifica qui
+    let saved = try JSONEncoder().encode(deck)
+    let json = try #require(JSONSerialization.jsonObject(with: saved) as? [String: Any])
+    #expect(json["name"] as? String == "y")
+    let sleeves = try #require(json["sleeves"] as? [String: Any])
+    #expect(sleeves["color"] as? String == "red" && sleeves["count"] as? Int == 3 && sleeves["on"] as? Bool == true)
+    #expect(sleeves["x"] is NSNull)
+    #expect((json["rating"] as? [Any])?.count == 3)
+    // E ricaricato è lo stesso mazzo, con gli stessi campi.
+    #expect(try JSONDecoder().decode(Deck.self, from: saved) == deck)
+    // La tabella conserva il corpo intero.
+    let item = try RemoteDeck(deck: deck, partition: "USER#a")
+    #expect(item.deck?.unknownFields == deck.unknownFields)
+}

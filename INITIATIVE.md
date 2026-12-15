@@ -15,6 +15,19 @@ Le cose che vogliamo fare, con i passi, i follow-up e le domande aperte. Lo tien
 
 ## Follow-up a sé
 
+Dall'assessment di robustezza (dicembre 2026), voci non fatte (le altre sono nel changelog):
+- Campi sconosciuti anche dentro `DeckEntry`; limite alle versioni «nel futuro» già in tabella (oggi si correggono
+  solo quelle locali); il Mac non imposta `kSecAttrAccessible`; Portachiavi unico per Mac e iPhone (oggi duplicato).
+- Aggiornamento: l'app installata firmata ad hoc non confronta il team (voluto); non c'è un test con un certificato vero.
+- Copie di riserva dei mazzi eliminati: non si potano mai (sono dati di recupero, poco spazio); da decidere se
+  scadono dopo molti mesi.
+- `DeckLibrary.sync`: se `put` rifiuta una versione (in tabella ce n'è una più recente) non resta traccia; il mazzo
+  torna al giro dopo, senza perdite.
+- CI: le azioni di GitHub non sono fissate a uno SHA; ogni push su `main` pubblica una release, anche per sola
+  documentazione.
+- Il menu «Sposta in» della galleria (Mac) non esclude l'Avatar come gli altri due: da uniformare a
+  `Zone.moveTargets`. Lo stato dei caricamenti PSO (`outdated` in `PSOViews`) è deciso nella view.
+
 Dall'iniziativa *Confronto fra due liste*:
 - Applicare le differenze al mazzo: non chiesto finora.
 

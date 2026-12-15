@@ -102,7 +102,7 @@ La voce *Modalità sviluppatore* sul telefono compare solo dopo che Xcode lo ha 
 I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-infra](https://github.com/MarcoAlessandroRiggio/deck-builder-infra). È facoltativa: senza account l’app lavora solo in locale.
 
 1. Chiedi al proprietario di abilitare il tuo account Discord (gli serve il tuo *ID utente*: in Discord, Impostazioni ▸ Avanzate ▸ *Modalità sviluppatore*, poi tasto destro sul tuo nome ▸ *Copia ID utente*).
-2. Nelle Impostazioni (⌘,), sotto *Sincronizzazione*, premi *Accedi con Discord* e autorizza. La sessione resta nel Portachiavi e si rinnova da sola. Chi usava le chiavi AWS continua a sincronizzare e può passare a Discord dallo stesso punto: i mazzi restano quelli.
+2. Nelle Impostazioni (⌘,), sotto *Sincronizzazione*, premi *Accedi con Discord* e autorizza. La sessione resta nel Portachiavi e si rinnova da sola. Chi usava le chiavi AWS continua a sincronizzare e può passare a Discord dallo stesso punto: i mazzi restano quelli. Se su questo dispositivo ci sono i mazzi di un altro utente, l'app chiede conferma prima di caricarli nello spazio di chi accede.
 
 - I mazzi sono **personali** finché non scegli *Condividi* dal menu sul mazzo. I condivisi (icona con due persone) li vedono, modificano ed eliminano tutti gli utenti.
 - L’allineamento avviene all’avvio, tornando all’app, pochi secondi dopo una modifica e con ⌘R.

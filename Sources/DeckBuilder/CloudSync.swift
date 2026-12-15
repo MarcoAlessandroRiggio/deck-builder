@@ -46,11 +46,15 @@ enum Keychain {
         return result as? Data
     }
 
+    /// Aggiorna la voce se c'è, altrimenti la aggiunge: mai «cancella e poi aggiungi», che se fallisce a metà
+    /// perde la sessione (il token di rinnovo di Discord cambia a ogni uso, quello vecchio non vale più).
     private static func write(_ data: Data, to item: (service: String, account: String)) throws {
-        remove(item)
-        var new = query(item)
-        new[kSecValueData as String] = data
-        let status = SecItemAdd(new as CFDictionary, nil)
+        var status = SecItemUpdate(query(item) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if status == errSecItemNotFound {
+            var new = query(item)
+            new[kSecValueData as String] = data
+            status = SecItemAdd(new as CFDictionary, nil)
+        }
         guard status == errSecSuccess else {
             throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
         }
@@ -63,20 +67,54 @@ enum Keychain {
 
 extension AppModel {
     /// Completa l'accesso con Discord, controlla di poter leggere i propri mazzi e fa il primo allineamento.
+    /// Se i mazzi di questo Mac sono di un altro utente, si ferma e chiede conferma (`accountSwitch`).
     func signIn(_ authorization: DiscordAuthorization, callback: URL) async throws {
         let session = try await DiscordClient().signIn(authorization, callback: callback)
+        // Se l'accesso nuovo non riesce, la sessione che c'era (ancora valida) non va persa.
+        let previous = Keychain.loadDiscord()
         try Keychain.saveDiscord(session)
         let account = CloudAccount(session: session) { try Keychain.saveDiscord($0) }
+        let user: String
         do {
             let lease = try await account.lease()
             _ = try await DeckTable(credentials: lease.credentials)
                 .items(in: RemoteDeck.partition(user: lease.user))
-            cloudAccount = account
-            cloudUser = lease.user
+            user = lease.user
         } catch {
-            Keychain.deleteDiscord()
+            if let previous { try? Keychain.saveDiscord(previous) } else { Keychain.deleteDiscord() }
             throw error
         }
+        if case .confirm(let before) = SyncOwner.decision(
+            saved: library.syncOwner, signingIn: user, hasDecks: !library.decks.isEmpty)
+        {
+            pendingSignIn = (account, user, previous)
+            accountSwitch = AccountSwitch(previous: before, new: user)
+            return
+        }
+        await finishSignIn(account, user: user)
+    }
+
+    /// La persona ha confermato: i mazzi di questo Mac passano al nuovo utente.
+    func confirmAccountSwitch() async {
+        guard let pending = pendingSignIn else { return }
+        pendingSignIn = nil
+        accountSwitch = nil
+        library.adoptOwner(pending.user)
+        await finishSignIn(pending.account, user: pending.user)
+    }
+
+    /// La persona ha annullato: resta l'accesso di prima, se c'era.
+    func cancelAccountSwitch() {
+        if let pending = pendingSignIn {
+            if let previous = pending.previous { try? Keychain.saveDiscord(previous) } else { Keychain.deleteDiscord() }
+        }
+        pendingSignIn = nil
+        accountSwitch = nil
+    }
+
+    private func finishSignIn(_ account: CloudAccount, user: String) async {
+        cloudAccount = account
+        cloudUser = user
         // Da qui le chiavi AWS non servono più.
         Keychain.delete()
         usesDiscord = true
@@ -133,10 +171,13 @@ extension AppModel {
             let table = DeckTable(credentials: try await currentCredentials())
             try await library.sync(table: table, user: user)
             fixSelection()
+            // Scollegato mentre si sincronizzava: l'esito non riguarda più nessun account.
+            guard cloudUser == user else { return }
             lastSync = .now
             cloudError = nil
             needsLogin = false
         } catch {
+            guard cloudUser == user else { return }
             if error as? DiscordError == .loginAgain {
                 needsLogin = true
                 cloudAccount = nil
@@ -182,6 +223,17 @@ struct CloudSettings: View {
     @State private var failure = ""
 
     var body: some View {
+        syncSection
+            .alert("Cambiare utente?", isPresented: switching, presenting: model.accountSwitch) { change in
+                Button("Carica i mazzi come \(change.new)") { Task { await model.confirmAccountSwitch() } }
+                Button("Annulla", role: .cancel) { model.cancelAccountSwitch() }
+            } message: { change in
+                Text("I mazzi di questo Mac sono di «\(change.previous)». Se continui finiscono nello spazio di «\(change.new)», che li vedrà. Per averne di diversi, annulla ed elimina prima quelli di questo Mac.")
+            }
+    }
+
+    @ViewBuilder
+    private var syncSection: some View {
         Section("Sincronizzazione") {
             if let user = model.cloudUser {
                 LabeledContent("Utente", value: user)
@@ -209,6 +261,11 @@ struct CloudSettings: View {
             if connecting { ProgressView().controlSize(.small) }
         }
         if !failure.isEmpty { Text(failure).font(.caption).foregroundStyle(.red) }
+    }
+
+    private var switching: Binding<Bool> {
+        // Ogni via di chiusura passa da un pulsante: la scelta si fa lì, non quando l'avviso scompare.
+        Binding(get: { model.accountSwitch != nil }, set: { _ in })
     }
 
     private func signIn() {

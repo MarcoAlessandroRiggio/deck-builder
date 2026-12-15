@@ -16,6 +16,7 @@ public final class DeckLibrary {
     @ObservationIgnored private let storage: DeckStorage
     @ObservationIgnored private let folder: URL
     private var deletionsFile: URL { folder.appending(path: "deletions.json") }
+    private var ownerFile: URL { folder.appending(path: "sync-owner.txt") }
 
     public init(folder: URL) {
         self.folder = folder
@@ -80,9 +81,7 @@ public final class DeckLibrary {
     }
 
     private func remove(_ deck: Deck) throws {
-        do { try storage.trash(deck) } catch {
-            try FileManager.default.removeItem(at: storage.url(for: deck.id))
-        }
+        try storage.trash(deck)
         decks.removeAll { $0.id == deck.id }
     }
 
@@ -99,6 +98,50 @@ public final class DeckLibrary {
 
     // MARK: Sincronizzazione
 
+    /// Margine con cui una data «nel futuro» si considera un orologio sbagliato e non una modifica vera.
+    public static let clockTolerance: TimeInterval = 300
+
+    /// A chi appartengono i mazzi di questa installazione: l'utente con cui si è sincronizzato per ultimo.
+    /// Serve a non caricare i mazzi di una persona nello spazio di un'altra quando cambia l'accesso.
+    public var syncOwner: String? {
+        (try? String(contentsOf: ownerFile, encoding: .utf8)).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    private func setSyncOwner(_ user: String) {
+        guard syncOwner != user else { return }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? Data(user.utf8).write(to: ownerFile, options: .atomic)
+    }
+
+    /// Dopo aver confermato l'accesso di un altro utente: i mazzi diventano suoi. Le eliminazioni in sospeso erano
+    /// del vecchio utente e non vanno applicate al suo spazio.
+    public func adoptOwner(_ user: String) {
+        deletions = [:]
+        saveDeletions()
+        setSyncOwner(user)
+    }
+
+    /// Un mazzo (o un'eliminazione) con la data più avanti di `now` oltre la tolleranza viene da un orologio sbagliato:
+    /// la sua versione supererebbe per sempre le modifiche vere fatte dopo, anche da altri dispositivi. La data si
+    /// riporta a `now`. Restituisce quanti mazzi ha corretto.
+    @discardableResult
+    public func healClock(now: Date = .now) -> Int {
+        let limit = now.addingTimeInterval(Self.clockTolerance)
+        var healed = 0
+        for index in decks.indices where decks[index].updatedAt > limit {
+            decks[index].updatedAt = now
+            persist(decks[index])
+            healed += 1
+        }
+        let late = deletions.filter { $0.value > limit }.keys
+        if !late.isEmpty {
+            for id in late { deletions[id] = now }
+            saveDeletions()
+        }
+        return healed
+    }
+
     /// Porta in locale il risultato della sincronizzazione, saltando i mazzi cambiati nel frattempo.
     func apply(_ plan: SyncPlan, snapshot: [UUID: Date]) throws {
         let local = Dictionary(decks.map { ($0.id, $0.updatedAt) }, uniquingKeysWith: { first, _ in first })
@@ -114,6 +157,7 @@ public final class DeckLibrary {
 
     /// Allinea i mazzi con la tabella: carica i più recenti, scarica quelli nuovi o cambiati altrove.
     public func sync(table: DeckTable, user: String) async throws {
+        healClock()
         let remote = try await table.items(in: RemoteDeck.partition(user: user))
             + table.items(in: RemoteDeck.sharedPartition)
         // Fotografia presa dopo la lettura: quello che cambia da qui in poi resta com'è.
@@ -124,6 +168,7 @@ public final class DeckLibrary {
         try apply(plan, snapshot: snapshot)
         for (id, date) in deleted where deletions[id] == date { deletions[id] = nil }
         saveDeletions()
+        setSyncOwner(user)
     }
 
     private func saveDeletions() {

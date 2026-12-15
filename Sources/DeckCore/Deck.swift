@@ -25,6 +25,12 @@ public enum Zone: String, Codable, CaseIterable, Sendable, Identifiable {
     public static func allowed(for card: Card) -> [Zone] {
         [natural(for: card), .collection, .maybeboard]
     }
+
+    /// Zone del menu «Sposta in» per una carta che sta in `zone`: quelle in cui può stare, tranne dov'è e l'Avatar
+    /// (l'Avatar si cambia aggiungendone un altro).
+    public static func moveTargets(for card: Card?, from zone: Zone) -> [Zone] {
+        allowed(forAll: [card]).filter { $0 != zone && $0 != .avatar }
+    }
 }
 
 public struct DeckEntry: Codable, Hashable, Sendable, Identifiable {
@@ -59,6 +65,57 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
     public var pso: [String: PSOLink]?
     /// Cartella scelta dall'utente, mostrata dentro il gruppo dell'Avatar; assente se il mazzo è fuori.
     public var folder: String?
+    /// Campi di primo livello scritti da una versione più recente dell'app: si conservano e si riscrivono così
+    /// come sono, perché un iPhone o un Mac non aggiornato non li faccia sparire alla prima modifica.
+    public var unknownFields: [String: JSONValue] = [:]
+
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case id, name, notes, entries, tags, cardTags, published, updatedAt, shared, pso, folder
+    }
+
+    private struct AnyKey: CodingKey {
+        var stringValue: String
+        var intValue: Int? { nil }
+        init(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        notes = try values.decode(String.self, forKey: .notes)
+        entries = try values.decode([DeckEntry].self, forKey: .entries)
+        tags = try values.decode([String].self, forKey: .tags)
+        cardTags = try values.decode([String: [String]].self, forKey: .cardTags)
+        published = try values.decode([String: String].self, forKey: .published)
+        updatedAt = try values.decode(Date.self, forKey: .updatedAt)
+        shared = try values.decodeIfPresent(Bool.self, forKey: .shared)
+        pso = try values.decodeIfPresent([String: PSOLink].self, forKey: .pso)
+        folder = try values.decodeIfPresent(String.self, forKey: .folder)
+        let known = Set(CodingKeys.allCases.map(\.stringValue))
+        let all = try decoder.container(keyedBy: AnyKey.self)
+        for key in all.allKeys where !known.contains(key.stringValue) {
+            unknownFields[key.stringValue] = try all.decode(JSONValue.self, forKey: key)
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(id, forKey: .id)
+        try values.encode(name, forKey: .name)
+        try values.encode(notes, forKey: .notes)
+        try values.encode(entries, forKey: .entries)
+        try values.encode(tags, forKey: .tags)
+        try values.encode(cardTags, forKey: .cardTags)
+        try values.encode(published, forKey: .published)
+        try values.encode(updatedAt, forKey: .updatedAt)
+        try values.encodeIfPresent(shared, forKey: .shared)
+        try values.encodeIfPresent(pso, forKey: .pso)
+        try values.encodeIfPresent(folder, forKey: .folder)
+        var extra = encoder.container(keyedBy: AnyKey.self)
+        for (key, value) in unknownFields { try extra.encode(value, forKey: AnyKey(stringValue: key)) }
+    }
 
     public init(name: String) {
         id = UUID()
@@ -116,6 +173,9 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
     public func total(in zone: Zone) -> Int {
         entries.filter { $0.zone == zone }.reduce(0) { $0 + $1.count }
     }
+
+    /// Tutte le copie, di tutte le zone (Avatar e Maybeboard compresi).
+    public var cardCount: Int { entries.reduce(0) { $0 + $1.count } }
 
     /// Quante copie si possono ancora mettere nella zona secondo la rarità; nil se non c'è limite.
     /// Il limite vale per le copie del mazzo (Spellbook, Atlas e Collection insieme) e, a parte,

@@ -104,7 +104,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 
 | File | Cosa contiene |
 | --- | --- |
-| `Deck.swift` | `Zone`, `DeckEntry`, `Deck`: copie, limiti di rarità, spostamenti, tag |
+| `Deck.swift`, `JSONValue.swift` | `Zone`, `DeckEntry`, `Deck`: copie, limiti di rarità, spostamenti, tag; `Deck` conserva i campi che non conosce (`unknownFields`, valori `JSONValue`) |
 | `Card.swift`, `CardCatalog.swift` | carta dell'API ufficiale, ricerca e filtri |
 | `Grouping.swift` | raggruppamenti (zona, tag, tipo, costo, elemento, rarità), `Deck.sections` e `groups(in:by:)`, `mainZones` (il tag vale solo per Avatar e Spellbook) |
 | `AvatarGroup.swift` | gruppi di mazzi per Avatar e, dentro, le cartelle dell'utente (`Deck.folder`, righe in `DeckListRow`) |
@@ -130,7 +130,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 annullamento, sincronizzazione).
 `DeckBuilderApp` (ingresso e menu), `ContentView` (barra laterale), `DeckEditorView`, `AnalyticsView`, `InspectorPane` (anteprima), `CardViews`, `ElementIcon`, `FlowLayout` (componenti), `DeckListPane` (elenco a tre colonne), `DeckGalleryView`
 (immagini), `AddCardsPane` (ricerca e, a destra, `DeckSidePane`: l'aggiunta di carte avviene dentro la finestra del mazzo, non in un foglio), `Sheets` (import, pubblicazione, mano di prova, impostazioni), `CloudSync`
-(sincronizzazione e Portachiavi), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone),
+(sincronizzazione e Portachiavi), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone), `FolderDrop` (rilascio sulle cartelle),
 `ThresholdOddsView` (probabilità di soglia, dentro Analytics), `CompareView` (sezione Confronto), `PSOViews` (account, caricamento e import PSO).
 
 ## App per iPhone (`iPhone/`)
@@ -198,7 +198,9 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
   endpoint documentati, mai scraping né aggirare i blocchi (es. Cloudflare): se bloccano, si chiede a PSO. Il client
   secret e i token di rinnovo stanno sul server (Lambda `PsoBroker`), **mai** nell'app, nel repository o nei log. Un'app
   non approvata collega solo l'account di chi l'ha registrata. Nessun salvataggio automatico: si carica solo con il
-  pulsante; sui mazzi di PSO non si elimina mai nulla.
+  pulsante; sui mazzi di PSO non si elimina mai nulla. Gli identificativi presi da risposte o da mazzi scaricati
+  entrano nell'indirizzo solo dopo `PSOClient.segment` (codificati, mai `..`), e la pagina di autorizzazione si apre
+  solo se è https e di `playsorceryonline.com`.
 - **Segreti**: la sessione Discord (o la vecchia chiave AWS) e il token di aggiornamento stanno nel Portachiavi (servizi `local.deckbuilder.*`).
   Mai nel codice, nei log, nei test o nei commit.
 - **Il push su `main` pubblica una release** e quindi un aggiornamento per gli utenti installati. Non fare push
@@ -209,8 +211,9 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
 `.github/workflows/ci.yml`, runner `xcode-27`:
 
 1. Job `build`: `swift test`, `./build-app.sh` con `BUILD_NUMBER=run_number`, DMG, zip (`ditto -c -k --keepParent`).
-2. Job `release` (solo push su `main`, unico con `contents: write`): crea la release `build-N` con
-   `DeckBuilder.zip` e `DeckBuilder.dmg`; non fa nulla se il tag esiste.
+2. Job `release` (solo push su `main`, unico con `contents: write`): crea la release `build-N` come bozza, carica
+   `DeckBuilder.zip` e `DeckBuilder.dmg` e poi la pubblica; non fa nulla se è già pubblicata, rifà da capo una bozza
+   rimasta da una corsa interrotta. Su `main` le corse non si annullano a vicenda (solo quelle delle pull request).
 
 Le pull request eseguono build e test ma non pubblicano nulla.
 
@@ -233,7 +236,7 @@ notarizzata.
 
 `build-app.sh` firma con il primo certificato *Apple Development* del Mac (o `SIGN_IDENTITY`); senza, ad hoc.
 In CI, solo su `main`, `ci/import-certificate.sh` prende il certificato dai secret `MAC_CERT_P12` (il .p12 in base64)
-e `MAC_CERT_PASSWORD`; senza secret la release esce ad hoc con un avviso. **Serve una firma stabile**: il
+e `MAC_CERT_PASSWORD`; senza secret (o se l'app esce senza team di firma) la corsa su `main` **fallisce**: una release ad hoc non si installa sopra le app già installate. Fuori da `main` si firma ad hoc. **Serve una firma stabile**: il
 Portachiavi lascia leggere le voci senza chiedere solo alle versioni firmate dalla stessa identità (con quella ad hoc
 ogni versione è un'app diversa). Il certificato è del proprietario, scade dopo un anno (si rinnova e si ricaricano i
 secret) e **non va revocato**. Il suo nome contiene l'email del proprietario ed è leggibile nell'app pubblicata
@@ -256,6 +259,16 @@ token sia di questa applicazione e di un account in elenco, poi presta un ruolo 
 Tabella DynamoDB definita nel repository `deck-builder-infra` (CDK). Partizioni `USER#<utente>` (mazzi personali) e
 `SHARED`. Vince la modifica più recente; le eliminazioni restano come segnaposto. `DeckLibrary.apply` e
 `SyncPlan.downloadsToApply/removalsToApply` evitano di sovrascrivere mazzi cambiati durante la sincronizzazione.
+- **Orologio**: la versione è la data di modifica del dispositivo. `DeckLibrary.healClock` (all'inizio di ogni
+  sincronizzazione) riporta a «adesso» le date oltre 5 minuti nel futuro, altrimenti batterebbero per sempre le
+  modifiche vere fatte dopo. AWS rifiuta comunque le richieste firmate con un orologio molto sballato.
+- **Proprietario dei mazzi**: `sync-owner.txt` (nella cartella dati) tiene l'utente con cui si è sincronizzato per
+  ultimo. Accedendo come un altro utente su un'installazione con mazzi (`SyncOwner.decision`) l'app chiede conferma:
+  senza, i mazzi di una persona finirebbero nello spazio di un'altra. Confermando, `adoptOwner` azzera anche le
+  eliminazioni in sospeso.
+- **Campi sconosciuti**: `Deck.unknownFields` conserva i campi di primo livello scritti da una versione più recente
+  (`JSONValue`) e li riscrive, così un'app non aggiornata non li perde. Non vale per i campi dentro `DeckEntry`.
+- **Portachiavi**: la sessione si aggiorna con `SecItemUpdate` (aggiunge solo se manca), mai «cancella e aggiungi».
 
 ## Trappole note
 

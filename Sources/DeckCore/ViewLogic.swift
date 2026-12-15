@@ -243,3 +243,31 @@ extension SyncPlan {
         removals.filter { local[$0] != nil && local[$0] == snapshot[$0] }
     }
 }
+
+// MARK: Cambio di account
+
+/// Cosa fare quando si accede con un utente: se i mazzi di questa installazione sono di un altro, caricarli nel
+/// suo spazio è una scelta da confermare.
+public enum SyncOwner {
+    public enum Decision: Equatable, Sendable {
+        case proceed
+        /// I mazzi sono di `previous`: serve una conferma prima di caricarli per `signingIn`.
+        case confirm(previous: String)
+    }
+
+    public static func decision(saved: String?, signingIn user: String, hasDecks: Bool) -> Decision {
+        guard let saved, saved != user, hasDecks else { return .proceed }
+        return .confirm(previous: saved)
+    }
+}
+
+/// Un accesso in attesa di conferma: i mazzi di questa installazione sono di `previous`, e `new` vuole entrare.
+public struct AccountSwitch: Equatable, Sendable {
+    public var previous: String
+    public var new: String
+
+    public init(previous: String, new: String) {
+        self.previous = previous
+        self.new = new
+    }
+}

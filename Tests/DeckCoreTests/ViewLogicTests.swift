@@ -364,3 +364,19 @@ private func remote(_ id: UUID, at date: Date) -> Deck {
     after.setFolder("Torneo")
     #expect(Deck.restoring(before, undoing: after, from: after).folder == nil)
 }
+
+@Test func moveTargetsSkipTheCurrentZoneAndTheAvatar() {
+    let spell = card("Bolt")
+    let targets = Zone.moveTargets(for: spell, from: .spellbook)
+    #expect(targets == [.collection, .maybeboard])
+    #expect(Zone.moveTargets(for: spell, from: .collection) == [.spellbook, .maybeboard])
+    #expect(!Zone.moveTargets(for: spell, from: .maybeboard).contains(.avatar))
+}
+
+@Test func cardCountAddsEveryZone() {
+    var deck = Deck(name: "x")
+    deck.adjust("a", in: .spellbook, by: 3)
+    deck.adjust("b", in: .maybeboard, by: 2)
+    #expect(deck.cardCount == 5)
+    #expect(Deck(name: "vuoto").cardCount == 0)
+}

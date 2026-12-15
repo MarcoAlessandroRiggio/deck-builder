@@ -69,17 +69,29 @@ public struct UpdateSource: Sendable {
     }
 
     public func latest() async throws -> AppUpdate? {
-        let request = try request(Self.latestURL, accept: "application/vnd.github+json")
-        let (data, response) = try await URLSession.shared.data(for: request)
+        var request = try request(Self.latestURL, accept: "application/vnd.github+json")
+        request.timeoutInterval = 30
+        let (data, response) = try await URLSession.shared.data(for: request, delegate: DropTokenOnRedirect())
         try check(response)
+        guard data.count <= Self.maxReleaseBytes else { throw UpdateError.invalidPackage("risposta troppo grande") }
         return try AppUpdate.decode(data)
     }
 
+    /// Tetti di dimensione: l'app pesa qualche decina di MB, la descrizione della release pochi KB.
+    static let maxZipBytes = 300_000_000
+    static let maxReleaseBytes = 2_000_000
+
     /// Scarica lo zip in un file temporaneo.
     public func download(_ update: AppUpdate) async throws -> URL {
-        let request = try request(update.asset, accept: "application/octet-stream")
+        var request = try request(update.asset, accept: "application/octet-stream")
+        request.timeoutInterval = 120
         let (file, response) = try await URLSession.shared.download(for: request, delegate: DropTokenOnRedirect())
         try check(response)
+        let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int) ?? 0
+        guard size <= Self.maxZipBytes else {
+            try? FileManager.default.removeItem(at: file)
+            throw UpdateError.invalidPackage("lo zip è troppo grande")
+        }
         let zip = FileManager.default.temporaryDirectory.appending(path: "DeckBuilder-\(update.build).zip")
         try? FileManager.default.removeItem(at: zip)
         try FileManager.default.moveItem(at: file, to: zip)
@@ -102,6 +114,8 @@ final class DropTokenOnRedirect: NSObject, URLSessionTaskDelegate {
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
     ) {
+        // Solo https: un redirect verso http porterebbe il resto in chiaro.
+        guard request.url?.scheme == "https" else { return completionHandler(nil) }
         completionHandler(Self.redirected(request))
     }
 

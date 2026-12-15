@@ -34,13 +34,18 @@ public enum Curiosa {
         return parts[1]
     }
 
+    static let maxPageBytes = 8_000_000
+
     public static func fetch(deckID: String, catalog: CardCatalog) async throws -> Decklist.ImportResult {
         var request = URLRequest(url: URL(string: "https://sorcerytcg.com/decks/\(deckID)")!)
         request.setValue("DeckBuilder/0.1", forHTTPHeaderField: "User-Agent")
+        request.timeoutInterval = 30
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status == 404 { throw Failure.notFound }
         guard status == 200 else { throw Failure.http(status) }
+        // Una pagina di mazzo pesa poche centinaia di KB: oltre il tetto non è quella che ci aspettiamo.
+        guard data.count <= maxPageBytes else { throw Failure.unreadable }
         return try parse(html: String(decoding: data, as: UTF8.self), deckID: deckID, catalog: catalog)
     }
 

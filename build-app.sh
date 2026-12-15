@@ -5,6 +5,10 @@ cd "$(dirname "$0")"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 # La CI passa il numero della corsa; 0 è una compilazione locale, che non si aggiorna da sola.
 BUILD_NUMBER="${BUILD_NUMBER:-0}"
+# Finisce nell'Info.plist come versione: dev'essere un numero, altrimenti l'aggiornamento automatico non lo capisce.
+case "$BUILD_NUMBER" in
+    ''|*[!0-9]*) echo "BUILD_NUMBER deve essere un numero intero (era: $BUILD_NUMBER)" >&2; exit 1 ;;
+esac
 
 xcrun swift build -c release
 APP=build/DeckBuilder.app

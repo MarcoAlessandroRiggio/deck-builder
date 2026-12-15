@@ -63,9 +63,15 @@ public struct DeckStorage: Sendable {
 
     /// Sposta il mazzo nel Cestino, così è recuperabile; ne resta anche una copia di riserva.
     public func trash(_ deck: Deck) throws {
-        // La copia di riserva non deve impedire l'eliminazione.
-        try? backup(deck, reason: .deleted)
-        try FileManager.default.trashItem(at: url(for: deck.id), resultingItemURL: nil)
+        // Con il Cestino la copia di riserva è solo una seconda rete: non deve impedire l'eliminazione.
+        let backedUp = (try? backup(deck, reason: .deleted)) != nil
+        do {
+            try FileManager.default.trashItem(at: url(for: deck.id), resultingItemURL: nil)
+        } catch {
+            // Senza Cestino (iPhone) l'eliminazione è definitiva: solo se la copia di riserva è al sicuro.
+            guard backedUp else { throw error }
+            try FileManager.default.removeItem(at: url(for: deck.id))
+        }
     }
 
     // MARK: Copie di riserva
@@ -88,9 +94,13 @@ public struct DeckStorage: Sendable {
         let folder = backupFolder.appending(path: deck.id.uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let data = try JSONEncoder().encode(DeckBackup(savedAt: date, reason: reason, deck: deck))
-        // Millisecondi con zeri davanti: l'ordine dei nomi è quello del tempo.
-        let name = String(format: "%015lld.json", Int64(date.timeIntervalSince1970 * 1000))
-        try data.write(to: folder.appending(path: name), options: .atomic)
+        // Millisecondi con zeri davanti: l'ordine dei nomi è quello del tempo. Due copie nello stesso millisecondo
+        // non si sovrascrivono: la seconda prende il millisecondo dopo.
+        var millis = Int64(date.timeIntervalSince1970 * 1000)
+        while FileManager.default.fileExists(atPath: folder.appending(path: String(format: "%015lld.json", millis)).path) {
+            millis += 1
+        }
+        try data.write(to: folder.appending(path: String(format: "%015lld.json", millis)), options: .atomic)
         for old in files(in: folder).dropFirst(Self.backupsPerDeck) { try FileManager.default.removeItem(at: old) }
     }
 

@@ -103,7 +103,7 @@ struct DeckStatsView: View {
                 ThresholdOddsView(deck: deck, catalog: model.catalog)
             }
             section("Tipi nello Spellbook") {
-                ForEach(stats.types.sorted { $0.key < $1.key }, id: \.key) { type, count in
+                ForEach(stats.typeCounts, id: \.type) { type, count in
                     LabeledContent(type, value: "\(count)")
                 }
             }

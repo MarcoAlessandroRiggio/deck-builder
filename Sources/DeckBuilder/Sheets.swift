@@ -11,11 +11,13 @@ struct ImportSheet: View {
     /// Mazzo letto dal link ma con carte da segnalare: serve una seconda conferma.
     @State private var downloaded: Decklist.ImportResult?
     @State private var failure: String?
+    /// La lista letta dal testo: si rifà solo quando il testo cambia, non a ogni ridisegno (a ogni tasto).
+    @State private var parsed: Decklist.ImportResult?
 
     var body: some View {
         let link = Curiosa.deckID(from: text)
-        let result = downloaded ?? Decklist.parse(link == nil ? text : "", name: name, catalog: model.catalog)
-        let count = result.deck.entries.reduce(0) { $0 + $1.count }
+        let result = downloaded ?? parsed ?? Decklist.parse("", name: name, catalog: model.catalog)
+        let count = result.deck.cardCount
 
         VStack(alignment: .leading, spacing: 10) {
             Text("Importa mazzo").font(.title2.bold())
@@ -65,6 +67,8 @@ struct ImportSheet: View {
             download = nil
             downloaded = nil
             failure = nil
+            // Il nome si applica all'importazione (`insert`): la lettura non ne dipende.
+            parsed = Curiosa.deckID(from: text) == nil ? Decklist.parse(text, name: name, catalog: model.catalog) : nil
             // Con un link il nome arriva dalla pagina, a meno che non se ne scriva uno.
             if Curiosa.deckID(from: text) != nil, name == Self.defaultName { name = "" }
         }
@@ -212,7 +216,7 @@ struct RecoverSheet: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(backup.deck.name)
-                        Text("\(backup.reason == .deleted ? "Eliminato" : "Sostituito") · \(backup.savedAt.formatted(date: .abbreviated, time: .shortened)) · \(backup.deck.entries.reduce(0) { $0 + $1.count }) carte")
+                        Text("\(backup.reason == .deleted ? "Eliminato" : "Sostituito") · \(backup.savedAt.formatted(date: .abbreviated, time: .shortened)) · \(backup.deck.cardCount) carte")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
