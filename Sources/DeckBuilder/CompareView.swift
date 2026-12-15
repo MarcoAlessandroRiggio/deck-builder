@@ -1,19 +1,6 @@
 import DeckCore
 import SwiftUI
 
-/// Le scelte della sezione Confronto: stanno nel modello, così restano passando a un mazzo e tornando.
-struct Comparison {
-    enum Source { case deck, text }
-
-    var deckID: UUID?
-    var source = Source.deck
-    var otherID: UUID?
-    var text = ""
-    var showEqual = false
-    /// La lista letta dal link di Curiosa.
-    var downloaded: Decklist.ImportResult?
-}
-
 /// Confronta un mazzo con un altro mazzo, una lista incollata o un link di Curiosa (che non si salvano).
 struct CompareView: View {
     @Environment(AppModel.self) private var model
@@ -22,10 +9,10 @@ struct CompareView: View {
     @AppStorage("showInspector") private var showInspector = true
 
     var body: some View {
-        let deck = model.comparison.deckID.flatMap(model.deck)
-        let others = model.decks.filter { $0.id != deck?.id }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        let other = other(among: others)
+        let comparison = model.comparison
+        let deck = comparison.mine(among: model.decks)
+        let others = comparison.candidates(among: model.decks)
+        let diff = comparison.diff(among: model.decks, catalog: model.catalog)
 
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 24) {
@@ -34,8 +21,8 @@ struct CompareView: View {
             }
             .padding(20)
             Divider()
-            if let deck, let other {
-                result(DeckDiff(deck, other, catalog: model.catalog), mine: deck.name)
+            if let diff {
+                result(diff)
             } else {
                 ContentUnavailableView {
                     Label("Scegli cosa confrontare", systemImage: "arrow.left.arrow.right")
@@ -62,7 +49,7 @@ struct CompareView: View {
             download?.cancel()
             download = nil
             failure = nil
-            model.comparison.downloaded = nil
+            model.comparison.textChanged()
         }
         .onDisappear { download?.cancel() }
     }
@@ -115,8 +102,8 @@ struct CompareView: View {
     @ViewBuilder
     private var pasteField: some View {
         @Bindable var model = model
-        let link = Curiosa.deckID(from: model.comparison.text)
-        let unknown = (link == nil ? pasted : model.comparison.downloaded)?.unknown ?? []
+        let link = model.comparison.link
+        let unknown = model.comparison.unknown(catalog: model.catalog)
         TextEditor(text: $model.comparison.text)
             .accessibilityLabel("Link o lista da confrontare")
             .font(.body.monospaced())
@@ -138,22 +125,6 @@ struct CompareView: View {
         }
     }
 
-    private var pasted: Decklist.ImportResult {
-        Decklist.parse(model.comparison.text, name: "", catalog: model.catalog)
-    }
-
-    /// La lista con cui confrontare; nil finché non c'è nulla di utile.
-    private func other(among others: [Deck]) -> Deck? {
-        switch model.comparison.source {
-        case .deck:
-            return others.first { $0.id == model.comparison.otherID }
-        case .text:
-            let list = Curiosa.deckID(from: model.comparison.text) == nil
-                ? pasted.deck : model.comparison.downloaded?.deck
-            return list?.entries.isEmpty == false ? list : nil
-        }
-    }
-
     private func load(_ deckID: String) {
         failure = nil
         download = Task {
@@ -169,7 +140,7 @@ struct CompareView: View {
     }
 
     @ViewBuilder
-    private func result(_ diff: DeckDiff, mine: String) -> some View {
+    private func result(_ diff: DeckDiff) -> some View {
         @Bindable var model = model
         HStack {
             Text(diff.isIdentical

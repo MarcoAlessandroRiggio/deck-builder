@@ -24,6 +24,7 @@ struct DeckView: View {
     @State private var renaming = false
     @State private var newName = ""
     @State private var showingOdds = false
+    @State private var comparing = false
     @State private var showingNotes = false
     @State private var renamingTag: String?
     @State private var tagName = ""
@@ -52,7 +53,7 @@ struct DeckView: View {
                 }
             }
             #if DEBUG
-            // Solo per provare: PHONE_ZONE, PHONE_VIEW=gallery, PHONE_SEARCH=1, PHONE_CARD=<slug>, PHONE_ODDS=1.
+            // Solo per provare: PHONE_ZONE, PHONE_VIEW=gallery, PHONE_SEARCH=1, PHONE_CARD=<slug>, PHONE_ODDS=1, PHONE_COMPARE=1.
             .task {
                 let env = ProcessInfo.processInfo.environment
                 if let raw = env["PHONE_ZONE"], let z = Zone(rawValue: raw) { zone = z }
@@ -61,6 +62,7 @@ struct DeckView: View {
                 if env["PHONE_SEARCH"] != nil { adding = true }
                 if let slug = env["PHONE_CARD"] { selection = CardSelection(slug: slug) }
                 if env["PHONE_ODDS"] != nil { showingOdds = true }
+                if env["PHONE_COMPARE"] != nil { comparing = true }
             }
             #endif
             .navigationTitle(deck.name)
@@ -69,6 +71,12 @@ struct DeckView: View {
             .sheet(isPresented: $adding) { CardSearchView(deckID: deckID) }
             .sheet(item: $selection) { CardDetailView(deckID: deckID, slug: $0.slug) }
             .sheet(isPresented: $showingOdds) { ThresholdOddsView(deckID: deckID) }
+            .sheet(isPresented: $comparing) {
+                NavigationStack {
+                    CompareView(deckID: deckID)
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fine") { comparing = false } } }
+                }
+            }
             .sheet(isPresented: $showingNotes) { notes(deck) }
             .alert("Nuova cartella", isPresented: $askingFolder) {
                 TextField("Es. Torneo", text: $folderName).accessibilityLabel("Nome della cartella")
@@ -117,7 +125,7 @@ struct DeckView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(Self.zones) { item in
-                    let total = deck.total(in: item) + (item == .spellbook ? deck.total(in: .avatar) : 0)
+                    let total = deck.total(in: item)
                     Button {
                         zone = item
                     } label: {
@@ -232,6 +240,7 @@ struct DeckView: View {
                     ForEach(Grouping.allCases) { Text($0.label).tag($0) }
                 }
                 Button("Probabilità di soglia", systemImage: "percent") { showingOdds = true }
+                Button("Confronta con…", systemImage: "arrow.left.arrow.right") { comparing = true }
                 Divider()
                 Button("Annulla", systemImage: "arrow.uturn.backward") { undoManager?.undo() }
                     .disabled(undoManager?.canUndo != true)

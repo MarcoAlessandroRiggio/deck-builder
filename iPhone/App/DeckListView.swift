@@ -29,6 +29,15 @@ struct DeckListView: View {
                         }
                     }
                 }
+                if !groups.isEmpty {
+                    Section("Strumenti") {
+                        NavigationLink {
+                            CompareView(deckID: nil)
+                        } label: {
+                            Label("Confronto", systemImage: "arrow.left.arrow.right")
+                        }
+                    }
+                }
             }
             .overlay {
                 if groups.isEmpty {

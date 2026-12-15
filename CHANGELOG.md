@@ -9,6 +9,14 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## 0.1.45 — 2026-12-15
+
+### Aggiunto
+- *Confronto* anche su iPhone: dalla lista dei mazzi (*Strumenti*) o dal menu *Altro* di un mazzo.
+
+### Corretto
+- Su iPhone il numero accanto a *Spellbook* non conta più l’Avatar.
+
 ## 0.1.44 — 2026-12-14
 
 ### Cambiato

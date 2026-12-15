@@ -63,3 +63,40 @@ private func deck(_ entries: [(String, Zone, Int)]) -> Deck {
     #expect(diff.visibleSections(includingEqual: false).map(\.zone) == [.collection])
     #expect(diff.added == 1)
 }
+
+@Test func comparisonAgainstAnotherDeckExcludesTheStartingOne() {
+    let a = deck([("bolt", .spellbook, 2)])
+    let b = deck([("bolt", .spellbook, 1)])
+    var comparison = Comparison(deckID: a.id)
+    comparison.otherID = a.id
+    #expect(comparison.candidates(among: [a, b]).map(\.id) == [b.id])
+    #expect(comparison.diff(among: [a, b], catalog: catalog) == nil)
+
+    comparison.otherID = b.id
+    #expect(comparison.diff(among: [a, b], catalog: catalog)?.removed == 1)
+}
+
+@Test func comparisonAgainstPastedTextIgnoresUnknownLines() {
+    let a = deck([("bolt", .spellbook, 2)])
+    var comparison = Comparison(deckID: a.id)
+    comparison.source = .text
+    #expect(comparison.diff(among: [a], catalog: catalog) == nil)
+
+    comparison.text = "3 Bolt\n1 Nessuna Carta"
+    #expect(comparison.unknown(catalog: catalog) == ["1 Nessuna Carta"])
+    #expect(comparison.diff(among: [a], catalog: catalog)?.added == 1)
+}
+
+@Test func comparisonWithLinkWaitsForTheDownloadAndForgetsItWhenTextChanges() {
+    let a = deck([("bolt", .spellbook, 2)])
+    var comparison = Comparison(deckID: a.id)
+    comparison.source = .text
+    comparison.text = "https://sorcerytcg.com/decks/abc123"
+    #expect(comparison.link == "abc123")
+    #expect(comparison.diff(among: [a], catalog: catalog) == nil)
+
+    comparison.downloaded = Decklist.parse("4 Bolt", name: "x", catalog: catalog)
+    #expect(comparison.diff(among: [a], catalog: catalog)?.added == 2)
+    comparison.textChanged()
+    #expect(comparison.diff(among: [a], catalog: catalog) == nil)
+}
