@@ -9,10 +9,11 @@ on:
 permissions:
   contents: read
 
-# Un nuovo push annulla la corsa precedente dello stesso ramo: i minuti macOS costano.
+# Un nuovo push annulla la corsa precedente di una pull request: i minuti macOS costano. Su main no: una
+# corsa interrotta a metà della pubblicazione lascerebbe una release senza file.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -37,11 +38,20 @@ jobs:
         env:
           MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
           MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          # Una release firmata ad hoc non si installa sopra le app già installate: meglio fallire.
+          REQUIRE_SIGNATURE: "1"
         run: ./ci/import-certificate.sh
       - name: Crea DeckBuilder.app
         run: ./build-app.sh
         env:
           BUILD_NUMBER: ${{ github.run_number }}
+      - name: L'app è firmata con un team
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          if codesign -dv build/DeckBuilder.app 2>&1 | grep -q 'TeamIdentifier=not set'; then
+            echo "::error::DeckBuilder.app non ha un team di firma: la release bloccherebbe gli aggiornamenti."
+            exit 1
+          fi
       - name: Crea il DMG
         run: ./make-dmg.sh
       - name: Carica il DMG
@@ -63,6 +73,10 @@ jobs:
             build/DeckBuilder.dmg
           if-no-files-found: error
           retention-days: 1
+      - name: Togli il portachiavi della firma
+        # Il certificato non deve restare sul runner dopo la corsa (anche se fallisce).
+        if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: security delete-keychain "$RUNNER_TEMP/firma.keychain-db" 2>/dev/null || true
 
   # La release che l'app installata scarica da sola. È l'unico job che può scrivere nel repository.
   release:
@@ -83,6 +97,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: build-${{ github.run_number }}
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 && exit 0
+          # Già pubblicata: niente da fare. Una bozza è il resto di una corsa interrotta: si rifà da capo.
+          [ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)" = "false" ] && exit 0
+          gh release delete "$TAG" --yes >/dev/null 2>&1 || true
+          # Bozza, file, poi pubblicazione: la release non esiste mai a metà.
           gh release create "$TAG" DeckBuilder.zip DeckBuilder.dmg --target "$GITHUB_SHA" \
-            --title "Build ${{ github.run_number }}" --generate-notes
+            --title "Build ${{ github.run_number }}" --generate-notes --draft
+          gh release edit "$TAG" --draft=false

@@ -4,6 +4,10 @@
 set -eu
 
 if [ -z "${MAC_CERT_P12:-}" ]; then
+    if [ -n "${REQUIRE_SIGNATURE:-}" ]; then
+        echo "::error::Secret MAC_CERT_P12 assente: una release ad hoc bloccherebbe gli aggiornamenti."
+        exit 1
+    fi
     echo "::warning::Secret MAC_CERT_P12 assente: firma ad hoc, chi aggiorna dovrà ridare i permessi."
     exit 0
 fi
