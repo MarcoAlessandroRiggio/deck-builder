@@ -13,6 +13,7 @@ struct CompareView: View {
         let deck = comparison.mine(among: model.decks)
         let others = comparison.candidates(among: model.decks)
         let diff = comparison.diff(among: model.decks, catalog: model.catalog)
+        let stats = comparison.stats(among: model.decks, catalog: model.catalog)
 
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 24) {
@@ -21,8 +22,8 @@ struct CompareView: View {
             }
             .padding(20)
             Divider()
-            if let diff {
-                result(diff)
+            if let diff, let stats {
+                result(diff, stats)
             } else {
                 ContentUnavailableView {
                     Label("Scegli cosa confrontare", systemImage: "arrow.left.arrow.right")
@@ -140,41 +141,102 @@ struct CompareView: View {
     }
 
     @ViewBuilder
-    private func result(_ diff: DeckDiff) -> some View {
+    private func result(_ diff: DeckDiff, _ stats: StatsComparison) -> some View {
         @Bindable var model = model
         HStack {
-            Text(diff.isIdentical
-                ? "Le due liste sono uguali."
-                : "Nell’altra lista: \(diff.added) in più, \(diff.removed) in meno.")
-                .font(.headline)
+            Picker("Mostra", selection: $model.comparison.page) {
+                Text("Carte").tag(Comparison.Page.cards)
+                Text("Analytics").tag(Comparison.Page.analytics)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            if model.comparison.page == .cards {
+                Text(diff.isIdentical
+                    ? "Le due liste sono uguali."
+                    : "Nell’altra lista: \(diff.added) in più, \(diff.removed) in meno.")
+                    .font(.headline)
+            }
             Spacer()
-            Toggle("Mostra le carte uguali", isOn: $model.comparison.showEqual)
+            Toggle(
+                model.comparison.page == .cards ? "Mostra le carte uguali" : "Mostra le misure uguali",
+                isOn: $model.comparison.showEqual)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
+        if model.comparison.page == .cards {
+            cardsList(diff)
+        } else {
+            analyticsList(stats)
+        }
+    }
+
+    private func cardsList(_ diff: DeckDiff) -> some View {
+        VStack(spacing: 0) {
+            List {
+                ForEach(diff.visibleSections(includingEqual: model.comparison.showEqual)) { section in
+                    Section {
+                        ForEach(section.rows) { row in
+                            columns(Text(row.name), "\(row.mine)", "\(row.theirs)", delta: Double(row.delta))
+                                .contentShape(.rect)
+                                .onHover { if $0 { model.hoverSlug = row.card } }
+                        }
+                    } header: {
+                        columns(Text(section.zone.label), "Qui", "Altra", delta: nil)
+                    }
+                }
+            }
+            .listStyle(.inset)
+            Text("Il Maybeboard non si confronta.").font(.caption).foregroundStyle(.secondary).padding(8)
+        }
+    }
+
+    private func analyticsList(_ stats: StatsComparison) -> some View {
         List {
-            ForEach(diff.visibleSections(includingEqual: model.comparison.showEqual)) { section in
+            Section {
+                issues("Qui", stats.mineIssues)
+                issues("Altra", stats.theirIssues)
+            } header: {
+                Text("Controlli Constructed")
+            }
+            ForEach(stats.visibleSections(includingEqual: model.comparison.showEqual)) { section in
                 Section {
-                    ForEach(section.rows) { row in
-                        columns(Text(row.name), "\(row.mine)", "\(row.theirs)", delta: row.delta)
-                            .contentShape(.rect)
-                            .onHover { if $0 { model.hoverSlug = row.card } }
+                    ForEach(section.metrics) { metric in
+                        columns(
+                            Text(metric.title), format(metric.mine, metric), format(metric.theirs, metric),
+                            delta: metric.isEqual ? 0 : metric.delta, decimal: metric.isDecimal)
                     }
                 } header: {
-                    columns(Text(section.zone.label), "Qui", "Altra", delta: nil)
+                    columns(Text(section.title), "Qui", "Altra", delta: nil)
                 }
             }
         }
         .listStyle(.inset)
-        Text("Il Maybeboard non si confronta.").font(.caption).foregroundStyle(.secondary).padding(8)
     }
 
-    private func columns(_ name: Text, _ mine: String, _ theirs: String, delta: Int?) -> some View {
+    private func issues(_ side: String, _ issues: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if issues.isEmpty {
+                Label("\(side): nessun problema", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            } else {
+                ForEach(issues, id: \.self) { Label("\(side): \($0)", systemImage: "exclamationmark.triangle") }
+            }
+        }
+    }
+
+    private func format(_ value: Double, _ metric: StatsComparison.Metric) -> String {
+        metric.isDecimal ? value.formatted(.number.precision(.fractionLength(1))) : "\(Int(value))"
+    }
+
+    private func columns(_ name: Text, _ mine: String, _ theirs: String, delta: Double?, decimal: Bool = false)
+        -> some View
+    {
         HStack {
             name.frame(maxWidth: .infinity, alignment: .leading)
             Text(mine).frame(width: 44, alignment: .trailing)
             Text(theirs).frame(width: 44, alignment: .trailing)
-            Text(delta.map { $0 == 0 ? "" : $0 > 0 ? "+\($0)" : "−\(-$0)" } ?? "")
+            Text(delta.map { $0 == 0 ? "" : ($0 > 0 ? "+" : "−") + abs($0).formatted(
+                .number.precision(.fractionLength(decimal ? 1 : 0))) } ?? "")
                 .foregroundStyle((delta ?? 0) > 0 ? .green : .red)
                 .bold()
                 .frame(width: 40, alignment: .trailing)

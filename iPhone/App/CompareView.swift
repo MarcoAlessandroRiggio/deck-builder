@@ -17,6 +17,7 @@ struct CompareView: View {
         let decks = model.library.decks
         let others = comparison.candidates(among: decks)
         let diff = comparison.diff(among: decks, catalog: model.catalog)
+        let stats = comparison.stats(among: decks, catalog: model.catalog)
 
         List {
             Section("Il mio mazzo") {
@@ -39,32 +40,28 @@ struct CompareView: View {
                     pasteField
                 }
             }
-            if let diff {
+            if let diff, let stats {
                 Section {
-                    Text(diff.isIdentical
-                        ? "Le due liste sono uguali."
-                        : "Nell'altra lista: \(diff.added) in più, \(diff.removed) in meno.")
-                        .font(.headline)
-                    Toggle("Mostra le carte uguali", isOn: $comparison.showEqual)
-                }
-                ForEach(diff.visibleSections(includingEqual: comparison.showEqual)) { section in
-                    Section("\(section.zone.label) · qui \(section.mine), altra \(section.theirs)") {
-                        ForEach(section.rows) { row in
-                            HStack {
-                                Text(row.name)
-                                Spacer()
-                                Text("\(row.mine) → \(row.theirs)").foregroundStyle(.secondary)
-                                Text(row.delta == 0 ? "" : row.delta > 0 ? "+\(row.delta)" : "−\(-row.delta)")
-                                    .bold()
-                                    .foregroundStyle(row.delta > 0 ? .green : .red)
-                                    .frame(width: 36, alignment: .trailing)
-                            }
-                            .monospacedDigit()
-                            .accessibilityElement(children: .combine)
-                        }
+                    Picker("Mostra", selection: $comparison.page) {
+                        Text("Carte").tag(Comparison.Page.cards)
+                        Text("Analytics").tag(Comparison.Page.analytics)
                     }
+                    .pickerStyle(.segmented)
+                    if comparison.page == .cards {
+                        Text(diff.isIdentical
+                            ? "Le due liste sono uguali."
+                            : "Nell'altra lista: \(diff.added) in più, \(diff.removed) in meno.")
+                            .font(.headline)
+                    }
+                    Toggle(
+                        comparison.page == .cards ? "Mostra le carte uguali" : "Mostra le misure uguali",
+                        isOn: $comparison.showEqual)
                 }
-                Section { Text("Il Maybeboard non si confronta.").font(.footnote).foregroundStyle(.secondary) }
+                if comparison.page == .analytics {
+                    analytics(stats)
+                } else {
+                    cards(diff)
+                }
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -84,12 +81,84 @@ struct CompareView: View {
                 comparison.source = .text
                 comparison.text = text
             }
+            if ProcessInfo.processInfo.environment["PHONE_COMPARE_PAGE"] == "analytics" {
+                comparison.page = .analytics
+            }
             if let name = ProcessInfo.processInfo.environment["PHONE_COMPARE_OTHER"],
                 let deck = model.library.decks.first(where: { $0.name == name }) {
                 comparison.otherID = deck.id
             }
         }
         #endif
+    }
+
+    @ViewBuilder
+    private func cards(_ diff: DeckDiff) -> some View {
+        ForEach(diff.visibleSections(includingEqual: comparison.showEqual)) { section in
+            Section("\(section.zone.label) · qui \(section.mine), altra \(section.theirs)") {
+                ForEach(section.rows) { row in
+                    HStack {
+                        Text(row.name)
+                        Spacer()
+                        Text("\(row.mine) → \(row.theirs)").foregroundStyle(.secondary)
+                        Text(row.delta == 0 ? "" : row.delta > 0 ? "+\(row.delta)" : "−\(-row.delta)")
+                            .bold()
+                            .foregroundStyle(row.delta > 0 ? .green : .red)
+                            .frame(width: 36, alignment: .trailing)
+                    }
+                    .monospacedDigit()
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        Section { Text("Il Maybeboard non si confronta.").font(.footnote).foregroundStyle(.secondary) }
+    }
+
+    @ViewBuilder
+    private func analytics(_ stats: StatsComparison) -> some View {
+        Section("Controlli Constructed") {
+            issues("Qui", stats.mineIssues)
+            issues("Altra", stats.theirIssues)
+        }
+        ForEach(stats.visibleSections(includingEqual: comparison.showEqual)) { section in
+            Section(section.title) {
+                ForEach(section.metrics) { metric in
+                    HStack {
+                        Text(metric.title)
+                        Spacer()
+                        Text("\(format(metric.mine, metric)) → \(format(metric.theirs, metric))")
+                            .foregroundStyle(.secondary)
+                        Text(change(metric))
+                            .bold()
+                            .foregroundStyle(metric.delta > 0 ? .green : .red)
+                            .frame(width: 44, alignment: .trailing)
+                    }
+                    .monospacedDigit()
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func issues(_ side: String, _ issues: [String]) -> some View {
+        if issues.isEmpty {
+            Label("\(side): nessun problema", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+        } else {
+            ForEach(issues, id: \.self) {
+                Label("\(side): \($0)", systemImage: "exclamationmark.triangle").font(.footnote)
+            }
+        }
+    }
+
+    private func format(_ value: Double, _ metric: StatsComparison.Metric) -> String {
+        metric.isDecimal ? value.formatted(.number.precision(.fractionLength(1))) : "\(Int(value))"
+    }
+
+    private func change(_ metric: StatsComparison.Metric) -> String {
+        guard !metric.isEqual else { return "" }
+        let size = abs(metric.delta).formatted(.number.precision(.fractionLength(metric.isDecimal ? 1 : 0)))
+        return (metric.delta > 0 ? "+" : "−") + size
     }
 
     private func deckPicker(_ selection: Binding<UUID?>, decks: [Deck]) -> some View {

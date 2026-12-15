@@ -171,6 +171,10 @@ struct SidebarView: View {
             guard let deck = model.selectedDeck else { return }
             collapsed.reveal(deck)
         }
+        // All'avvio la cartella del mazzo già selezionato si apre, le altre restano chiuse.
+        .onAppear {
+            if let deck = model.selectedDeck { collapsed.reveal(deck) }
+        }
         .toolbar {
             Button("Nuovo mazzo", systemImage: "plus") { model.newDeck() }
                 .help("Nuovo mazzo")

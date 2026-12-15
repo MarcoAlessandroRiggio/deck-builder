@@ -214,6 +214,23 @@ private func deck(_ name: String = "D", avatar: Card? = hero) -> Deck {
     #expect(!collapsed.contains(hero.slug))
 }
 
+@Test func foldersStartClosedAndAvatarGroupsStartOpen() {
+    var inFolder = deck("F", avatar: hero)
+    inFolder.folder = "Torneo"
+    let folderID = DeckFolder.id(avatar: hero.slug, name: "Torneo")
+    var collapsed = CollapsedGroups()
+    #expect(collapsed.contains(folderID))
+    #expect(!collapsed.contains(hero.slug))
+    collapsed.toggle(folderID)
+    #expect(!collapsed.contains(folderID))
+    collapsed.toggle(folderID)
+    collapsed.toggle(hero.slug)
+    collapsed.reveal(inFolder)
+    #expect(!collapsed.contains(folderID) && !collapsed.contains(hero.slug))
+    collapsed.reveal(inFolder)
+    #expect(!collapsed.contains(folderID))
+}
+
 @Test func changingAnAvatarMovesTheDeckToAnotherGroup() {
     var d = deck("D", avatar: hero)
     let e = deck("E", avatar: hero)
@@ -328,12 +345,15 @@ private func remote(_ id: UUID, at date: Date) -> Deck {
     #expect(!AvatarGroup.canDrop(c, on: "altro_avatar", folder: "Prove"))
 
     var collapsed = CollapsedGroups()
+    // Le cartelle partono chiuse: si vedono solo loro e i mazzi senza cartella.
+    let closed = group.rows(collapsed: collapsed).map(\.id)
+    #expect(closed == [group.folders[0].id, group.folders[1].id, c.id.uuidString])
     collapsed.toggle(group.folders[0].id)
-    let rows = group.rows(collapsed: collapsed).map(\.id)
-    #expect(rows == [group.folders[0].id, group.folders[1].id, a.id.uuidString, c.id.uuidString])
+    let opened = group.rows(collapsed: collapsed).map(\.id)
+    #expect(opened == [group.folders[0].id, b.id.uuidString, group.folders[1].id, c.id.uuidString])
 
     collapsed.reveal(b)
-    #expect(collapsed == CollapsedGroups())
+    #expect(!collapsed.contains(DeckFolder.id(avatar: group.id, name: b.folder ?? "")))
 }
 
 @Test func decksWithoutAFolderStillLoadAndUndoRestoresTheFolder() throws {

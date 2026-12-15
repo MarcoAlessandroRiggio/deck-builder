@@ -9,6 +9,14 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## 0.1.46 — 2026-12-15
+
+### Aggiunto
+- *Confronto* (Mac e iPhone): il selettore *Carte / Analytics* mostra anche le analytics delle due liste una accanto all’altra: carte per zona, curva di mana e costo medio, tipi, elementi e soglie, controlli Constructed. Le probabilità di soglia non sono incluse.
+
+### Cambiato
+- All’avvio le cartelle dei mazzi sono chiuse (Mac e iPhone); si apre solo quella del mazzo già selezionato.
+
 ## 0.1.45 — 2026-12-15
 
 ### Aggiunto

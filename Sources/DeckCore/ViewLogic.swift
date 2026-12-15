@@ -142,23 +142,30 @@ extension Zone {
 
 // MARK: Barra laterale
 
-/// I gruppi di mazzi chiusi nella barra laterale.
+/// I gruppi di mazzi chiusi nella barra laterale. Le cartelle dell'utente partono chiuse, i gruppi di Avatar aperti:
+/// `ids` tiene solo i gruppi che l'utente ha portato nello stato opposto a quello di partenza.
 public struct CollapsedGroups: Equatable, Sendable {
     public private(set) var ids: Set<String> = []
 
     public init() {}
 
-    public func contains(_ id: String) -> Bool { ids.contains(id) }
+    private static func closedByDefault(_ id: String) -> Bool { id.hasPrefix("folder:") }
+
+    public func contains(_ id: String) -> Bool { ids.contains(id) != Self.closedByDefault(id) }
 
     public mutating func toggle(_ id: String) {
         if ids.contains(id) { ids.remove(id) } else { ids.insert(id) }
     }
 
+    private mutating func open(_ id: String) {
+        if contains(id) { toggle(id) }
+    }
+
     /// Un mazzo appena scelto (nuovo, importato, duplicato) deve vedersi anche se il suo gruppo era chiuso.
     public mutating func reveal(_ deck: Deck) {
-        ids.remove(AvatarGroup.id(of: deck))
+        open(AvatarGroup.id(of: deck))
         if let folder = deck.folder {
-            ids.remove(DeckFolder.id(avatar: AvatarGroup.id(of: deck), name: folder))
+            open(DeckFolder.id(avatar: AvatarGroup.id(of: deck), name: folder))
         }
     }
 }

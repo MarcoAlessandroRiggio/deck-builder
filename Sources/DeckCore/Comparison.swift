@@ -3,6 +3,7 @@ import Foundation
 /// Le scelte della schermata Confronto (Mac e iPhone) e la decisione su quale sia «l'altra lista».
 public struct Comparison: Sendable {
     public enum Source: Sendable { case deck, text }
+    public enum Page: Sendable { case cards, analytics }
 
     /// Il mazzo di partenza.
     public var deckID: UUID?
@@ -12,6 +13,8 @@ public struct Comparison: Sendable {
     /// Lista incollata o link di Curiosa, con `source == .text`.
     public var text = ""
     public var showEqual = false
+    /// Cosa mostrare del confronto: le carte o le analytics.
+    public var page = Page.cards
     /// La lista letta dal link di Curiosa.
     public var downloaded: Decklist.ImportResult?
 
@@ -25,7 +28,7 @@ public struct Comparison: Sendable {
 
     public func mine(among decks: [Deck]) -> Deck? { decks.first { $0.id == deckID } }
 
-    /// I mazzi scegliibili come altra lista: tutti tranne quello di partenza, in ordine alfabetico.
+    /// I mazzi scelti come altra lista: tutti tranne quello di partenza, in ordine alfabetico.
     public func candidates(among decks: [Deck]) -> [Deck] {
         decks.filter { $0.id != deckID }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -55,5 +58,11 @@ public struct Comparison: Sendable {
     public func diff(among decks: [Deck], catalog: CardCatalog) -> DeckDiff? {
         guard let mine = mine(among: decks), let other = other(among: decks, catalog: catalog) else { return nil }
         return DeckDiff(mine, other, catalog: catalog)
+    }
+
+    /// Le analytics delle due liste, una accanto all'altra.
+    public func stats(among decks: [Deck], catalog: CardCatalog) -> StatsComparison? {
+        guard let mine = mine(among: decks), let other = other(among: decks, catalog: catalog) else { return nil }
+        return StatsComparison(mine, other, catalog: catalog)
     }
 }
