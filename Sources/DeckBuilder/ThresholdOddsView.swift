@@ -21,29 +21,38 @@ struct ThresholdOddsView: View {
         let odds = byMulligan[mulligan]
         let textSites = ThresholdOdds.textSites(in: deck, catalog: catalog)
 
-        VStack(alignment: .leading, spacing: 12) {
+        let result = VStack(alignment: .leading, spacing: 8) {
+            Stepper("Siti in gioco: \(inPlay)", value: $sites, in: ThresholdOdds.siteRange(for: profile))
+                .monospacedDigit()
+            Picker("Mulligan", selection: $mulligan) {
+                ForEach(0...ThresholdOdds.maxMulligan, id: \.self) { Text(ThresholdOdds.mulliganLabel($0)).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+            .help("Siti della mano iniziale cambiati al più al mulligan: solo quelli che non servono")
+            Text(odds.formatted(.percent.precision(.fractionLength(1))))
+                .font(.system(size: 34, weight: .semibold).monospacedDigit())
+                .accessibilityLabel("Probabilità \(odds.formatted(.percent.precision(.fractionLength(1))))")
+            Text("di avere soglia e mana con \(inPlay) siti in gioco")
+                .font(.caption).foregroundStyle(.secondary)
+            Text(Self.comparison(byMulligan))
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+        }
+
+        return VStack(alignment: .leading, spacing: 12) {
             Text(ThresholdOdds.modelSummary(textSites: textSites.map(\.name)))
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            HStack(alignment: .top, spacing: 32) {
-                requirementEditor
-                VStack(alignment: .leading, spacing: 8) {
-                    Stepper("Siti in gioco: \(inPlay)", value: $sites, in: ThresholdOdds.siteRange(for: profile))
-                        .monospacedDigit()
-                    Picker("Mulligan", selection: $mulligan) {
-                        ForEach(0...ThresholdOdds.maxMulligan, id: \.self) { Text(ThresholdOdds.mulliganLabel($0)).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .fixedSize()
-                    .help("Siti della mano iniziale cambiati al più al mulligan: solo quelli che non servono")
-                    Text(odds.formatted(.percent.precision(.fractionLength(1))))
-                        .font(.system(size: 34, weight: .semibold).monospacedDigit())
-                        .accessibilityLabel("Probabilità \(odds.formatted(.percent.precision(.fractionLength(1))))")
-                    Text("di avere soglia e mana con \(inPlay) siti in gioco")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text(Self.comparison(byMulligan))
-                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            // Con poco spazio (per esempio due colonne nel Confronto) il risultato va sotto il requisito.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 32) {
+                    requirementEditor
+                    result
+                }
+                VStack(alignment: .leading, spacing: 16) {
+                    requirementEditor
+                    result
                 }
             }
 
@@ -69,7 +78,9 @@ struct ThresholdOddsView: View {
 
             Divider()
             if let table, table.mulligan == mulligan {
-                ThresholdTableView(table: table) { requirement = $0 }
+                ScrollView(.horizontal) {
+                    ThresholdTableView(table: table) { requirement = $0 }
+                }
             } else {
                 ProgressView().frame(maxWidth: .infinity)
             }

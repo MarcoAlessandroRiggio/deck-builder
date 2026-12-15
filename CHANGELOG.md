@@ -9,6 +9,11 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## 0.1.48 — 2026-12-15
+
+### Corretto
+- *Confronto* (Mac), pagina *Analytics*: le due colonne (una per lista) ora stanno nella finestra, della stessa larghezza, e la tabella delle probabilità di soglia scorre di lato invece di allargare tutto; l’anteprima della carta si nasconde in quella pagina. Il calcolatore di soglia va a capo quando lo spazio è poco (vale anche nella sezione *Analytics*).
+
 ## 0.1.47 — 2026-12-15
 
 ### Cambiato

@@ -33,7 +33,10 @@ struct CompareView: View {
                 .frame(maxHeight: .infinity)
             }
         }
-        .inspector(isPresented: $showInspector) {
+        // L'anteprima serve alle righe delle carte: nelle analytics lascia tutto lo spazio alle due colonne.
+        .inspector(isPresented: Binding(
+            get: { showInspector && model.comparison.page == .cards }, set: { showInspector = $0 })
+        ) {
             InspectorPane()
                 .inspectorColumnWidth(min: 230, ideal: 280, max: 380)
         }
@@ -191,10 +194,10 @@ struct CompareView: View {
         }
     }
 
-    /// La schermata Analytics di ciascuna lista, una accanto all'altra: il confronto si fa a occhio.
+    /// La schermata Analytics di ciascuna lista, in due colonne larghe uguali: il confronto si fa a occhio.
     private func analytics(_ deck: Deck, _ other: Deck) -> some View {
         ScrollView {
-            HStack(alignment: .top, spacing: 20) {
+            HStack(alignment: .top, spacing: 24) {
                 analyticsColumn("Il mio mazzo", deck)
                 analyticsColumn("L’altra lista", other)
             }
@@ -204,10 +207,11 @@ struct CompareView: View {
 
     private func analyticsColumn(_ title: String, _ deck: Deck) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("\(title): \(deck.name)").font(.title3.bold())
+            Text(deck.name).font(.title3.bold())
+            Text(title).font(.caption).foregroundStyle(.secondary)
             DeckStatsView(deck: deck)
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading)
     }
 
     private func columns(_ name: Text, _ mine: String, _ theirs: String, delta: Int?) -> some View {
