@@ -120,7 +120,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `RemoteImages.swift` | indirizzi delle immagini nel repo `sorcery-tcg-cards-db` (tabella set → cartella/prefisso) e `RemoteImageStore`, scaricamento su richiesta con cache su disco |
 | `ThresholdOdds.swift` | `ThresholdRequirement`, `SiteKind` (siti contati dal testo: Valley of Delight, Mirror Realm; tabella `textSites` per slug), `AtlasProfile` e `ThresholdOdds`: probabilità esatta (senza simulazione) di avere soglia e mana con `k` siti in gioco, mano iniziale di 3 siti e mulligan di 0–3 siti; `probabilities` calcola più numeri di siti in una volta |
 | `ThresholdTable.swift` | tabella delle probabilità per 1–10 siti (con il mulligan scelto): tutte le soglie insieme, carte al loro costo (media pesata per copie), una riga per soglia dello Spellbook. Usata da Mac e iPhone, che la calcolano fuori dal thread principale |
-| `LifeCounter.swift` | contatore di vita e mana dell'iPhone, slegato dai mazzi: `PlayerCounter` (vita fra 0 e 20, massimo 20, con Death's Door bloccato, storico con unione dei tocchi vicini, annulla, mana `disponibile/totale`, *Inizia turno*) e `LifeCounter` (due giocatori, storico unico in ordine di tempo, nuova partita, stato salvato) |
+| `LifeCounter.swift` | contatore di vita e mana dell'iPhone, slegato dai mazzi: `PlayerCounter` (vita fra 0 e 20, massimo 20, con Death's Door bloccato, storico con unione dei tocchi vicini, annulla, mana disponibile e totale) e `LifeCounter` (due giocatori, *Nuovo turno* unico per giro con `startRound`, annulla di partita, storico unico in ordine di tempo, nuova partita, stato salvato) |
 | `ZoneHeights.swift`, `ViewLogic.swift` | altezze e colonne; decisioni delle schermate: `CollapsedGroups`, `TagDestination`, `Selection`, `Names`, `PublishStatus`, `SyncPlan.downloadsToApply/removalsToApply`, `Deck.searchAdjust`, `gallerySections` |
 
 ### DeckBuilder
@@ -139,8 +139,8 @@ Progetto Xcode (`DeckBuilderPhone.xcodeproj`, scritto a mano, con cartella sincr
 vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCore`). Solo iPhone, iOS 18.
 - `CompareView`: confronto fra liste (dalla lista dei mazzi, *Strumenti*, e dal menu *Altro* del mazzo).
 - `CounterView`: contatore di vita e mana per due giocatori, «Io» in basso e «Te» in alto (schermo intero dalla lista
-  dei mazzi), con lo storico unico in un foglio; l'opzione
-  `keepScreenOn` tiene lo schermo acceso solo lì.
+  dei mazzi), usabile da una persona sola, con lo storico unico in un foglio; l'opzione `keepScreenOn` (pulsante nella
+  barra e Impostazioni) tiene lo schermo acceso solo lì, `counterFlipOpponent` (attiva di serie) capovolge la metà in alto.
 - Stato in `PhoneModel` (catalogo, immagini, sincronizzazione, Portachiavi); i mazzi sono in `DeckLibrary`
   (`DeckCore`, testata). Come sul Mac: la logica va in `DeckCore`, le view restano sottili.
 - Firma e bundle id **non** sono nel repository: `Config/Shared.xcconfig` include `Local.xcconfig` (ignorato da git).
