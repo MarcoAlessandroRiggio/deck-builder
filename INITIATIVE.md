@@ -35,7 +35,6 @@ Dall'iniziativa *Contatore di vita e mana (iPhone)*:
 - Contatore anche sul Mac (la logica in `DeckCore` lo rende facile).
 - Legare il contatore al mazzo (es. totale del mana proposto dall'Atlas): escluso per ora, il contatore è slegato
   dai mazzi per scelta dell'utente.
-- Con l'avversario a Death's Door lo sfondo rosso non arriva sotto la barra di stato (striscia nera in alto).
 
 Dall'iniziativa *Analytics: siti con soglia dal testo e mulligan*:
 - Altri siti con soglia dal testo, esclusi per ora: le City di Arthurian Legends (anche i 2 mana invece di 1),
@@ -50,6 +49,8 @@ Dall'iniziativa *Analytics: siti con soglia dal testo e mulligan*:
 
 ## Concluse
 
+- *Contatore usabile da una persona sola: mana, turno unico, colori, schermo acceso (iPhone)*: vedi `CHANGELOG.md`,
+  *Non rilasciato*; provato sul telefono.
 - *Confronto fra due liste (Mac)*: vedi `CHANGELOG.md`, 0.1.43; poi spostato in una sezione propria (0.1.44) e portato su iPhone (0.1.45).
 - *Cartelle dentro gli Avatar*: vedi `CHANGELOG.md`, 0.1.38.
 - *Analytics: siti con soglia dal testo e mulligan*: vedi `CHANGELOG.md`, 0.1.27.

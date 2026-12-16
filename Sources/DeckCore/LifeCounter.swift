@@ -5,7 +5,7 @@ public struct CounterEvent: Codable, Equatable, Sendable, Identifiable {
     public enum Kind: String, Codable, Sendable {
         /// `before` e `after` sono la vita.
         case life
-        /// *Inizia turno*: `before` e `after` sono il mana disponibile prima e dopo.
+        /// Inizio di un turno: `before` e `after` sono il mana disponibile prima e dopo.
         case turnStart
     }
 
@@ -55,7 +55,7 @@ public struct PlayerCounter: Codable, Equatable, Sendable {
     /// A 0 l'Avatar è a Death's Door e la vita non cambia più (si esce solo annullando).
     public var isAtDeathsDoor: Bool { life == 0 }
 
-    /// Il numero del turno in corso: quante volte si è premuto *Inizia turno* (0 prima del primo).
+    /// Il numero del turno in corso: quanti ne sono iniziati (0 prima del primo).
     public var turn: Int { history.count { $0.kind == .turnStart } }
 
     public var canUndo: Bool { !history.isEmpty }
@@ -99,7 +99,7 @@ public struct PlayerCounter: Codable, Equatable, Sendable {
         life = new
     }
 
-    /// Toglie l'ultima voce e rimette il valore di prima (la vita, o il mana disponibile per *Inizia turno*).
+    /// Toglie l'ultima voce e rimette il valore di prima (la vita, o il mana disponibile per un inizio di turno).
     public mutating func undoLast() {
         guard let last = history.popLast() else { return }
         switch last.kind {
@@ -108,7 +108,7 @@ public struct PlayerCounter: Codable, Equatable, Sendable {
         }
     }
 
-    /// *Inizia turno*: il mana disponibile torna al totale e lo storico riceve un separatore.
+    /// Inizia un turno: il mana disponibile torna al totale e lo storico riceve un separatore.
     public mutating func startTurn(at date: Date = .now) {
         history.append(CounterEvent(kind: .turnStart, before: manaAvailable, after: manaTotal, date: date))
         manaAvailable = manaTotal
@@ -128,7 +128,7 @@ public struct PlayerCounter: Codable, Equatable, Sendable {
     }
 }
 
-/// La partita sul telefono: due giocatori, l'avversario (`players[0]`) nella metà capovolta in alto.
+/// La partita sul telefono: due giocatori, l'avversario (`players[0]`) nella metà in alto.
 /// Slegato dai mazzi: si salva solo sul telefono e non si sincronizza.
 public struct LifeCounter: Codable, Equatable, Sendable {
     public var players: [PlayerCounter]
@@ -137,25 +137,66 @@ public struct LifeCounter: Codable, Equatable, Sendable {
         players = [PlayerCounter(), PlayerCounter()]
     }
 
-    /// Una riga dello storico unico: il giocatore (indice in `players`) e la sua riga.
+    /// Il giro in corso: quante volte si è premuto *Nuovo turno*. Nelle partite salvate da versioni in cui ogni
+    /// giocatore iniziava il suo turno, vale il conto più alto.
+    public var round: Int { players.map(\.turn).max() ?? 0 }
+
+    /// *Nuovo turno*: un tocco solo per giro, all'inizio del proprio turno. Il mana torna al totale per entrambi, così
+    /// chi tiene il telefono non deve toccare nulla quando il turno passa all'avversario. Le due voci hanno la stessa
+    /// ora: è ciò che le riconosce come un unico giro.
+    public mutating func startRound(at date: Date = .now) {
+        for index in players.indices { players[index].startTurn(at: date) }
+    }
+
+    public var canUndo: Bool { players.contains(where: \.canUndo) }
+
+    /// Annulla l'ultima cosa successa nella partita, di chiunque sia; un giro si annulla per entrambi. A parità di ora
+    /// si annulla prima il cambiamento di vita, che è arrivato dopo il giro.
+    public mutating func undoLast() {
+        if let date = sharedRoundDate(players.map(\.history.last)) {
+            for index in players.indices where players[index].history.last?.date == date { players[index].undoLast() }
+            return
+        }
+        let latest = players.indices.filter { players[$0].canUndo }.max { a, b in
+            guard let x = players[a].history.last, let y = players[b].history.last else { return false }
+            if x.date != y.date { return x.date < y.date }
+            return x.kind == .turnStart && y.kind == .life
+        }
+        if let latest { players[latest].undoLast() }
+    }
+
+    /// L'ora del giro, se tutte le voci sono inizi di turno della stessa ora.
+    private func sharedRoundDate(_ events: [CounterEvent?]) -> Date? {
+        guard let first = events.first, let date = first?.date,
+              events.allSatisfy({ $0?.kind == .turnStart && $0?.date == date }) else { return nil }
+        return date
+    }
+
+    /// Una riga dello storico unico: il giocatore (indice in `players`, `nil` se riguarda entrambi) e la sua riga.
     public struct HistoryLine: Equatable, Sendable, Identifiable {
-        public var player: Int
+        public var player: Int?
         public var line: PlayerCounter.HistoryLine
         public var id: UUID { line.id }
     }
 
     /// Le voci di entrambi i giocatori, dalla più recente. A parità di ora, l'ordine in cui sono avvenute per ogni
-    /// giocatore resta quello del suo storico.
+    /// giocatore resta quello del suo storico. Un giro (*Nuovo turno*) è una riga sola, senza giocatore.
     public var historyNewestFirst: [HistoryLine] {
+        let turnDates = players.map { Set($0.history.filter { $0.kind == .turnStart }.map(\.date)) }
+        let rounds = turnDates.dropFirst().reduce(turnDates.first ?? []) { $0.intersection($1) }
         let all = players.indices.flatMap { index in
-            players[index].historyNewestFirst.enumerated().map { (offset, line) in
-                (line: HistoryLine(player: index, line: line), offset: offset)
+            players[index].historyNewestFirst.enumerated().compactMap { (offset, line) in
+                let isRound = line.event.kind == .turnStart && rounds.contains(line.event.date)
+                if isRound && index > 0 { return nil as (line: HistoryLine, offset: Int)? }
+                return (line: HistoryLine(player: isRound ? nil : index, line: line), offset: offset)
             }
         }
         return all.sorted { a, b in
             let (da, db) = (a.line.line.event.date, b.line.line.event.date)
             if da != db { return da > db }
-            if a.line.player != b.line.player { return a.line.player < b.line.player }
+            // Il giro sta sotto ciò che gli è successo dopo, nella stessa ora.
+            let (pa, pb) = (a.line.player ?? players.count, b.line.player ?? players.count)
+            if pa != pb { return pa < pb }
             return a.offset < b.offset
         }
         .map(\.line)

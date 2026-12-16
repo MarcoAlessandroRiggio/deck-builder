@@ -268,6 +268,62 @@ private func player(mana total: Int = 0) -> PlayerCounter {
     #expect(lines.map(\.line.event.kind) == [.turnStart, .life, .life])
 }
 
+@Test func aRoundRefillsTheManaOfBothPlayersWithOneTap() {
+    var game = LifeCounter()
+    game.players[0].adjustManaTotal(by: 3)
+    game.players[0].adjustMana(by: -3)
+    game.players[1].adjustManaTotal(by: 12)
+    game.players[1].adjustMana(by: -7)
+    game.startRound(at: t0)
+    #expect(game.players.map(\.manaAvailable) == [3, 12])
+    #expect(game.round == 1)
+}
+
+@Test func aRoundIsOneLineOfTheSharedHistory() {
+    var game = LifeCounter()
+    game.players[1].adjustLife(by: -1, at: t0)
+    game.startRound(at: at(5))
+    game.players[0].adjustLife(by: -2, at: at(10))
+    let lines = game.historyNewestFirst
+    #expect(lines.map(\.player) == [0, nil, 1])
+    #expect(lines.map(\.line.turn) == [1, 1, 0])
+}
+
+@Test func gameUndoTakesBackTheLatestChangeOfEitherPlayer() {
+    var game = LifeCounter()
+    #expect(!game.canUndo)
+    game.players[1].adjustLife(by: -2, at: t0)
+    game.players[0].adjustLife(by: -4, at: at(10))
+    game.undoLast()
+    #expect(game.players.map(\.life) == [20, 18])
+    game.undoLast()
+    #expect(game == LifeCounter())
+    game.undoLast()
+    #expect(game == LifeCounter())
+}
+
+@Test func gameUndoOfARoundRestoresBothPlayers() {
+    var game = LifeCounter()
+    for index in 0..<2 {
+        game.players[index].adjustManaTotal(by: 5)
+        game.players[index].adjustMana(by: -2 - index)
+    }
+    game.startRound(at: t0)
+    game.undoLast()
+    #expect(game.players.map(\.manaAvailable) == [3, 2])
+    #expect(game.round == 0)
+    #expect(!game.canUndo)
+}
+
+@Test func gameUndoTakesBackLifeBeforeARoundOfTheSameTime() {
+    var game = LifeCounter()
+    game.startRound(at: t0)
+    game.players[0].adjustLife(by: -1, at: t0)
+    game.undoLast()
+    #expect(game.players[0].life == 20)
+    #expect(game.round == 1)
+}
+
 @Test func newGameResetsBothPlayers() {
     var game = LifeCounter()
     game.players[0].adjustLife(by: -20, at: t0)

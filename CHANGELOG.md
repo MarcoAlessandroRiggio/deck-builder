@@ -9,6 +9,23 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## Non rilasciato
+
+### Aggiunto
+- Contatore di vita (iPhone): pulsante per tenere lo schermo acceso, nella barra al centro.
+
+### Cambiato
+- Contatore di vita (iPhone): si usa da soli. *Nuovo turno* si preme una volta per giro e riporta al totale il mana di
+  entrambi; *Annulla* è uno solo e toglie l'ultimo cambiamento della partita. La metà dell'avversario resta rivolta verso
+  di lui, ma si può raddrizzare dal menu «…», dove ora sta anche *Nuova partita*.
+- Contatore di vita (iPhone): mana disponibile e totale in due riquadri separati, con pulsanti più grandi che si
+  ripetono tenendoli premuti.
+- Contatore di vita (iPhone): ogni giocatore ha il suo colore, arancione «Te» e azzurro «Io», anche nello storico.
+
+### Corretto
+- Contatore di vita (iPhone): con il mana totale oltre 9 la riga del mana si impaginava male.
+- Contatore di vita (iPhone): a Death's Door lo sfondo rosso arriva fino al bordo in alto.
+
 ## 0.1.49 — 2026-12-16
 
 ### Aggiunto
