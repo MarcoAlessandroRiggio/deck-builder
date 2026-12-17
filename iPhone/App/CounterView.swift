@@ -194,46 +194,64 @@ private struct PlayerHalf: View {
         .accessibilityLabel(label)
     }
 
-    /// Il mana si conta a mano: il corrente (che può superare il totale), il reset e il totale.
+    /// Il mana si conta a mano e si legge come sulle carte: `corrente / totale`, il corrente in un cerchio pieno (può
+    /// superare il totale) e il totale in un cerchio vuoto. Sotto, il pulsante che riporta il corrente al totale.
     private var mana: some View {
-        HStack(spacing: 8) {
-            manaTile("Mana", value: player.manaAvailable, highlighted: true,
-                     canRemove: player.manaAvailable > 0, canAdd: player.manaAvailable < PlayerCounter.maxMana,
-                     labels: ("Togli 1 mana", "Aggiungi 1 mana")) { player.adjustMana(by: $0) }
-            resetManaButton
-            manaTile("Totale", value: player.manaTotal, highlighted: false,
-                     canRemove: player.manaTotal > 0, canAdd: player.manaTotal < PlayerCounter.maxMana,
-                     labels: ("Togli 1 al mana totale", "Aggiungi 1 al mana totale")) { player.adjustManaTotal(by: $0) }
-        }
-    }
-
-    /// Un riquadro con −, numero e +. Tenendo premuto un pulsante il cambiamento si ripete.
-    private func manaTile(_ title: String, value: Int, highlighted: Bool, canRemove: Bool, canAdd: Bool,
-                          labels: (remove: String, add: String), change: @escaping (Int) -> Void) -> some View {
-        HStack(spacing: 0) {
-            stepButton(labels.remove, symbol: "minus") { change(-1) }.disabled(!canRemove)
-            VStack(spacing: 0) {
-                Text(title).font(.caption).foregroundStyle(.secondary)
-                Text("\(value)")
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(highlighted ? color : .white)
+        VStack(spacing: 2) {
+            HStack(spacing: 2) {
+                stepButton("Togli 1 mana", symbol: "minus") { player.adjustMana(by: -1) }
+                    .disabled(player.manaAvailable == 0)
+                manaCircle(player.manaAvailable, filled: true, label: "Mana corrente di \(name)")
+                stepButton("Aggiungi 1 mana", symbol: "plus") { player.adjustMana(by: 1) }
+                    .disabled(player.manaAvailable == PlayerCounter.maxMana)
+                Capsule()
+                    .fill(Self.manaInk.opacity(0.7))
+                    .frame(width: 4, height: 48)
+                    .rotationEffect(.degrees(20))
+                    .padding(.horizontal, 4)
+                    .accessibilityHidden(true)
+                stepButton("Togli 1 al mana totale", symbol: "minus") { player.adjustManaTotal(by: -1) }
+                    .disabled(player.manaTotal == 0)
+                manaCircle(player.manaTotal, filled: false, label: "Mana totale di \(name)")
+                stepButton("Aggiungi 1 al mana totale", symbol: "plus") { player.adjustManaTotal(by: 1) }
+                    .disabled(player.manaTotal == PlayerCounter.maxMana)
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(highlighted ? "Mana corrente di \(name)" : "Mana totale di \(name)")
-            .accessibilityValue("\(value)")
-            stepButton(labels.add, symbol: "plus") { change(1) }.disabled(!canAdd)
+            resetManaButton
         }
-        .frame(height: 60)
-        .background(highlighted ? color.opacity(0.22) : .white.opacity(0.08), in: .rect(cornerRadius: 14))
+        .padding(.horizontal, 6)
+        .padding(.top, 8)
+        .background(.black.opacity(0.55), in: .rect(cornerRadius: 18))
     }
 
+    /// Il grigio chiaro dei simboli del mana.
+    private static let manaInk = Color(white: 0.8)
+
+    private func manaCircle(_ value: Int, filled: Bool, label: String) -> some View {
+        ZStack {
+            if filled {
+                Circle().fill(Self.manaInk)
+            } else {
+                Circle().strokeBorder(Self.manaInk, lineWidth: 5)
+            }
+            Text("\(value)")
+                .font(.system(size: 34, weight: .bold, design: .serif))
+                // Come nel gioco, 6 e 9 sono sottolineati per non confonderli capovolti.
+                .underline(value == 6 || value == 9)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .foregroundStyle(filled ? Color.black : Self.manaInk)
+        }
+        .frame(width: 62, height: 62)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue("\(value)")
+    }
+
+    /// Un − o un +. Tenendolo premuto il cambiamento si ripete.
     private func stepButton(_ label: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.title3.bold()).frame(width: 52, height: 60).contentShape(.rect)
+            Image(systemName: symbol).font(.title3.bold()).frame(width: 40, height: 62).contentShape(.rect)
         }
         .buttonStyle(.borderless)
         .buttonRepeatBehavior(.enabled)
@@ -244,15 +262,14 @@ private struct PlayerHalf: View {
     /// Riporta il mana corrente al totale.
     private var resetManaButton: some View {
         Button { player.resetMana() } label: {
-            Image(systemName: "arrow.counterclockwise")
-                .font(.title3.bold())
-                .frame(width: 44, height: 60)
-                .background(.white.opacity(0.15), in: .rect(cornerRadius: 14))
+            Label("Reset", systemImage: "arrow.counterclockwise")
+                .font(.subheadline.bold())
+                .frame(minWidth: 120, minHeight: 44)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.borderless)
+        .tint(.white)
         .disabled(player.manaAvailable == player.manaTotal)
-        .opacity(player.manaAvailable == player.manaTotal ? 0.4 : 1)
         .accessibilityLabel("Reset del mana di \(name)")
         .accessibilityHint("Riporta il mana corrente al totale")
     }

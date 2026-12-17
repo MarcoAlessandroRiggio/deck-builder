@@ -9,6 +9,12 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## 0.1.57 — 2026-12-17
+
+### Cambiato
+- Contatore di vita (iPhone): il mana si legge come sulle carte, `corrente / totale` (cerchio pieno e cerchio vuoto,
+  con 6 e 9 sottolineati), e *Reset* sta sotto.
+
 ## 0.1.56 — 2026-12-17
 
 ### Aggiunto
