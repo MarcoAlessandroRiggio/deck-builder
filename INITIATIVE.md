@@ -49,8 +49,8 @@ Dall'iniziativa *Analytics: siti con soglia dal testo e mulligan*:
 
 ## Concluse
 
-- *Contatore usabile da una persona sola: mana, turno unico, colori, schermo acceso (iPhone)*: vedi `CHANGELOG.md`,
-  *Non rilasciato*; provato sul telefono.
+- *Contatore usabile da una persona sola: mana, turno unico, colori, schermo acceso (iPhone)*: vedi `CHANGELOG.md`, 0.1.51;
+  provato sul telefono.
 - *Confronto fra due liste (Mac)*: vedi `CHANGELOG.md`, 0.1.43; poi spostato in una sezione propria (0.1.44) e portato su iPhone (0.1.45).
 - *Cartelle dentro gli Avatar*: vedi `CHANGELOG.md`, 0.1.38.
 - *Analytics: siti con soglia dal testo e mulligan*: vedi `CHANGELOG.md`, 0.1.27.
