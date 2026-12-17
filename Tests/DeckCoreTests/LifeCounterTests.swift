@@ -234,12 +234,35 @@ private let quiet = PlayerCounter.settleDelay
     #expect(p.history.last?.after == 3)
 }
 
-@Test func manaStaysBetweenZeroAndTheTotal() {
+@Test func currentManaCanExceedTheTotalButNeverGoesBelowZero() {
     var p = player(mana: 2)
     p.adjustMana(by: -5)
     #expect(p.manaAvailable == 0)
     p.adjustMana(by: 9)
-    #expect(p.manaAvailable == 2)
+    #expect(p.manaAvailable == 9)
+    #expect(p.manaTotal == 2)
+    p.adjustMana(by: 500)
+    #expect(p.manaAvailable == PlayerCounter.maxMana)
+}
+
+@Test func resetBringsTheCurrentManaBackToTheTotal() {
+    var p = player(mana: 3)
+    p.adjustMana(by: 4)
+    p.resetMana()
+    #expect(p.manaAvailable == 3)
+    p.adjustMana(by: -2)
+    p.resetMana()
+    #expect(p.manaAvailable == 3)
+}
+
+@Test func changingTheTotalKeepsTheExtraMana() {
+    var p = player(mana: 3)
+    p.adjustMana(by: 2)
+    p.adjustManaTotal(by: 1)
+    #expect(p.manaAvailable == 6)
+    p.adjustManaTotal(by: -2)
+    #expect(p.manaTotal == 2)
+    #expect(p.manaAvailable == 4)
 }
 
 @Test func raisingTheTotalAlsoRaisesTheAvailableMana() {
@@ -250,7 +273,7 @@ private let quiet = PlayerCounter.settleDelay
     #expect(p.manaAvailable == 1)
 }
 
-@Test func loweringTheTotalNeverLeavesMoreAvailableThanTheTotal() {
+@Test func loweringTheTotalLowersTheCurrentManaToo() {
     var p = player(mana: 3)
     p.adjustManaTotal(by: -1)
     #expect(p.manaTotal == 2)

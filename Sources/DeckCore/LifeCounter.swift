@@ -31,7 +31,7 @@ public struct CounterEvent: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
-/// Il contatore di un giocatore: vita (da 20 a 0, Death's Door), mana `disponibile/totale` e storico.
+/// Il contatore di un giocatore: vita (da 20 a 0, Death's Door), mana corrente e totale, e storico.
 public struct PlayerCounter: Codable, Equatable, Sendable {
     /// La vita iniziale, che è anche il massimo.
     public static let startingLife = 20
@@ -128,7 +128,7 @@ public struct PlayerCounter: Codable, Equatable, Sendable {
         guard let last = history.popLast() else { return }
         switch last.kind {
         case .life: life = last.before
-        case .turnStart: manaAvailable = min(last.before, manaTotal)
+        case .turnStart: manaAvailable = last.before
         }
     }
 
@@ -139,16 +139,22 @@ public struct PlayerCounter: Codable, Equatable, Sendable {
         manaAvailable = manaTotal
     }
 
-    /// Cambia il mana disponibile (`−1` dopo una magia), fra 0 e il totale.
+    /// Cambia il mana corrente (`−1` dopo una magia, `+1` per un mana in più): non scende sotto 0 e può superare il
+    /// totale.
     public mutating func adjustMana(by delta: Int) {
-        manaAvailable = min(max(0, manaAvailable + delta), manaTotal)
+        manaAvailable = min(max(0, manaAvailable + delta), Self.maxMana)
     }
 
-    /// Cambia il mana totale (un sito in più o in meno): il disponibile cambia della stessa quantità, restando fra 0 e
-    /// il nuovo totale, perché un sito giocato dà mana già in questo turno.
+    /// Riporta il mana corrente al totale.
+    public mutating func resetMana() {
+        manaAvailable = manaTotal
+    }
+
+    /// Cambia il mana totale (un sito in più o in meno): il corrente cambia della stessa quantità, perché un sito
+    /// giocato dà mana già in questo turno.
     public mutating func adjustManaTotal(by delta: Int) {
         let total = min(max(0, manaTotal + delta), Self.maxMana)
-        manaAvailable = min(max(0, manaAvailable + total - manaTotal), total)
+        manaAvailable = min(max(0, manaAvailable + total - manaTotal), Self.maxMana)
         manaTotal = total
     }
 }

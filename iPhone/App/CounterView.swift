@@ -1,7 +1,7 @@
 import DeckCore
 import SwiftUI
 
-/// Il contatore di vita per due giocatori, pensato per essere tenuto da uno solo: «Io» in basso, «Te» in alto,
+/// Il contatore di vita e mana per due giocatori, pensato per essere tenuto da uno solo: «Io» in basso, «Te» in alto,
 /// rivolto verso l'avversario, ognuno con il suo colore. Le variazioni di vita entrano nello storico quando la vita sta
 /// ferma per un attimo (`PlayerCounter.settleDelay`). Slegato dai mazzi; lo stato si salva solo su questo iPhone.
 struct CounterView: View {
@@ -21,11 +21,11 @@ struct CounterView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PlayerHalf(player: $game.players[0], name: Self.names[0], color: Self.colors[0])
+            PlayerHalf(player: $game.players[0], name: Self.names[0], color: Self.colors[0], showsMana: false)
                 .rotationEffect(.degrees(flipOpponent ? 180 : 0))
                 .background { halfBackground(0) }
             controls
-            PlayerHalf(player: $game.players[1], name: Self.names[1], color: Self.colors[1])
+            PlayerHalf(player: $game.players[1], name: Self.names[1], color: Self.colors[1], showsMana: true)
                 .background { halfBackground(1) }
         }
         .background(Color.black)
@@ -95,7 +95,7 @@ struct CounterView: View {
         .confirmationDialog("Iniziare una nuova partita?", isPresented: $confirmingNewGame, titleVisibility: .visible) {
             Button("Nuova partita", role: .destructive) { game.newGame() }
         } message: {
-            Text("La vita torna a 20 per entrambi e lo storico si azzera.")
+            Text("La vita torna a 20 per entrambi; storico e mana si azzerano.")
         }
     }
 
@@ -132,16 +132,19 @@ struct CounterView: View {
     }
 }
 
-/// La metà di un giocatore: il nome e la vita (tocca a sinistra per −1, a destra per +1).
+/// La metà di un giocatore: il nome, la vita (tocca a sinistra per −1, a destra per +1) e il mana in basso.
 private struct PlayerHalf: View {
     @Binding var player: PlayerCounter
     let name: String
     let color: Color
+    /// Il mana si conta solo per sé: la metà dell'avversario ha la sola vita.
+    let showsMana: Bool
 
     var body: some View {
         VStack(spacing: 4) {
             Text(name).font(.headline).foregroundStyle(color)
             life.frame(maxHeight: .infinity)
+            if showsMana { mana }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -189,6 +192,69 @@ private struct PlayerHalf: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+
+    /// Il mana si conta a mano: il corrente (che può superare il totale), il reset e il totale.
+    private var mana: some View {
+        HStack(spacing: 8) {
+            manaTile("Mana", value: player.manaAvailable, highlighted: true,
+                     canRemove: player.manaAvailable > 0, canAdd: player.manaAvailable < PlayerCounter.maxMana,
+                     labels: ("Togli 1 mana", "Aggiungi 1 mana")) { player.adjustMana(by: $0) }
+            resetManaButton
+            manaTile("Totale", value: player.manaTotal, highlighted: false,
+                     canRemove: player.manaTotal > 0, canAdd: player.manaTotal < PlayerCounter.maxMana,
+                     labels: ("Togli 1 al mana totale", "Aggiungi 1 al mana totale")) { player.adjustManaTotal(by: $0) }
+        }
+    }
+
+    /// Un riquadro con −, numero e +. Tenendo premuto un pulsante il cambiamento si ripete.
+    private func manaTile(_ title: String, value: Int, highlighted: Bool, canRemove: Bool, canAdd: Bool,
+                          labels: (remove: String, add: String), change: @escaping (Int) -> Void) -> some View {
+        HStack(spacing: 0) {
+            stepButton(labels.remove, symbol: "minus") { change(-1) }.disabled(!canRemove)
+            VStack(spacing: 0) {
+                Text(title).font(.caption).foregroundStyle(.secondary)
+                Text("\(value)")
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(highlighted ? color : .white)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(highlighted ? "Mana corrente di \(name)" : "Mana totale di \(name)")
+            .accessibilityValue("\(value)")
+            stepButton(labels.add, symbol: "plus") { change(1) }.disabled(!canAdd)
+        }
+        .frame(height: 60)
+        .background(highlighted ? color.opacity(0.22) : .white.opacity(0.08), in: .rect(cornerRadius: 14))
+    }
+
+    private func stepButton(_ label: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.title3.bold()).frame(width: 52, height: 60).contentShape(.rect)
+        }
+        .buttonStyle(.borderless)
+        .buttonRepeatBehavior(.enabled)
+        .tint(.white)
+        .accessibilityLabel(label)
+    }
+
+    /// Riporta il mana corrente al totale.
+    private var resetManaButton: some View {
+        Button { player.resetMana() } label: {
+            Image(systemName: "arrow.counterclockwise")
+                .font(.title3.bold())
+                .frame(width: 44, height: 60)
+                .background(.white.opacity(0.15), in: .rect(cornerRadius: 14))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(player.manaAvailable == player.manaTotal)
+        .opacity(player.manaAvailable == player.manaTotal ? 0.4 : 1)
+        .accessibilityLabel("Reset del mana di \(name)")
+        .accessibilityHint("Riporta il mana corrente al totale")
     }
 }
 

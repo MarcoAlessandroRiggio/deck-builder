@@ -9,6 +9,12 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## 0.1.56 — 2026-12-17
+
+### Aggiunto
+- Contatore di vita (iPhone): di nuovo il mana, contato a mano solo nella propria metà («Io»), con il corrente (che può
+  superare il totale), il totale e il pulsante che riporta il corrente al totale.
+
 ## 0.1.55 — 2026-12-17
 
 ### Cambiato
