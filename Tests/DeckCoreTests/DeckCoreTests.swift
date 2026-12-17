@@ -261,13 +261,6 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
     #expect(share(900, in: 150) == [75, 75])
 }
 
-@Test func sectionsOverflowIntoTheNextColumnOnlyWhenTheyDoNotFit() {
-    #expect(ColumnFlow.fitting([74, 200, 500, 300], capacity: 700) == 2)
-    #expect(ColumnFlow.fitting([74, 200], capacity: 700) == 2)
-    #expect(ColumnFlow.fitting([900, 100], capacity: 700) == 1)  // almeno una, anche se da sola non ci sta
-    #expect(ColumnFlow.fitting([], capacity: 700) == 0)
-}
-
 @Test func cardsMoveBetweenTagsAndEmptyTagsStayVisible() {
     var deck = sampleDeck()
     deck.setTag("Danno", on: [bolt.slug], enabled: true)

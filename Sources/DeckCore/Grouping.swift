@@ -25,6 +25,9 @@ public struct DeckGroup: Identifiable, Sendable {
     }
     public var title: String
     public var items: [Item]
+    /// Quando la sezione è spezzata fra due colonne: il totale dell'intera sezione e se questa è la seconda parte.
+    public var wholeCount: Int?
+    public var continued = false
     public init(title: String, items: [Item]) {
         self.title = title
         self.items = items
@@ -32,6 +35,14 @@ public struct DeckGroup: Identifiable, Sendable {
     /// La zona distingue, per esempio, la sezione Avatar da un tag chiamato "Avatar".
     public var id: String { "\(title)|\(items.first?.entry.zone.rawValue ?? "")" }
     public var count: Int { items.reduce(0) { $0 + $1.entry.count } }
+
+    /// Una parte della sezione (per spezzarla fra due colonne): titolo e totale restano quelli dell'intera.
+    public func part(_ range: Range<Int>, continued: Bool) -> DeckGroup {
+        var part = DeckGroup(title: title, items: Array(items[range]))
+        part.wholeCount = wholeCount ?? count
+        part.continued = continued
+        return part
+    }
 }
 
 extension Deck {

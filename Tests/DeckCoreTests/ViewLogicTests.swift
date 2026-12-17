@@ -380,3 +380,48 @@ private func remote(_ id: UUID, at date: Date) -> Deck {
     #expect(deck.cardCount == 5)
     #expect(Deck(name: "vuoto").cardCount == 0)
 }
+
+@Test func sectionsFlowAcrossTheFirstColumnAndSplitTheLast() {
+    // Capacità 600 con righe da 30 e intestazione da 54: 4 righe = 174, 41 righe non ci stanno.
+    let all = ColumnFlow.split(rows: [1, 4, 1], capacity: 600)
+    #expect(all == [1, 4, 1])
+    let split = ColumnFlow.split(rows: [1, 4, 41, 15], capacity: 600)
+    #expect(split == [1, 4, 9])  // 84 + 174 = 258; restano 342, meno l'intestazione 54: 9 righe
+}
+
+@Test func aSectionWithTooLittleRoomMovesWholeToTheNextColumn() {
+    #expect(ColumnFlow.split(rows: [1, 4, 41], capacity: 330) == [1, 4])
+    #expect(ColumnFlow.split(rows: [100], capacity: 200) == [4])  // (200 - 54) / 30 righe; la prima resta sempre
+    #expect(ColumnFlow.split(rows: [100], capacity: 10) == [1])
+    #expect(ColumnFlow.split(rows: [], capacity: 600).isEmpty)
+}
+
+@Test func stackedAreasShareTheSpaceByContent() {
+    #expect(ZoneHeights.stack(800, first: 300, second: 200, minimum: 140) == 300)
+    #expect(ZoneHeights.stack(800, first: 1500, second: 500, minimum: 140) == 600)
+    #expect(ZoneHeights.stack(800, first: 5000, second: 20, minimum: 140) == 660)  // il secondo non scende sotto il minimo
+    #expect(ZoneHeights.stack(200, first: 500, second: 500, minimum: 140) == 100)
+}
+
+@Test func aSectionPartKeepsTheWholeCount() {
+    let items = (0..<5).map { DeckGroup.Item(entry: DeckEntry(card: "c\($0)", zone: .spellbook, count: 2), card: nil, id: "i\($0)") }
+    let group = DeckGroup(title: "Magic", items: items)
+    let tail = group.part(3..<5, continued: true)
+    #expect(tail.items.count == 2 && tail.count == 4 && tail.wholeCount == 10 && tail.continued)
+    #expect(group.wholeCount == nil)
+}
+
+@Test func flowedSectionsSplitTheLongOneAndKeepTheOrder() {
+    func group(_ title: String, _ rows: Int) -> DeckGroup {
+        DeckGroup(title: title, items: (0..<rows).map {
+            DeckGroup.Item(entry: DeckEntry(card: "\(title)\($0)", zone: .spellbook, count: 1), card: nil, id: "\(title)\($0)")
+        })
+    }
+    let flow = [group("Avatar", 1), group("Magic", 41), group("Minion", 15)].flowed(capacity: 600)
+    #expect(flow.first.map(\.title) == ["Avatar", "Magic"])
+    #expect(flow.rest.map(\.title) == ["Magic", "Minion"])
+    #expect(flow.first[1].items.count + flow.rest[0].items.count == 41)
+    #expect(flow.rest[0].continued && !flow.first[1].continued)
+    #expect(flow.first[1].wholeCount == 41 && flow.rest[0].wholeCount == 41)
+    #expect(flow.first[0].wholeCount == nil)  // intera: niente da mostrare di diverso
+}

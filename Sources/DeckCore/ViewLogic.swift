@@ -275,3 +275,24 @@ public struct AccountSwitch: Equatable, Sendable {
         self.new = new
     }
 }
+
+extension Array where Element == DeckGroup {
+    /// Le sezioni che stanno nella prima colonna e quelle che passano alla seconda: una sezione troppo lunga si
+    /// spezza (la seconda parte è `continued`, entrambe mostrano il totale dell'intera).
+    public func flowed(capacity: Double) -> (first: [DeckGroup], rest: [DeckGroup]) {
+        let taken = ColumnFlow.split(rows: map(\.items.count), capacity: capacity)
+        var first: [DeckGroup] = []
+        var rest: [DeckGroup] = []
+        for (index, group) in enumerated() {
+            guard index < taken.count else { rest.append(group); continue }
+            let rows = taken[index]
+            if rows == group.items.count {
+                first.append(group)
+            } else {
+                first.append(group.part(0..<rows, continued: false))
+                rest.append(group.part(rows..<group.items.count, continued: true))
+            }
+        }
+        return (first, rest)
+    }
+}

@@ -38,13 +38,13 @@ struct DeckListPane: View {
                 // nella prima, le sezioni che avanzano passano in cima alla seconda, sopra l'Atlas.
                 GeometryReader { geometry in
                     let height = geometry.size.height
-                    let fit = ColumnFlow.fitting(main.map { ZoneHeights.sectionHeight(rows: $0.items.count) }, capacity: height - 16)
+                    let flow = main.flowed(capacity: height - 16)
                     HSplitView {
-                        column(Array(main.prefix(fit)), all: items, empty: "Trascina qui le carte dello Spellbook")
+                        column(flow.first, all: items, empty: "Trascina qui le carte dello Spellbook")
                             .zoneDrop(.spellbook, deck: deck)
                             .frame(minWidth: 200, idealWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
                         atlasColumn(
-                            spill: Array(main.dropFirst(fit)), atlas: side[0].groups, all: items, height: height
+                            spill: flow.rest, atlas: side[0].groups, all: items, height: height
                         )
                         .frame(minWidth: 200, idealWidth: 300, maxWidth: .infinity, maxHeight: .infinity)
                         outsideColumn(Array(side.dropFirst()), all: items)
@@ -123,10 +123,13 @@ struct DeckListPane: View {
     ) -> some View {
         VStack(spacing: 0) {
             if !spill.isEmpty {
+                // Se non c'è posto per tutti e due, lo spazio segue le dimensioni: l'Atlas non resta con le briciole.
                 let wanted = spill.reduce(16) { $0 + ZoneHeights.sectionHeight(rows: $1.items.count) }
+                let spillHeight = ZoneHeights.stack(
+                    height, first: wanted, second: ZoneHeights.wanted(for: .atlas, groups: atlas), minimum: 140)
                 column(spill, all: items, empty: "")
                     .zoneDrop(.spellbook, deck: deck)
-                    .frame(height: min(wanted, max(height - 140, 0)))
+                    .frame(height: spillHeight)
                 Divider()
             }
             zoneArea(.atlas, atlas, all: items)
@@ -221,7 +224,8 @@ struct DeckListPane: View {
     private func header(_ group: DeckGroup) -> some View {
         let label = HStack {
             Text(group.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-            Text("\(group.count)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+            Text("\(group.wholeCount ?? group.count)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+            if group.continued { Text("segue").font(.caption).foregroundStyle(.secondary) }
             Spacer()
         }
         .textCase(nil)

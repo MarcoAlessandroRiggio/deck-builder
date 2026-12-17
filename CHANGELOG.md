@@ -9,6 +9,13 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## 0.1.54 — 2026-12-17
+
+### Corretto
+- Elenco del mazzo (Mac): con uno Spellbook lungo la prima colonna restava mezza vuota e l'Atlas finiva con tre
+  righe. Ora le sezioni riempiono la prima colonna e quella che non ci sta tutta continua nella seconda («segue», con
+  il totale su entrambe le parti); fra il resto dello Spellbook e l'Atlas lo spazio segue le dimensioni.
+
 ## 0.1.53 — 2026-12-17
 
 ### Cambiato
