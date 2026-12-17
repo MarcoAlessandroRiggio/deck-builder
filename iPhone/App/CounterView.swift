@@ -1,9 +1,9 @@
 import DeckCore
 import SwiftUI
 
-/// Il contatore di vita e mana per due giocatori, pensato per essere tenuto da uno solo: «Io» in basso, «Te» in alto,
-/// rivolto verso l'avversario, ognuno con il suo colore. Un solo pulsante, *Nuovo turno*, apre il giro per entrambi. Slegato dai mazzi; lo stato
-/// si salva solo su questo iPhone.
+/// Il contatore di vita per due giocatori, pensato per essere tenuto da uno solo: «Io» in basso, «Te» in alto,
+/// rivolto verso l'avversario, ognuno con il suo colore. Le variazioni di vita entrano nello storico quando la vita sta
+/// ferma per un attimo (`PlayerCounter.settleDelay`). Slegato dai mazzi; lo stato si salva solo su questo iPhone.
 struct CounterView: View {
     static let storageKey = "lifeCounter"
     /// I nomi e i colori dei giocatori, nell'ordine di `LifeCounter.players`. Niente rosso: è di Death's Door.
@@ -25,16 +25,22 @@ struct CounterView: View {
                 .rotationEffect(.degrees(flipOpponent ? 180 : 0))
                 .background { halfBackground(0) }
             controls
-            VStack(spacing: 0) {
-                PlayerHalf(player: $game.players[1], name: Self.names[1], color: Self.colors[1])
-                newTurnButton
-            }
-            .background { halfBackground(1) }
+            PlayerHalf(player: $game.players[1], name: Self.names[1], color: Self.colors[1])
+                .background { halfBackground(1) }
         }
         .background(Color.black)
         .environment(\.colorScheme, .dark)
         .statusBarHidden()
         .onChange(of: game) { UserDefaults.standard.set(game.encoded(), forKey: Self.storageKey) }
+        // Una variazione di vita si scrive nello storico quando la vita sta ferma: qui si aspetta e si chiude.
+        .task(id: game.pendingDate) {
+            while let date = game.pendingDate, !Task.isCancelled {
+                let wait = date.addingTimeInterval(PlayerCounter.settleDelay).timeIntervalSinceNow
+                try? await Task.sleep(for: .seconds(max(wait, 0) + 0.05))
+                guard !Task.isCancelled else { return }
+                game.settle()
+            }
+        }
         .onAppear(perform: applyScreenSetting)
         .onChange(of: keepScreenOn) { applyScreenSetting() }
         .onChange(of: scenePhase) { if scenePhase == .active { applyScreenSetting() } }
@@ -68,7 +74,10 @@ struct CounterView: View {
             Spacer()
             screenButton
             Spacer()
-            controlButton("Storico", symbol: "clock.arrow.circlepath") { showingHistory = true }
+            controlButton("Storico", symbol: "clock.arrow.circlepath") {
+                game.settle(force: true)
+                showingHistory = true
+            }
             Spacer()
             Menu {
                 Toggle("Capovolgi l'avversario", systemImage: "arrow.up.arrow.down", isOn: $flipOpponent)
@@ -86,7 +95,7 @@ struct CounterView: View {
         .confirmationDialog("Iniziare una nuova partita?", isPresented: $confirmingNewGame, titleVisibility: .visible) {
             Button("Nuova partita", role: .destructive) { game.newGame() }
         } message: {
-            Text("La vita torna a 20 per entrambi; storico e mana si azzerano.")
+            Text("La vita torna a 20 per entrambi e lo storico si azzera.")
         }
     }
 
@@ -117,33 +126,13 @@ struct CounterView: View {
         Image(systemName: symbol).font(.headline).frame(width: 44, height: 44).contentShape(.rect)
     }
 
-    private var newTurnButton: some View {
-        Button { game.startRound() } label: {
-            HStack {
-                Text("Nuovo turno").font(.headline)
-                Spacer()
-                if game.round > 0 { Text("Turno \(game.round)").font(.subheadline).monospacedDigit() }
-            }
-            .foregroundStyle(.black)
-            .padding(.horizontal, 16)
-            .frame(height: 50)
-            .background(Self.colors[1], in: .rect(cornerRadius: 14))
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .sensoryFeedback(.success, trigger: game.round) { $1 > $0 }
-        .accessibilityHint("Riporta al totale il mana di entrambi")
-        .padding(.horizontal, 12)
-        .padding(.bottom, 8)
-    }
-
     /// Lo schermo resta acceso solo qui, e solo se l'opzione è attiva.
     private func applyScreenSetting() {
         UIApplication.shared.isIdleTimerDisabled = keepScreenOn
     }
 }
 
-/// La metà di un giocatore: vita al centro (tocca a sinistra per −1, a destra per +1) e mana in basso.
+/// La metà di un giocatore: il nome e la vita (tocca a sinistra per −1, a destra per +1).
 private struct PlayerHalf: View {
     @Binding var player: PlayerCounter
     let name: String
@@ -153,7 +142,6 @@ private struct PlayerHalf: View {
         VStack(spacing: 4) {
             Text(name).font(.headline).foregroundStyle(color)
             life.frame(maxHeight: .infinity)
-            mana
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -202,52 +190,6 @@ private struct PlayerHalf: View {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
     }
-
-    /// Due riquadri separati, ognuno con il suo numero: quanto mana resta in questo turno e quanto se ne ha in tutto.
-    private var mana: some View {
-        HStack(spacing: 8) {
-            manaTile("Mana", value: player.manaAvailable, highlighted: true,
-                     canRemove: player.manaAvailable > 0, canAdd: player.manaAvailable < player.manaTotal,
-                     labels: ("Spendi 1 mana", "Recupera 1 mana")) { player.adjustMana(by: $0) }
-            manaTile("Totale", value: player.manaTotal, highlighted: false,
-                     canRemove: player.manaTotal > 0, canAdd: player.manaTotal < PlayerCounter.maxMana,
-                     labels: ("Togli 1 al mana totale", "Aggiungi 1 al mana totale")) { player.adjustManaTotal(by: $0) }
-        }
-    }
-
-    /// Un riquadro con −, numero e +. Tenendo premuto un pulsante il cambiamento si ripete.
-    private func manaTile(_ title: String, value: Int, highlighted: Bool, canRemove: Bool, canAdd: Bool,
-                          labels: (remove: String, add: String), change: @escaping (Int) -> Void) -> some View {
-        HStack(spacing: 0) {
-            stepButton(labels.remove, symbol: "minus") { change(-1) }.disabled(!canRemove)
-            VStack(spacing: 0) {
-                Text(title).font(.caption).foregroundStyle(.secondary)
-                Text("\(value)")
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(highlighted ? color : .white)
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(highlighted ? "Mana disponibile di \(name)" : "Mana totale di \(name)")
-            .accessibilityValue("\(value)")
-            stepButton(labels.add, symbol: "plus") { change(1) }.disabled(!canAdd)
-        }
-        .frame(height: 60)
-        .background(highlighted ? color.opacity(0.22) : .white.opacity(0.08), in: .rect(cornerRadius: 14))
-    }
-
-    private func stepButton(_ label: String, symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.title3.bold()).frame(width: 52, height: 60).contentShape(.rect)
-        }
-        .buttonStyle(.borderless)
-        .buttonRepeatBehavior(.enabled)
-        .tint(.white)
-        .accessibilityLabel(label)
-    }
 }
 
 /// Lo storico unico dei due giocatori, dal più recente, con l'ora di ogni cambiamento.
@@ -263,7 +205,7 @@ private struct CounterHistoryView: View {
             .overlay {
                 if lines.isEmpty {
                     ContentUnavailableView("Nessun cambiamento", systemImage: "clock",
-                                           description: Text("Qui compaiono i cambi di vita e i turni."))
+                                           description: Text("Qui compaiono i cambi di vita."))
                 }
             }
             .navigationTitle("Storico")

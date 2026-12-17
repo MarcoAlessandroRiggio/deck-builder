@@ -9,6 +9,14 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## 0.1.55 — 2026-12-17
+
+### Cambiato
+- Contatore di vita (iPhone): tolti i riquadri del mana (disponibile e totale).
+- Contatore di vita (iPhone): tolto il pulsante *Nuovo turno*. Lo storico della vita è a tempo: una variazione si
+  scrive quando la vita sta ferma per un secondo e mezzo, con la differenza netta dei tocchi (+2 e −1 diventano +1;
+  se tornano al punto di partenza non resta nulla). *Annulla* toglie prima la variazione ancora in corso.
+
 ## 0.1.54 — 2026-12-17
 
 ### Corretto

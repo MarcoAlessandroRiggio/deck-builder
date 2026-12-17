@@ -36,10 +36,19 @@ public struct PlayerCounter: Codable, Equatable, Sendable {
     /// La vita iniziale, che è anche il massimo.
     public static let startingLife = 20
     public static let maxMana = 99
-    /// Tocchi dello stesso segno più vicini di così si uniscono in una voce sola.
-    public static let mergeWindow: TimeInterval = 2
+    /// Una variazione di vita si scrive nello storico quando la vita resta ferma per tanto tempo: i tocchi più
+    /// vicini di così fra loro (qualunque segno) sono un cambiamento solo, con la differenza netta.
+    public static let settleDelay: TimeInterval = 1.5
+
+    /// Una variazione di vita non ancora nello storico: la vita di partenza e l'ora dell'ultimo tocco.
+    public struct PendingChange: Codable, Equatable, Sendable {
+        public var before: Int
+        public var date: Date
+    }
 
     public private(set) var life: Int
+    /// La variazione in corso: si chiude con `settle` quando la vita sta ferma abbastanza.
+    public private(set) var pending: PendingChange?
     public private(set) var manaAvailable: Int
     public private(set) var manaTotal: Int
     /// Dalla più vecchia alla più recente.
@@ -58,7 +67,10 @@ public struct PlayerCounter: Codable, Equatable, Sendable {
     /// Il numero del turno in corso: quanti ne sono iniziati (0 prima del primo).
     public var turn: Int { history.count { $0.kind == .turnStart } }
 
-    public var canUndo: Bool { !history.isEmpty }
+    public var canUndo: Bool { pending != nil || !history.isEmpty }
+
+    /// L'ora dell'ultima cosa successa a questo giocatore (anche se ancora non nello storico).
+    public var lastActivity: Date? { pending?.date ?? history.last?.date }
 
     /// Si può ancora guadagnare vita: non a Death's Door e non al massimo (20).
     public var canGainLife: Bool { !isAtDeathsDoor && life < Self.startingLife }
@@ -80,27 +92,39 @@ public struct PlayerCounter: Codable, Equatable, Sendable {
         .reversed()
     }
 
-    /// Cambia la vita di `delta`, fra 0 e 20, senza cambiarla a Death's Door. Se l'ultima voce è un cambiamento di
-    /// vita dello stesso segno di meno di `mergeWindow` secondi prima, si unisce a quella.
+    /// Cambia la vita di `delta`, fra 0 e 20, senza cambiarla a Death's Door. Il cambiamento resta «in corso» finché la
+    /// vita non sta ferma per `settleDelay` (vedi `settle`): i tocchi ravvicinati diventano una voce sola, con la
+    /// differenza netta (+2 e −1 fanno +1; se tornano al punto di partenza non si scrive nulla).
     /// Una partita salvata da una versione senza massimo può avere più di 20: lì un `+` non fa nulla e un `−` scende
     /// normalmente.
     public mutating func adjustLife(by delta: Int, at date: Date = .now) {
         guard delta != 0, !isAtDeathsDoor else { return }
         let new = min(max(0, life + delta), max(Self.startingLife, life))
         guard new != life else { return }
-        if var last = history.last, last.kind == .life, (last.delta > 0) == (delta > 0),
-           date.timeIntervalSince(last.date) < Self.mergeWindow {
-            last.after = new
-            last.date = date
-            history[history.count - 1] = last
-        } else {
-            history.append(CounterEvent(kind: .life, before: life, after: new, date: date))
-        }
+        // Se è passato abbastanza tempo dall'ultimo tocco (l'app era in background), quella variazione è chiusa.
+        settle(at: date)
+        pending = PendingChange(before: pending?.before ?? life, date: date)
         life = new
     }
 
-    /// Toglie l'ultima voce e rimette il valore di prima (la vita, o il mana disponibile per un inizio di turno).
+    /// Scrive nello storico la variazione in corso se la vita è ferma da `settleDelay` (o subito con `force`).
+    /// Se la vita è tornata a com'era, non scrive nulla.
+    public mutating func settle(at now: Date = .now, force: Bool = false) {
+        guard let change = pending, force || now.timeIntervalSince(change.date) >= Self.settleDelay else { return }
+        pending = nil
+        guard change.before != life else { return }
+        history.append(CounterEvent(kind: .life, before: change.before, after: life, date: change.date))
+    }
+
+    /// Annulla l'ultima cosa: la variazione di vita in corso, se c'è; altrimenti toglie l'ultima voce e rimette il valore
+    /// di prima (la vita, o il mana disponibile per un inizio di turno).
     public mutating func undoLast() {
+        // Una variazione ancora in corso si annulla per prima: la vita torna a com'era prima dei tocchi.
+        if let change = pending {
+            life = change.before
+            pending = nil
+            return
+        }
         guard let last = history.popLast() else { return }
         switch last.kind {
         case .life: life = last.before
@@ -110,6 +134,7 @@ public struct PlayerCounter: Codable, Equatable, Sendable {
 
     /// Inizia un turno: il mana disponibile torna al totale e lo storico riceve un separatore.
     public mutating func startTurn(at date: Date = .now) {
+        settle(force: true)
         history.append(CounterEvent(kind: .turnStart, before: manaAvailable, after: manaTotal, date: date))
         manaAvailable = manaTotal
     }
@@ -150,17 +175,27 @@ public struct LifeCounter: Codable, Equatable, Sendable {
 
     public var canUndo: Bool { players.contains(where: \.canUndo) }
 
+    /// Chiude le variazioni di vita ferme da abbastanza tempo (o tutte, con `force`, per mostrare lo storico).
+    public mutating func settle(at now: Date = .now, force: Bool = false) {
+        for index in players.indices { players[index].settle(at: now, force: force) }
+    }
+
+    /// L'ora dell'ultima variazione ancora in corso fra i due giocatori: chi la guarda sa quando richiamare `settle`.
+    public var pendingDate: Date? { players.compactMap(\.pending?.date).max() }
+
     /// Annulla l'ultima cosa successa nella partita, di chiunque sia; un giro si annulla per entrambi. A parità di ora
     /// si annulla prima il cambiamento di vita, che è arrivato dopo il giro.
     public mutating func undoLast() {
-        if let date = sharedRoundDate(players.map(\.history.last)) {
+        if players.allSatisfy({ $0.pending == nil }), let date = sharedRoundDate(players.map(\.history.last)) {
             for index in players.indices where players[index].history.last?.date == date { players[index].undoLast() }
             return
         }
         let latest = players.indices.filter { players[$0].canUndo }.max { a, b in
-            guard let x = players[a].history.last, let y = players[b].history.last else { return false }
-            if x.date != y.date { return x.date < y.date }
-            return x.kind == .turnStart && y.kind == .life
+            guard let x = players[a].lastActivity, let y = players[b].lastActivity else { return false }
+            if x != y { return x < y }
+            // A parità di ora, ciò che è in corso o è un cambio di vita è arrivato dopo il giro.
+            return players[a].pending == nil && players[a].history.last?.kind == .turnStart
+                && (players[b].pending != nil || players[b].history.last?.kind == .life)
         }
         if let latest { players[latest].undoLast() }
     }

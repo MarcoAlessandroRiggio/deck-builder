@@ -27,6 +27,7 @@ private func player(mana total: Int = 0) -> PlayerCounter {
     p.adjustLife(by: -25, at: t0)
     #expect(p.life == 0)
     #expect(p.isAtDeathsDoor)
+    p.settle(force: true)
     #expect(p.history.map(\.after) == [0])
     #expect(p.history.first?.delta == -20)
 }
@@ -36,6 +37,7 @@ private func player(mana total: Int = 0) -> PlayerCounter {
     p.adjustLife(by: -20, at: t0)
     p.adjustLife(by: 3, at: at(10))
     p.adjustLife(by: -1, at: at(20))
+    p.settle(force: true)
     #expect(p.life == 0)
     #expect(p.history.count == 1)
 }
@@ -49,6 +51,7 @@ private func player(mana total: Int = 0) -> PlayerCounter {
     p.adjustLife(by: -5, at: at(10))
     p.adjustLife(by: 8, at: at(20))
     #expect(p.life == 20)
+    p.settle(force: true)
     #expect(p.history.last?.deltaText == "+5")
     #expect(!p.canGainLife)
 }
@@ -60,6 +63,7 @@ private func player(mana total: Int = 0) -> PlayerCounter {
     p.adjustLife(by: 1, at: at(10.5))
     p.adjustLife(by: 1, at: at(11))
     #expect(p.life == 20)
+    p.settle(force: true)
     #expect(p.history.map(\.deltaText) == ["\u{2212}2", "+2"])
 }
 
@@ -79,40 +83,84 @@ private func player(mana total: Int = 0) -> PlayerCounter {
     #expect(p.history.isEmpty)
 }
 
-// MARK: Storico e unione dei tocchi
+// MARK: Storico a tempo
 
-@Test func quickTapsWithTheSameSignMergeIntoOneEntry() {
+private let quiet = PlayerCounter.settleDelay
+
+@Test func aChangeIsLoggedOnlyAfterTheLifeStaysStill() {
+    var p = PlayerCounter()
+    p.adjustLife(by: -1, at: t0)
+    p.settle(at: at(quiet - 0.1))
+    #expect(p.history.isEmpty)
+    #expect(p.pending?.before == 20)
+    p.settle(at: at(quiet))
+    #expect(p.history.map(\.deltaText) == ["\u{2212}1"])
+    #expect(p.pending == nil)
+}
+
+@Test func tapsCloserThanTheDelayAreOneEntryWhateverTheirSign() {
     var p = PlayerCounter()
     p.adjustLife(by: -1, at: t0)
     p.adjustLife(by: -1, at: at(1))
     p.adjustLife(by: -1, at: at(2.5))
-    #expect(p.life == 17)
+    p.adjustLife(by: 1, at: at(3.5))
+    p.settle(at: at(3.5 + quiet))
+    #expect(p.life == 18)
     #expect(p.history.count == 1)
-    #expect(p.history[0].before == 20)
-    #expect(p.history[0].after == 17)
-    #expect(p.history[0].deltaText == "\u{2212}3")
+    #expect(p.history[0].before == 20 && p.history[0].after == 18)
+    #expect(p.history[0].deltaText == "\u{2212}2")
 }
 
-@Test func oppositeSignStartsANewEntry() {
-    var p = PlayerCounter()
-    p.adjustLife(by: -3, at: t0)
-    p.adjustLife(by: 2, at: at(0.5))
-    #expect(p.history.map(\.deltaText) == ["\u{2212}3", "+2"])
-    #expect(p.life == 19)
-}
-
-@Test func tapsAfterTheWindowStartANewEntry() {
+@Test func theEntryTakesTheTimeOfTheLastTap() {
     var p = PlayerCounter()
     p.adjustLife(by: -1, at: t0)
-    p.adjustLife(by: -1, at: at(PlayerCounter.mergeWindow))
-    #expect(p.history.count == 2)
+    p.adjustLife(by: -1, at: at(1))
+    p.settle(at: at(10))
+    #expect(p.history[0].date == at(1))
 }
 
-@Test func aTurnSeparatorStopsTheMerge() {
+@Test func tapsThatCancelOutLeaveNoEntry() {
+    var p = PlayerCounter()
+    p.adjustLife(by: -2, at: t0)
+    p.adjustLife(by: 2, at: at(0.5))
+    p.settle(at: at(10))
+    #expect(p.life == 20)
+    #expect(p.history.isEmpty)
+    #expect(!p.canUndo)
+}
+
+@Test func aPauseLongerThanTheDelayStartsANewEntry() {
+    var p = PlayerCounter()
+    p.adjustLife(by: -1, at: t0)
+    p.adjustLife(by: -1, at: at(quiet))  // la prima variazione si chiude da sola
+    #expect(p.history.map(\.deltaText) == ["\u{2212}1"])
+    p.settle(at: at(10))
+    #expect(p.history.map(\.deltaText) == ["\u{2212}1", "\u{2212}1"])
+}
+
+@Test func forcingSettleClosesTheChangeNow() {
+    var p = PlayerCounter()
+    p.adjustLife(by: -3, at: t0)
+    p.settle(at: at(0.1), force: true)
+    #expect(p.history.map(\.deltaText) == ["\u{2212}3"])
+}
+
+@Test func aPendingChangeSurvivesSavingAndLoading() throws {
+    var p = PlayerCounter()
+    p.adjustLife(by: -2, at: t0)
+    let back = try JSONDecoder().decode(PlayerCounter.self, from: JSONEncoder().encode(p))
+    #expect(back == p)
+    var restored = back
+    restored.settle(at: at(60))
+    #expect(restored.history.map(\.deltaText) == ["\u{2212}2"])
+}
+
+@Test func aTurnStartClosesThePendingChangeFirst() {
     var p = PlayerCounter()
     p.adjustLife(by: -1, at: t0)
     p.startTurn(at: at(0.5))
     p.adjustLife(by: -1, at: at(1))
+    p.settle(at: at(10))
     #expect(p.history.map(\.kind) == [.life, .turnStart, .life])
 }
 
@@ -241,6 +289,7 @@ private func player(mana total: Int = 0) -> PlayerCounter {
     game.players[0].startTurn(at: at(5))
     game.players[0].adjustLife(by: -4, at: at(10))
     game.players[1].adjustLife(by: 1, at: at(15))
+    game.settle(force: true)
     let lines = game.historyNewestFirst
     #expect(lines.map(\.player) == [1, 0, 0, 1])
     #expect(lines.map(\.line.event.deltaText) == ["+1", "\u{2212}4", "+0", "\u{2212}2"])
@@ -252,6 +301,7 @@ private func player(mana total: Int = 0) -> PlayerCounter {
     game.players[0].adjustLife(by: -1, at: t0)
     game.players[1].adjustLife(by: -1, at: at(0.5))
     game.players[0].adjustLife(by: -1, at: at(1))
+    game.settle(force: true)
     let lines = game.historyNewestFirst
     #expect(lines.map(\.player) == [0, 1])
     #expect(lines.first?.line.event.date == at(1))
@@ -263,6 +313,7 @@ private func player(mana total: Int = 0) -> PlayerCounter {
     game.players[0].adjustLife(by: -1, at: t0)
     game.players[0].startTurn(at: t0)
     game.players[1].adjustLife(by: -1, at: t0)
+    game.settle(force: true)
     let lines = game.historyNewestFirst
     #expect(lines.map(\.player) == [0, 0, 1])
     #expect(lines.map(\.line.event.kind) == [.turnStart, .life, .life])
@@ -284,6 +335,7 @@ private func player(mana total: Int = 0) -> PlayerCounter {
     game.players[1].adjustLife(by: -1, at: t0)
     game.startRound(at: at(5))
     game.players[0].adjustLife(by: -2, at: at(10))
+    game.settle(force: true)
     let lines = game.historyNewestFirst
     #expect(lines.map(\.player) == [0, nil, 1])
     #expect(lines.map(\.line.turn) == [1, 1, 0])
@@ -346,4 +398,32 @@ private func player(mana total: Int = 0) -> PlayerCounter {
     #expect(LifeCounter.restored(from: nil) == LifeCounter())
     #expect(LifeCounter.restored(from: Data("{".utf8)) == LifeCounter())
     #expect(LifeCounter.restored(from: Data(#"{"players":[]}"#.utf8)) == LifeCounter())
+}
+
+@Test func undoCancelsTheChangeInProgressBeforeAnyLoggedEntry() {
+    var p = PlayerCounter()
+    p.adjustLife(by: -5, at: t0)
+    p.settle(at: at(10))
+    p.adjustLife(by: -1, at: at(20))
+    p.adjustLife(by: -1, at: at(20.5))
+    #expect(p.canUndo)
+    p.undoLast()
+    #expect(p.life == 15)  // le due variazioni in corso spariscono insieme
+    #expect(p.history.count == 1)
+    p.undoLast()
+    #expect(p.life == 20)
+}
+
+@Test func gameUndoCountsAChangeInProgressAndPicksTheLatest() {
+    var game = LifeCounter()
+    game.players[0].adjustLife(by: -4, at: t0)
+    game.settle(at: at(10))
+    game.players[1].adjustLife(by: -2, at: at(20))  // ancora in corso, ma più recente
+    #expect(game.canUndo)
+    #expect(game.pendingDate == at(20))
+    game.undoLast()
+    #expect(game.players.map(\.life) == [16, 20])
+    game.undoLast()
+    #expect(game.players.map(\.life) == [20, 20])
+    #expect(game.pendingDate == nil && !game.canUndo)
 }
