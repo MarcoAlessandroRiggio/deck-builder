@@ -255,10 +255,7 @@ struct DeckListPane: View {
             HStack(spacing: 8) {
                 Text("\(item.entry.count)×").font(.body.monospacedDigit().weight(.medium))
                     .frame(width: 28, alignment: .trailing)
-                // Il costo sta accanto al nome, dove lo cerca l'occhio.
                 if let card = item.card {
-                    // Senza costo (siti, Avatar) resta lo spazio vuoto, così i nomi restano allineati.
-                    if card.cost == nil { Color.clear.frame(width: 22, height: 22) } else { CostBadge(card: card) }
                     Text(card.name).lineLimit(1)
                 } else {
                     Label(item.name, systemImage: "questionmark.diamond")
@@ -274,7 +271,11 @@ struct DeckListPane: View {
                     }
                 }
                 Spacer(minLength: 4)
-                if let card = item.card { Thresholds(card: card) }
+                if let card = item.card {
+                    Thresholds(card: card)
+                    // Senza costo (siti, Avatar) resta lo spazio vuoto, così le soglie restano allineate.
+                    if card.cost == nil { Color.clear.frame(width: 22, height: 22) } else { CostBadge(card: card) }
+                }
                 // Le frecce compaiono sulla riga sotto il mouse o selezionata; lo spazio resta, la riga non salta.
                 Stepper(
                     "Copie di \(item.name)", onIncrement: full ? nil : increment,

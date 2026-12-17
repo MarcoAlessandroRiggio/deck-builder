@@ -9,6 +9,11 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## 0.1.53 — 2026-12-17
+
+### Cambiato
+- Elenco del mazzo (Mac): il costo di mana sta a destra della soglia.
+
 ## 0.1.52 — 2026-12-17
 
 ### Cambiato
