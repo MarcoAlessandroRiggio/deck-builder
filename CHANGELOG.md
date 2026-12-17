@@ -15,6 +15,9 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 - Contatore di vita (iPhone): pulsante per tenere lo schermo acceso, nella barra al centro.
 
 ### Cambiato
+- Elenco del mazzo (Mac): più leggibile. Intestazioni di sezione (Magic, Site…) in evidenza, righe più alte, quantità
+  come «4×», costo in un cerchio a contrasto più alto accanto al nome (nessun cerchio per le carte senza costo) e
+  frecce delle copie visibili solo sulla riga sotto il mouse o selezionata.
 - Contatore di vita (iPhone): si usa da soli. *Nuovo turno* si preme una volta per giro e riporta al totale il mana di
   entrambi; *Annulla* è uno solo e toglie l'ultimo cambiamento della partita. La metà dell'avversario resta rivolta verso
   di lui, ma si può raddrizzare dal menu «…», dove ora sta anche *Nuova partita*.

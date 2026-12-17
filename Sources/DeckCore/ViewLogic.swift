@@ -56,15 +56,19 @@ extension Deck {
 // MARK: Altezze
 
 extension ZoneHeights {
+    /// Altezza di una riga dell'elenco e di un'intestazione di sezione con i suoi spazi.
+    public static let rowHeight: Double = 30
+    public static let sectionOverhead: Double = 54
+
     /// Altezza di una sezione dell'elenco: intestazione, spazi e righe.
-    public static func sectionHeight(rows: Int) -> Double { 50 + 26 * Double(rows) }
+    public static func sectionHeight(rows: Int) -> Double { sectionOverhead + rowHeight * Double(rows) }
 
     /// Altezza che serve a un riquadro per mostrare tutto senza scorrere. Il titolo della zona
     /// stessa non è ripetuto come sezione.
     public static func wanted(for zone: Zone, groups: [DeckGroup]) -> Double {
         let rows = groups.reduce(0) { $0 + $1.items.count }
         let sections = groups.filter { $0.title != zone.label }.count
-        return Double(34 + 20 + 26 * rows + 28 * sections)
+        return 34 + 20 + rowHeight * Double(rows) + 32 * Double(sections)
     }
 
     /// Minimo che ciascuna delle due zone mantiene trascinando la linea di mezzo.

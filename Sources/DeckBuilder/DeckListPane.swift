@@ -220,10 +220,12 @@ struct DeckListPane: View {
     @ViewBuilder
     private func header(_ group: DeckGroup) -> some View {
         let label = HStack {
-            Text(group.title)
-            Text("\(group.count)").foregroundStyle(.secondary).monospacedDigit()
+            Text(group.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+            Text("\(group.count)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
             Spacer()
         }
+        .textCase(nil)
+        .padding(.top, 4)
         .contentShape(.rect)
 
         if let target = tagTarget(group) {
@@ -249,36 +251,43 @@ struct DeckListPane: View {
         let full = item.card.map { deck.room(for: $0, in: item.entry.zone) == 0 } ?? false
         let increment = { change { $0.adjust(item.entry.card, in: item.entry.zone, by: 1) } }
 
-        return HStack(spacing: 8) {
-            Text("\(item.entry.count)").monospacedDigit().frame(width: 20, alignment: .trailing)
-            Stepper(
-                "Copie di \(item.name)", onIncrement: full ? nil : increment,
-                onDecrement: { change { $0.adjust(item.entry.card, in: item.entry.zone, by: -1) } })
-            .labelsHidden()
-            .controlSize(.small)
-            .disabled(item.entry.zone == .avatar)
-            .accessibilityLabel("Copie di \(item.name)")
-            .accessibilityValue("\(item.entry.count)")
-            if let card = item.card {
-                Text(card.name).lineLimit(1)
-            } else {
-                Label(item.name, systemImage: "questionmark.diamond")
-            }
-            if grouping != .tag || item.entry.zone != .spellbook {
-                ForEach(deck.cardTags[item.entry.card] ?? [], id: \.self) { tag in
-                    Text(tag)
-                        .font(.caption2)
-                        .lineLimit(1)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(.quaternary, in: .capsule)
+        return RowHover(selected: selected.contains(item.id)) { showsStepper in
+            HStack(spacing: 8) {
+                Text("\(item.entry.count)×").font(.body.monospacedDigit().weight(.medium))
+                    .frame(width: 28, alignment: .trailing)
+                // Il costo sta accanto al nome, dove lo cerca l'occhio.
+                if let card = item.card {
+                    // Senza costo (siti, Avatar) resta lo spazio vuoto, così i nomi restano allineati.
+                    if card.cost == nil { Color.clear.frame(width: 22, height: 22) } else { CostBadge(card: card) }
+                    Text(card.name).lineLimit(1)
+                } else {
+                    Label(item.name, systemImage: "questionmark.diamond")
                 }
+                if grouping != .tag || item.entry.zone != .spellbook {
+                    ForEach(deck.cardTags[item.entry.card] ?? [], id: \.self) { tag in
+                        Text(tag)
+                            .font(.caption)
+                            .lineLimit(1)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(.quaternary, in: .capsule)
+                    }
+                }
+                Spacer(minLength: 4)
+                if let card = item.card { Thresholds(card: card) }
+                // Le frecce compaiono sulla riga sotto il mouse o selezionata; lo spazio resta, la riga non salta.
+                Stepper(
+                    "Copie di \(item.name)", onIncrement: full ? nil : increment,
+                    onDecrement: { change { $0.adjust(item.entry.card, in: item.entry.zone, by: -1) } })
+                .labelsHidden()
+                .controlSize(.small)
+                .disabled(item.entry.zone == .avatar)
+                .accessibilityLabel("Copie di \(item.name)")
+                .accessibilityValue("\(item.entry.count)")
+                .opacity(showsStepper ? 1 : 0)
+                .allowsHitTesting(showsStepper)
             }
-            Spacer(minLength: 4)
-            if let card = item.card {
-                Thresholds(card: card)
-                CostBadge(card: card)
-            }
+            .frame(minHeight: ZoneHeights.rowHeight - 8)
         }
         .previewOnHover(item.entry.card)
         .tagDrop(tagTarget(group), onDrop: dropOnTag)
@@ -359,5 +368,16 @@ private struct TagDropModifier: ViewModifier {
 extension View {
     fileprivate func tagDrop(_ target: TagTarget?, onDrop: @escaping ([String], TagTarget) -> Bool) -> some View {
         modifier(TagDropModifier(target: target, onDrop: onDrop))
+    }
+}
+
+/// Una riga che sa se il mouse è sopra (o se è selezionata), per mostrare i comandi solo lì.
+private struct RowHover<Content: View>: View {
+    let selected: Bool
+    @ViewBuilder let content: (Bool) -> Content
+    @State private var hovering = false
+
+    var body: some View {
+        content(hovering || selected).onHover { hovering = $0 }
     }
 }

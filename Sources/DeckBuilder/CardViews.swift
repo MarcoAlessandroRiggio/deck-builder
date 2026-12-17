@@ -38,9 +38,9 @@ struct CostBadge: View {
 
     var body: some View {
         Text(card.cost.map(String.init) ?? "–")
-            .font(.caption.monospacedDigit())
-            .frame(width: 18, height: 18)
-            .background(.quaternary, in: .circle)
+            .font(.callout.monospacedDigit().weight(.semibold))
+            .frame(width: 22, height: 22)
+            .background(Color.primary.opacity(0.16), in: .circle)
             .accessibilityLabel(card.cost.map { "Costo \($0)" } ?? "Senza costo")
     }
 }

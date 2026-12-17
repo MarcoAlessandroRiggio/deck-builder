@@ -73,8 +73,8 @@ private func deck(_ name: String = "D", avatar: Card? = hero) -> Deck {
 // MARK: Altezze
 
 @Test func sectionHeightGrowsWithRows() {
-    #expect(ZoneHeights.sectionHeight(rows: 0) == 50)
-    #expect(ZoneHeights.sectionHeight(rows: 3) == 128)
+    #expect(ZoneHeights.sectionHeight(rows: 0) == ZoneHeights.sectionOverhead)
+    #expect(ZoneHeights.sectionHeight(rows: 3) == ZoneHeights.sectionOverhead + 3 * ZoneHeights.rowHeight)
 }
 
 @Test func wantedHeightIgnoresTheZonesOwnTitle() {
@@ -83,13 +83,13 @@ private func deck(_ name: String = "D", avatar: Card? = hero) -> Deck {
     d.add(bolt, to: .collection)
     let plain = d.groups(in: [.collection], by: .zone, catalog: catalog)
     // un solo gruppo con il nome della zona: niente intestazione di sezione
-    #expect(ZoneHeights.wanted(for: .collection, groups: plain) == Double(34 + 20 + 26 * 2))
+    #expect(ZoneHeights.wanted(for: .collection, groups: plain) == 54 + 2 * ZoneHeights.rowHeight)
     // fuori dal mazzo le carte restano per zona anche raggruppando per tipo
     let byType = d.groups(in: [.collection], by: .type, catalog: catalog)
     #expect(ZoneHeights.wanted(for: .collection, groups: byType) == ZoneHeights.wanted(for: .collection, groups: plain))
     // le sezioni con un altro titolo (Spell/Site nel Maybeboard) costano un'intestazione ciascuna
     let kinds = [DeckGroup(title: "Spell", items: plain[0].items), DeckGroup(title: "Site", items: plain[0].items)]
-    #expect(ZoneHeights.wanted(for: .collection, groups: kinds) == Double(34 + 20 + 26 * 4 + 28 * 2))
+    #expect(ZoneHeights.wanted(for: .collection, groups: kinds) == 54 + 4 * ZoneHeights.rowHeight + 64)
     #expect(ZoneHeights.wanted(for: .collection, groups: []) == 54)
 }
 
