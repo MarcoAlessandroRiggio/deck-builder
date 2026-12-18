@@ -67,6 +67,10 @@ public struct PlayerCounter: Codable, Equatable, Sendable {
     /// Il numero del turno in corso: quanti ne sono iniziati (0 prima del primo).
     public var turn: Int { history.count { $0.kind == .turnStart } }
 
+    /// Quanta vita si è tolta (negativa) o aggiunta con i tocchi di fila non ancora nello storico; `nil` se non ce ne
+    /// sono. Vale 0 se i tocchi si annullano.
+    public var pendingDelta: Int? { pending.map { life - $0.before } }
+
     public var canUndo: Bool { pending != nil || !history.isEmpty }
 
     /// L'ora dell'ultima cosa successa a questo giocatore (anche se ancora non nello storico).

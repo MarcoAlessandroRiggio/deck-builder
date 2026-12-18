@@ -450,3 +450,14 @@ private let quiet = PlayerCounter.settleDelay
     #expect(game.players.map(\.life) == [20, 20])
     #expect(game.pendingDate == nil && !game.canUndo)
 }
+
+@Test func thePendingDeltaCountsTheTapsInARow() {
+    var p = PlayerCounter()
+    #expect(p.pendingDelta == nil)
+    for tap in 0..<7 { p.adjustLife(by: -1, at: at(Double(tap) * 0.3)) }
+    #expect(p.pendingDelta == -7)
+    p.adjustLife(by: 1, at: at(2.2))
+    #expect(p.pendingDelta == -6)
+    p.settle(at: at(10))
+    #expect(p.pendingDelta == nil)
+}

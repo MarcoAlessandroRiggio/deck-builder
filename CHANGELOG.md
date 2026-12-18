@@ -9,6 +9,12 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## 0.1.58 — 2026-12-18
+
+### Aggiunto
+- Contatore di vita (iPhone): mentre si tocca, sopra la vita compare il conto dei tocchi di fila (es. −7), finché la
+  variazione non entra nello storico.
+
 ## 0.1.57 — 2026-12-17
 
 ### Cambiato

@@ -142,7 +142,8 @@ private struct PlayerHalf: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            Text(name).font(.headline).foregroundStyle(color)
+            // Il nome lascia il posto al conto dei tocchi di fila, che altrimenti gli si sovrapporrebbe.
+            Text(name).font(.headline).foregroundStyle(color).opacity(player.pendingDelta == nil ? 1 : 0)
             life.frame(maxHeight: .infinity)
             if showsMana { mana }
         }
@@ -176,7 +177,27 @@ private struct PlayerHalf: View {
             .accessibilityLabel("Vita di \(name)")
             .accessibilityValue(player.isAtDeathsDoor ? "Death's Door" : "\(player.life)")
         }
+        // Più in alto del numero, al posto del nome: così non lo copre.
+        .overlay(alignment: .top) { pendingBadge.offset(y: -26) }
+        .animation(.snappy, value: player.pendingDelta)
         .sensoryFeedback(.selection, trigger: player.life)
+    }
+
+    /// Il conto dei tocchi di fila (es. −7), sopra la vita finché la variazione non entra nello storico: chi toglie
+    /// tanto non deve contare i tocchi. Non riceve tocchi: sotto ci sono i pulsanti della vita.
+    @ViewBuilder
+    private var pendingBadge: some View {
+        if let delta = player.pendingDelta {
+            Text(delta > 0 ? "+\(delta)" : delta < 0 ? "\u{2212}\(-delta)" : "0")
+                .font(.system(size: 40, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+                .contentTransition(.numericText(value: Double(delta)))
+                .foregroundStyle(.white)
+                .allowsHitTesting(false)
+                .transition(.scale.combined(with: .opacity))
+                .accessibilityLabel("Variazione in corso di \(name)")
+                .accessibilityValue("\(delta)")
+        }
     }
 
     private func lifeButton(_ label: String, symbol: String, delta: Int, alignment: Alignment) -> some View {
