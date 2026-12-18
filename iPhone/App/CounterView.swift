@@ -6,7 +6,7 @@ import SwiftUI
 /// ferma per un attimo (`PlayerCounter.settleDelay`). Slegato dai mazzi; lo stato si salva solo su questo iPhone.
 struct CounterView: View {
     static let storageKey = "lifeCounter"
-    /// I nomi e i colori dei giocatori, nell'ordine di `LifeCounter.players`. Niente rosso: è di Death's Door.
+    /// I nomi e i colori dei giocatori, nell'ordine di `LifeCounter.players`. Niente rosso: è di Death's Door (corvo e scritta).
     static let names = ["Te", "Io"]
     static let colors = [Color.orange, Color.cyan]
 
@@ -56,13 +56,10 @@ struct CounterView: View {
         }
     }
 
-    /// Il colore del giocatore, fino ai bordi dello schermo; rosso a Death's Door. Sta fuori dalla metà, che può
-    /// essere capovolta, perché il bordo sicuro da coprire è quello vero.
+    /// Il colore del giocatore, fino ai bordi dello schermo, anche a Death's Door (lo dicono il corvo e la scritta).
+    /// Sta fuori dalla metà, che può essere capovolta, perché il bordo sicuro da coprire è quello vero.
     private func halfBackground(_ index: Int) -> some View {
-        let dying = game.players[index].isAtDeathsDoor
-        return (dying ? Color.red.opacity(0.35) : Self.colors[index].opacity(0.2))
-            .ignoresSafeArea()
-            .animation(.easeInOut(duration: 0.2), value: dying)
+        Self.colors[index].opacity(0.2).ignoresSafeArea()
     }
 
     private var controls: some View {
@@ -161,7 +158,7 @@ private struct PlayerHalf: View {
             }
             VStack(spacing: 0) {
                 if player.isAtDeathsDoor {
-                    Image(systemName: "heart.slash.fill").font(.system(size: 44)).foregroundStyle(.red)
+                    RavenIcon().frame(maxHeight: 96)
                     Text("Death's Door").font(.title2.bold()).foregroundStyle(.red)
                 } else {
                     Text("\(player.life)")

@@ -9,6 +9,13 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## 0.1.59 — 2026-12-18
+
+### Cambiato
+- Contatore di vita (iPhone): a Death's Door al posto del cuore barrato c'è la sagoma rossa di un corvo sul trespolo,
+  ispirata al token del gioco.
+- Contatore di vita (iPhone): a Death's Door lo sfondo non diventa più rosso, resta del colore del giocatore.
+
 ## 0.1.58 — 2026-12-18
 
 ### Aggiunto
