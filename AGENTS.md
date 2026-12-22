@@ -121,6 +121,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `ThresholdOdds.swift` | `ThresholdRequirement`, `SiteKind` (siti contati dal testo: Valley of Delight, Mirror Realm; tabella `textSites` per slug), `AtlasProfile` e `ThresholdOdds`: probabilità esatta (senza simulazione) di avere soglia e mana con `k` siti in gioco, mano iniziale di 3 siti e mulligan di 0–3 siti; `probabilities` calcola più numeri di siti in una volta |
 | `ThresholdTable.swift` | tabella delle probabilità per 1–10 siti (con il mulligan scelto): tutte le soglie insieme, carte al loro costo (media pesata per copie), una riga per soglia dello Spellbook. Usata da Mac e iPhone, che la calcolano fuori dal thread principale |
 | `LifeCounter.swift` | contatore di vita e mana dell'iPhone, slegato dai mazzi: `PlayerCounter` (vita fra 0 e 20, massimo 20, con Death's Door bloccato, storico con unione dei tocchi vicini, annulla, mana corrente e totale contati a mano: il corrente può superare il totale e `resetMana` lo riporta al totale) e `LifeCounter` (due giocatori, annulla di partita, storico unico in ordine di tempo, nuova partita, stato salvato). Lo storico della vita è a tempo: `adjustLife` lascia la variazione «in corso» (`pending`) e `settle` la scrive quando la vita sta ferma per `settleDelay` (o subito con `force`, per aprire lo storico); i turni (`startRound`) restano nel modello per le partite salvate ma l'app non ha più il pulsante |
+| `Prices.swift`, `TrollsOfTheRealm.swift`, `Cardmarket.swift`, `CardTrader.swift` | prezzi delle carte (usati dall'iPhone): `PriceQuote`, ordine per stampa (`PriceGroup`), edizione e finitura da mostrare (`EditionChoice`), cache su disco di 6 ore (`PriceCache`, `PriceResult.load`); la fonte Trolls of the Realm abbina le inserzioni al nome esatto della carta (`marks`: sigle di set e rarità da ignorare); Cardmarket legge il catalogo e il listino pubblici del gioco 25, li tiene un giorno e abbina le espansioni ai set con la tabella `expansions` (una nuova va aggiunta); CardTrader chiede alla Lambda `CardTraderBroker` di `deck-builder-infra` (indirizzo in `CardTraderConfig.standard`), che inoltra all'API ufficiale; espansioni e schede restano una settimana |
 | `ZoneHeights.swift`, `ViewLogic.swift` | altezze e colonne (`ColumnFlow.split`/`[DeckGroup].flowed`: le sezioni dell'elenco riempiono la prima colonna e quella che non ci sta si spezza nella seconda; `ZoneHeights.stack` divide lo spazio fra due riquadri); decisioni delle schermate: `CollapsedGroups`, `TagDestination`, `Selection`, `Names`, `PublishStatus`, `SyncPlan.downloadsToApply/removalsToApply`, `Deck.searchAdjust`, `gallerySections` |
 
 ### DeckBuilder
@@ -137,6 +138,7 @@ annullamento, sincronizzazione).
 
 Progetto Xcode (`DeckBuilderPhone.xcodeproj`, scritto a mano, con cartella sincronizzata `App/`: i file Swift nuovi
 vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCore`). Solo iPhone, iOS 18.
+- `PricesView`: ricerca di una carta e suoi prezzi (dalla lista dei mazzi, *Strumenti*).
 - `CompareView`: confronto fra liste (dalla lista dei mazzi, *Strumenti*, e dal menu *Altro* del mazzo).
 - `CounterView`: contatore di vita per due giocatori e di mana per «Io» soltanto, «Io» in basso e «Te» in alto (schermo intero dalla lista
   dei mazzi), usabile da una persona sola, senza pulsante dei turni, con lo storico unico in un foglio (una `.task` chiude le variazioni ferme); l'opzione `keepScreenOn` (pulsante nella
@@ -148,7 +150,7 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
   `xcodebuild -project iPhone/DeckBuilderPhone.xcodeproj -scheme DeckBuilderPhone -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build`
 - Solo in Debug, per provare senza toccare lo schermo: variabili d'ambiente `PHONE_DATA` (cartella dati; disattiva
   anche la sincronizzazione), `PHONE_OPEN` (nome mazzo), `PHONE_ZONE`, `PHONE_VIEW=gallery|list`, `PHONE_SEARCH`,
-  `PHONE_CARD` (slug della carta), `PHONE_SETTINGS`, `PHONE_ODDS` (probabilità di soglia del mazzo aperto), `PHONE_COMPARE` (confronto del mazzo aperto; con
+  `PHONE_CARD` (slug della carta), `PHONE_SETTINGS`, `PHONE_ODDS` (probabilità di soglia del mazzo aperto), `PHONE_PRICES` (ricerca prezzi; con lo slug di una carta apre i suoi), `PHONE_COMPARE` (confronto del mazzo aperto; con
   `PHONE_COMPARE_TEXT` la lista incollata, con `PHONE_COMPARE_OTHER` il nome di un altro mazzo),
   `PHONE_COUNTER` (contatore di vita; `=history` apre anche lo storico; lo stato sta in `UserDefaults`, chiave
   `lifeCounter`). Con `simctl`: prefisso `SIMCTL_CHILD_`.
@@ -190,6 +192,11 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
 
 - **Immagini scaricate**: vengono dal repo `doppiam/sorcery-tcg-cards-db` (di un amico del proprietario, che ne è contributor), che a sua volta copia il Drive ufficiale. Non ha licenza: va bene per 2–3 persone, non per una distribuzione pubblica. L'indirizzo base è `RemoteImages.defaultBase`; un nuovo set va aggiunto alla tabella in `RemoteImages.swift`. Non scaricare in blocco.
 
+- **Prezzi**: solo API o file che la fonte pubblica, mai lettura delle pagine dei siti né aggiramento di rifiuti.
+  Si chiede solo la carta che la persona apre; da Trolls of the Realm (API WooCommerce del negozio) niente
+  scaricamento del catalogo. Si aprono solo link https del negozio. Il token di
+  CardTrader vale per tutto l'account (anche gli acquisti): sta solo sul server (Lambda `CardTraderBroker`), **mai**
+  nell'app, nel repository o nei log; il server inoltra solo le letture dei prezzi.
 - **Curiosa (sorcerytcg.com)**: i termini vietano l'accesso automatico. L'utente ha accettato solo l'import da link:
   la pagina pubblica `/decks/{id}` incollata, **una richiesta per import**. Niente `/api/` (robots.txt lo vieta),
   niente richieste in blocco, niente aggiramenti dei rifiuti.

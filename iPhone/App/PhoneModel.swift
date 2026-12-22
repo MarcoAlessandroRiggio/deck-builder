@@ -9,6 +9,10 @@ import SwiftUI
 final class PhoneModel {
     let library: DeckLibrary
     let remoteImages: RemoteImageStore
+    let prices: PriceCache
+    /// Il catalogo e il listino di Cardmarket scaricati.
+    let cardmarketFolder: URL
+    let cardTraderFolder: URL
     private(set) var catalog = CardCatalog()
     private(set) var isLoadingCards = false
     var cardsMessage = ""
@@ -42,6 +46,9 @@ final class PhoneModel {
             ?? URL.applicationSupportDirectory.appending(path: "DeckBuilder")
         library = DeckLibrary(folder: folder)
         remoteImages = RemoteImageStore(folder: folder.appending(path: "image-cache"))
+        prices = PriceCache(folder: folder.appending(path: "price-cache"))
+        cardmarketFolder = folder.appending(path: "price-cache/cardmarket")
+        cardTraderFolder = folder.appending(path: "price-cache/cardtrader")
         if allowsCloud {
             cloudUser = UserDefaults.standard.string(forKey: "cloudUser")
             usesDiscord = UserDefaults.standard.bool(forKey: "cloudDiscord")
@@ -192,6 +199,31 @@ final class PhoneModel {
             }
             cloudError = error.localizedDescription
         }
+    }
+
+    // MARK: CardTrader
+
+    /// Perché i prezzi di CardTrader non si possono chiedere, oppure nil. Passano dal nostro server, che riconosce
+    /// chi chiede dall'accesso Discord.
+    var cardTraderUnavailable: String? {
+        if CardTraderConfig.standard.server == nil { return "Il server per CardTrader non è ancora configurato." }
+        return usesDiscord ? nil : "Per i prezzi accedi con Discord nelle Impostazioni."
+    }
+
+    func cardTrader() -> CardTrader? {
+        guard cardTraderUnavailable == nil, let server = CardTraderConfig.standard.server else { return nil }
+        return CardTrader(server: server, folder: cardTraderFolder) { [weak self] renew in
+            guard let self else { throw CancellationError() }
+            return try await self.discordToken(renew: renew)
+        }
+    }
+
+    private func discordToken(renew: Bool) async throws -> String {
+        if account == nil, let session = Keychain.loadDiscord() {
+            account = CloudAccount(session: session) { try Keychain.saveDiscord($0) }
+        }
+        guard let account else { throw DiscordError.loginAgain }
+        return try await account.accessToken(renew: renew)
     }
 
     // MARK: Mazzi

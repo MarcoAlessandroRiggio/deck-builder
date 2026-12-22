@@ -13,6 +13,66 @@ Le cose che vogliamo fare, con i passi, i follow-up e le domande aperte. Lo tien
 
 ---
 
+## Ricerca carte con i prezzi (iPhone)
+
+**Stato:** In corso (fatte Trolls of the Realm, Cardmarket e CardTrader, provata sul telefono). **Perché:** cercare una carta e vedere a video quanto costa su Cardmarket,
+CardTrader, CardNexus e Trolls of the Realm.
+
+### Analisi (verificata il 22/12/2026)
+
+| Fonte | Accesso | Chiave | Cosa si ottiene | Limiti e dubbi |
+| --- | --- | --- | --- | --- |
+| Trolls of the Realm | API pubblica del negozio WooCommerce: `/wp-json/wc/store/v1/products?search=` | no | prezzo in EUR, disponibilità, set, finitura (attributi del prodotto), link; singole Near Mint | non documentata dal negozio; nessun divieto in `robots.txt`; meglio avvisare il titolare |
+| Cardmarket | file giornaliero pubblico `downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_<gioco>.json` e catalogo dei prodotti | no | valori aggregati in EUR (minimo, tendenza, medie), non le singole offerte | Sorcery è il gioco 25; le espansioni sono numeri (tabella in `Cardmarket.swift`); il sito non va letto in automatico |
+| CardNexus | API ufficiale `public-api.cardnexus.com/v1` (`/products/search`, `/products/{id}/prices`, `/feeds/{gameId}/prices`) | sì, personale, gratis per ora | prezzo minimo e offerte per condizione e lingua, regioni EU/NA | 60 richieste/min; i valori Cardmarket/TCGplayer dati da loro richiedono un permesso a parte (non serve chiederlo); Sorcery da confermare in `GET /games` (il sito ha le pagine) |
+| CardTrader | API ufficiale `api.cardtrader.com/api/v2` (`/expansions`, `/blueprints`, `/marketplace/products`) | sì, token del proprietario, sul server | le 25 offerte più economiche per carta (condizione, lingua, foil) | 10 richieste/s; la documentazione ufficiale ha rifiutato la lettura automatica (403): formato ripreso da note pubbliche di terzi (`Eomm/cardtrader-api-skills`), confermato dalla prova sul telefono; termini non trovati; il token vale per tutto l'account |
+
+### Progetto
+
+- Tutta la logica in `DeckCore`: modello `PriceQuote` (fonte, set, finitura, condizione, lingua, importo, valuta, tipo
+  di valore, disponibilità, link, data), un protocollo per fonte con `transport` finto nei test, abbinamento
+  carta → prodotto per nome normalizzato + set + finitura, cache su disco con scadenza (Cardmarket un giorno, le altre
+  qualche ora).
+- Richieste solo su azione dell'utente, per la carta aperta: niente scaricamenti in blocco (tranne il file giornaliero
+  che Cardmarket pubblica apposta).
+- Una fonte che fallisce o non è configurata non blocca le altre: la sua riga dice il motivo e offre il link.
+- Valori di natura diversa (tendenza di mercato, offerta minima, prezzo di negozio) sempre etichettati, senza un
+  «migliore prezzo» che li mescoli; le spese di spedizione non sono comprese.
+- Schermata: solo iPhone, voce **Prezzi** in *Strumenti* nella lista dei mazzi (presente anche senza mazzi), con
+  ricerca (riusa `CardFilter`) e, per la carta scelta, i prezzi raggruppati per stampa, una riga per fonte.
+- Chiavi delle fonti sul server (`deck-builder-infra`), mai nell'app; nessuna nuova dipendenza.
+
+### Passi
+
+- [x] 1. `DeckCore`: modello, abbinamento, cache, fonte Trolls of the Realm, con test su risposte di esempio.
+- [x] 2. Schermata Prezzi su iPhone (ricerca, dettaglio, link, stati di errore; `PHONE_PRICES` per provarla).
+- [x] 3. Cardmarket: verificare id del gioco e formato dei file, poi scaricamento giornaliero e abbinamento.
+- [ ] 4. CardNexus: chiave nelle Impostazioni, prezzi per prodotto.
+- [x] 5. CardTrader: offerte per carta (`CardTrader.swift`) attraverso la Lambda `CardTraderBroker` di `deck-builder-infra`.
+- [x] 5a. Token salvato in SSM, deploy fatto, indirizzo in `CardTraderConfig.standard`.
+- [x] 5b. CardTrader: provato sul telefono con il token vero (22/12/2026).
+- [ ] 6. README, AGENTS, CHANGELOG.
+
+### Decisioni
+
+- Solo app iPhone (22/12/2026); il Mac non cambia.
+- CardTrader passa dal backend (22/12/2026): chi usa l'app non deve creare un proprio token.
+
+### Follow-up
+
+- Una sigla di set nuova (dopo α, β, AL, FvL) va aggiunta a `TrollsOfTheRealm.marks`, altrimenti le sue carte
+  risultano senza inserzioni.
+- Un'espansione nuova di Cardmarket va aggiunta a `Cardmarket.expansions` (intanto risulta «Altro set»).
+- Aprire i prezzi anche dal dettaglio di una carta nel mazzo.
+- Avvisare il negozio che l'app legge la sua API (lo fa l'utente, se vuole).
+
+### Domande aperte
+
+- Solo consultazione della singola carta, o anche il valore di un mazzo? (Il piano copre la singola carta.)
+- CardNexus: chiave sul server come CardTrader?
+
+---
+
 ## Follow-up a sé
 
 Dall'assessment di robustezza (dicembre 2026), voci non fatte (le altre sono nel changelog):

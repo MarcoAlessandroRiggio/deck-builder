@@ -8,6 +8,7 @@ struct DeckListView: View {
     @State private var path: [UUID] = []
     @State private var showingSettings = false
     @State private var showingCounter = false
+    @State private var showingPrices = false
     @State private var deleting: Deck?
     /// Cartelle chiuse.
     @State private var collapsed = CollapsedGroups()
@@ -29,13 +30,18 @@ struct DeckListView: View {
                         }
                     }
                 }
-                if !groups.isEmpty {
-                    Section("Strumenti") {
+                Section("Strumenti") {
+                    if !groups.isEmpty {
                         NavigationLink {
                             CompareView(deckID: nil)
                         } label: {
                             Label("Confronto", systemImage: "arrow.left.arrow.right")
                         }
+                    }
+                    NavigationLink {
+                        PricesView()
+                    } label: {
+                        Label("Prezzi", systemImage: "eurosign.circle")
                     }
                 }
             }
@@ -47,6 +53,7 @@ struct DeckListView: View {
                         Text("Crea un mazzo, oppure collega l'account nelle impostazioni per averli da sincronizzare.")
                     } actions: {
                         Button("Nuovo mazzo") { path.append(model.newDeck().id) }.buttonStyle(.borderedProminent)
+                        Button("Prezzi delle carte") { showingPrices = true }
                     }
                 }
             }
@@ -73,6 +80,7 @@ struct DeckListView: View {
             }
             .navigationTitle("Mazzi")
             .navigationDestination(for: UUID.self) { DeckView(deckID: $0) }
+            .navigationDestination(isPresented: $showingPrices) { PricesView() }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Impostazioni", systemImage: "gearshape") { showingSettings = true }
@@ -88,7 +96,7 @@ struct DeckListView: View {
             .refreshable { await model.sync() }
             #if DEBUG
             // Solo per provare: PHONE_OPEN=<nome mazzo> apre quel mazzo; PHONE_SETTINGS=1 le impostazioni;
-            // PHONE_COUNTER=1 il contatore di vita.
+            // PHONE_COUNTER=1 il contatore di vita; PHONE_PRICES=1 i prezzi (con lo slug, quelli di quella carta).
             .task {
                 let env = ProcessInfo.processInfo.environment
                 if let name = env["PHONE_OPEN"], let deck = model.library.decks.first(where: { $0.name == name }) {
@@ -96,6 +104,7 @@ struct DeckListView: View {
                 }
                 if env["PHONE_SETTINGS"] != nil { showingSettings = true }
                 if env["PHONE_COUNTER"] != nil { showingCounter = true }
+                if env["PHONE_PRICES"] != nil { showingPrices = true }
             }
             #endif
             .fullScreenCover(isPresented: $showingCounter) { CounterView() }
