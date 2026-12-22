@@ -31,7 +31,7 @@ final class PhoneModel {
     /// Un accesso che aspetta la conferma: i mazzi di questo iPhone sono di un altro utente.
     var accountSwitch: AccountSwitch?
     @ObservationIgnored private var pendingSignIn: (account: CloudAccount, user: String, previous: DiscordSession?)?
-    /// L'accesso è con Discord (altrimenti si usano ancora le vecchie chiavi AWS salvate).
+    /// L'accesso è stato fatto con Discord (chi non l'ha fatto non sincronizza).
     var usesDiscord = false {
         didSet { if allowsCloud { UserDefaults.standard.set(usesDiscord, forKey: "cloudDiscord") } }
     }
@@ -136,8 +136,6 @@ final class PhoneModel {
     private func finishSignIn(_ signedIn: CloudAccount, user: String) async {
         account = signedIn
         cloudUser = user
-        // Da qui le chiavi AWS non servono più.
-        Keychain.delete()
         usesDiscord = true
         needsLogin = false
         cloudError = nil
@@ -146,7 +144,6 @@ final class PhoneModel {
 
     /// Toglie l'accesso da questo iPhone. Non revoca il token: la revoca scollegherebbe anche gli altri dispositivi.
     func disconnect() {
-        Keychain.delete()
         Keychain.deleteDiscord()
         account = nil
         usesDiscord = false
@@ -163,8 +160,6 @@ final class PhoneModel {
             account = restored
             return try await restored.lease().credentials
         }
-        // Chi non ha ancora fatto l'accesso con Discord continua con le chiavi salvate.
-        if let keys = Keychain.load() { return keys }
         throw DiscordError.loginAgain
     }
 
@@ -235,16 +230,9 @@ final class PhoneModel {
     }
 }
 
-/// La sessione Discord (o le vecchie chiavi AWS) sta solo nel Portachiavi di questo iPhone.
+/// La sessione Discord sta solo nel Portachiavi di questo iPhone.
 enum Keychain {
-    private static let aws = (service: "local.deckbuilder.aws", account: "credentials")
     private static let discord = (service: "local.deckbuilder.discord", account: "session")
-
-    static func load() -> AWSCredentials? {
-        read(aws).flatMap { try? JSONDecoder().decode(AWSCredentials.self, from: $0) }
-    }
-
-    static func delete() { remove(aws) }
 
     static func loadDiscord() -> DiscordSession? {
         read(discord).flatMap { try? JSONDecoder().decode(DiscordSession.self, from: $0) }

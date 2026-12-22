@@ -47,8 +47,8 @@ README ▸ Aggiornamenti automatici).
    `xcode-select -p` deve stampare `/Applications/Xcode.app/Contents/Developer`; se stampa Command Line Tools,
    chiedi alla persona di eseguire il comando `sudo xcode-select -s` qui sopra. Negli esempi usa comunque
    `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
-2. *Codice*: repository privato, serve `gh auth status` valido (o accesso HTTPS/SSH). `gh repo clone
-   MarcoAlessandroRiggio/deck-builder`. Poi `swift build && swift test`: **tutti i test devono passare** (nessuna
+2. *Codice*: il repository è **pubblico** (per scelta: niente segreti né dati personali nei commit);
+   `deck-builder-infra` è privato. `gh repo clone MarcoAlessandroRiggio/deck-builder`. Poi `swift build && swift test`: **tutti i test devono passare** (nessuna
    chiave o rete necessarie).
 3. *App Mac*: `./build-app.sh` poi `open build/DeckBuilder.app`, oppure installa il DMG dalle Releases (README ▸ Installare
    dalla CI). In Impostazioni (⌘,) la persona preme *Accedi con Discord* (sincronizzazione) e, se installa dal DMG, il
@@ -208,7 +208,7 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
   pulsante; sui mazzi di PSO non si elimina mai nulla. Gli identificativi presi da risposte o da mazzi scaricati
   entrano nell'indirizzo solo dopo `PSOClient.segment` (codificati, mai `..`), e la pagina di autorizzazione si apre
   solo se è https e di `playsorceryonline.com`.
-- **Segreti**: la sessione Discord (o la vecchia chiave AWS) e il token di aggiornamento stanno nel Portachiavi (servizi `local.deckbuilder.*`).
+- **Segreti**: la sessione Discord e il token di aggiornamento stanno nel Portachiavi (servizi `local.deckbuilder.*`).
   Mai nel codice, nei log, nei test o nei commit.
 - **Il push su `main` pubblica una release** e quindi un aggiornamento per gli utenti installati. Non fare push
   né commit senza che l'utente lo chieda.
@@ -233,7 +233,7 @@ variabile esista (anche `=0` la attiva):
 
 ### Aggiornamento automatico
 
-`UpdateSource` legge `/releases/latest` del repo privato con un token fine-grained (solo *Contents: Read-only*, solo
+`UpdateSource` legge `/releases/latest` del repo (pubblico, ma l'app chiede ancora il token) con un token fine-grained (solo *Contents: Read-only*, solo
 questo repo), scarica l'asset e `UpdateInstaller` controlla bundle id, versione più nuova, `codesign --verify` e che il team
 della firma sia quello dell'app installata (non per le copie ad hoc), prima di sostituire l'app. **Cambiare team di firma
 blocca gli aggiornamenti**: gli utenti dovrebbero reinstallare dal DMG. Il token non deve mai uscire da `api.github.com` (si toglie al redirect). L'app non è
@@ -258,8 +258,7 @@ token sia di questa applicazione e di un account in elenco, poi presta un ruolo 
 - Discord cambia il token di rinnovo a ogni uso: la sessione nuova va sempre salvata, e il rinnovo passa da
   `CloudAccount`, che ne fa uno solo alla volta.
 - **Non revocare** il token quando si scollega un dispositivo: la revoca scollega tutti.
-- Transizione: chi ha ancora le chiavi AWS nel Portachiavi continua a sincronizzare finché non accede con Discord.
-  Quando tutti sono passati si tolgono le chiavi dal codice e gli utenti IAM dallo stack.
+- Si accede solo con Discord: le vecchie chiavi AWS e gli utenti IAM sono stati tolti.
 
 ### Sincronizzazione
 

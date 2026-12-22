@@ -8,7 +8,7 @@ Per chi parte da zero (per esempio un secondo sviluppatore). I passi dettagliati
 agente che aiuta nella configurazione, sono in [AGENTS.md](AGENTS.md) ▸ *Ambiente da zero*. In breve:
 
 1. Installa **Xcode** dall'App Store e collega i suoi strumenti: `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`.
-2. Clona il repository (è privato: chiedi l'accesso) ed esegui `swift test`.
+2. Clona il repository ed esegui `swift test`.
 3. **App Mac**: installa il DMG dalle *Releases* (o `./build-app.sh`). In Impostazioni premi *Accedi con Discord*
    (il proprietario deve aver abilitato il tuo account) e inserisci il token GitHub per gli aggiornamenti (te lo passa lui).
 4. **App iPhone** (facoltativa): accedi in Xcode con il tuo Apple ID, copia `iPhone/Config/Local.xcconfig.example` in
@@ -47,7 +47,7 @@ In locale il DMG si crea con `./build-app.sh` seguito da `./make-dmg.sh`.
 
 Ogni push su `main` che passa i test pubblica una release `build-N`. L’app installata la cerca all’avvio e quando ci torni (al massimo una volta l’ora), chiede conferma, si sostituisce e si riavvia. Si può cercare a mano con *Deck Builder ▸ Cerca aggiornamenti…*. Le compilazioni locali (build 0) non cercano da sole.
 
-Il repository è privato, quindi serve un token GitHub da inserire una volta in *Impostazioni ▸ Aggiornamenti*:
+Il repository è pubblico, ma per cercare gli aggiornamenti l’app chiede ancora un token GitHub, da inserire una volta in *Impostazioni ▸ Aggiornamenti*:
 
 1. Lo crea il proprietario del repository: GitHub ▸ *Settings ▸ Developer settings ▸ Fine-grained tokens*.
 2. *Only select repositories*: `deck-builder`. Permessi: solo *Contents: Read-only*.
@@ -104,7 +104,7 @@ La voce *Modalità sviluppatore* sul telefono compare solo dopo che Xcode lo ha 
 I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-infra](https://github.com/MarcoAlessandroRiggio/deck-builder-infra). È facoltativa: senza account l’app lavora solo in locale.
 
 1. Chiedi al proprietario di abilitare il tuo account Discord (gli serve il tuo *ID utente*: in Discord, Impostazioni ▸ Avanzate ▸ *Modalità sviluppatore*, poi tasto destro sul tuo nome ▸ *Copia ID utente*).
-2. Nelle Impostazioni (⌘,), sotto *Sincronizzazione*, premi *Accedi con Discord* e autorizza. La sessione resta nel Portachiavi e si rinnova da sola. Chi usava le chiavi AWS continua a sincronizzare e può passare a Discord dallo stesso punto: i mazzi restano quelli. Se su questo dispositivo ci sono i mazzi di un altro utente, l'app chiede conferma prima di caricarli nello spazio di chi accede.
+2. Nelle Impostazioni (⌘,), sotto *Sincronizzazione*, premi *Accedi con Discord* e autorizza. La sessione resta nel Portachiavi e si rinnova da sola. Le vecchie chiavi AWS non valgono più: chi le usava accede con Discord dallo stesso punto e ritrova i suoi mazzi. Se su questo dispositivo ci sono i mazzi di un altro utente, l'app chiede conferma prima di caricarli nello spazio di chi accede.
 
 - I mazzi sono **personali** finché non scegli *Condividi* dal menu sul mazzo. I condivisi (icona con due persone) li vedono, modificano ed eliminano tutti gli utenti.
 - L’allineamento avviene all’avvio, tornando all’app, pochi secondi dopo una modifica e con ⌘R.

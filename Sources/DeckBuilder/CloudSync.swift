@@ -4,17 +4,10 @@ import Foundation
 import Security
 import SwiftUI
 
-/// La sessione Discord (o le vecchie chiavi AWS) e il token degli aggiornamenti stanno solo nel Portachiavi.
+/// La sessione Discord e il token degli aggiornamenti stanno solo nel Portachiavi.
 enum Keychain {
-    private static let aws = (service: "local.deckbuilder.aws", account: "credentials")
     private static let discord = (service: "local.deckbuilder.discord", account: "session")
     private static let updates = (service: "local.deckbuilder.updates", account: "github-token")
-
-    static func load() -> AWSCredentials? {
-        read(aws).flatMap { try? JSONDecoder().decode(AWSCredentials.self, from: $0) }
-    }
-
-    static func delete() { remove(aws) }
 
     static func loadDiscord() -> DiscordSession? {
         read(discord).flatMap { try? JSONDecoder().decode(DiscordSession.self, from: $0) }
@@ -115,8 +108,6 @@ extension AppModel {
     private func finishSignIn(_ account: CloudAccount, user: String) async {
         cloudAccount = account
         cloudUser = user
-        // Da qui le chiavi AWS non servono più.
-        Keychain.delete()
         usesDiscord = true
         needsLogin = false
         cloudError = nil
@@ -125,7 +116,6 @@ extension AppModel {
 
     /// Toglie l'accesso da questo Mac. Non revoca il token: la revoca scollegherebbe anche gli altri dispositivi.
     func disconnectCloud() {
-        Keychain.delete()
         Keychain.deleteDiscord()
         cloudAccount = nil
         psoAccounts = []
@@ -144,8 +134,6 @@ extension AppModel {
             cloudAccount = account
             return try await account.lease().credentials
         }
-        // Chi non ha ancora fatto l'accesso con Discord continua con le chiavi salvate.
-        if let keys = Keychain.load() { return keys }
         throw DiscordError.loginAgain
     }
 

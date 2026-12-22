@@ -48,7 +48,7 @@ public enum UpdateError: LocalizedError, Equatable {
     }
 }
 
-/// Le release del repository privato, lette con un token di sola lettura.
+/// Le release del repository, lette con un token di sola lettura.
 public struct UpdateSource: Sendable {
     public static let host = "api.github.com"
     static let latestURL = URL(string: "https://\(host)/repos/MarcoAlessandroRiggio/deck-builder/releases/latest")!

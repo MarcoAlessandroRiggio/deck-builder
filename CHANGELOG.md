@@ -9,6 +9,12 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## 0.1.61 — 2026-12-22
+
+### Tolto
+- Le vecchie chiavi AWS (Mac e iPhone): si sincronizza solo con l'accesso Discord. Chi le usava deve premere
+  *Accedi con Discord* nelle Impostazioni.
+
 ## 0.1.60 — 2026-12-22
 
 ### Aggiunto
