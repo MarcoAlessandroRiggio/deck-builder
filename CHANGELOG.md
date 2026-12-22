@@ -9,7 +9,7 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
-## Non rilasciato
+## 0.1.60 — 2026-12-22
 
 ### Aggiunto
 - Prezzi delle carte (iPhone): in *Strumenti* cerchi una carta e vedi i prezzi di un'edizione per volta (scelta da un menu,
