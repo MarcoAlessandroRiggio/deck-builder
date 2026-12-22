@@ -9,19 +9,23 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## 0.1.62 — 2026-12-22
+
+### Corretto
+- Play Sorcery Online ha cambiato indirizzo (`playsorcery.online`): collegamento dell'account e link ora usano quello
+  nuovo (Mac e iPhone).
+
 ## 0.1.61 — 2026-12-22
-
-### Tolto
-- Le vecchie chiavi AWS (Mac e iPhone): si sincronizza solo con l'accesso Discord. Chi le usava deve premere
-  *Accedi con Discord* nelle Impostazioni.
-
-## 0.1.60 — 2026-12-22
 
 ### Aggiunto
 - Prezzi delle carte (iPhone): in *Strumenti* cerchi una carta e vedi i prezzi di un'edizione per volta (scelta da un menu,
   all'inizio la più economica), normale o foil: Trolls of the Realm (prezzo,
   disponibilità), Cardmarket (tendenza, minimo, media a 30 giorni) e, con l'accesso Discord,
   CardTrader (l'offerta meno cara e la meno cara Near Mint), con i link alle pagine.
+
+### Tolto
+- Le vecchie chiavi AWS (Mac e iPhone): si sincronizza solo con l'accesso Discord. Chi le usava deve premere
+  *Accedi con Discord* nelle Impostazioni.
 
 ## 0.1.59 — 2026-12-18
 

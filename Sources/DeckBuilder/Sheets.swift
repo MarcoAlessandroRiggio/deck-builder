@@ -172,7 +172,7 @@ struct PublishSheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 Button("Apri PSO nel browser", systemImage: "safari") {
-                    openURL(URL(string: "https://playsorceryonline.com/decks")!)
+                    openURL(URL(string: "https://playsorcery.online/decks")!)
                 }
             }
             Divider()

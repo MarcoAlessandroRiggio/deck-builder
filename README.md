@@ -115,7 +115,7 @@ I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-in
 
 ## Play Sorcery Online
 
-Con un account PSO collegato i mazzi si caricano dall'app, con la [Deck API](https://playsorceryonline.com/developers). Serve l'accesso con Discord (vedi *Sincronizzazione*) e una versione dell'app con il server PSO configurato.
+Con un account PSO collegato i mazzi si caricano dall'app, con la [Deck API](https://playsorcery.online/developers). Serve l'accesso con Discord (vedi *Sincronizzazione*) e una versione dell'app con il server PSO configurato.
 
 1. Impostazioni (⌘,) ▸ *Collega account PSO…*: si accede a PSO nel browser e si autorizza. Si possono collegare più account, ognuno con il suo Discord. Finché PSO non approva l'app per tutti, si collega solo l'account di chi l'ha registrata.
 2. Mazzo ▸ *Carica su Play Sorcery Online*: per ogni account si vede lo stato del mazzo. *Carica* lo crea (privato), *Aggiorna* lo allinea; *Collega a…* usa un mazzo che c'è già su PSO.

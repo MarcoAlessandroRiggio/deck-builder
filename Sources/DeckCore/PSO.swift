@@ -1,6 +1,6 @@
 import Foundation
 
-// Dati e decisioni per la Deck API di Play Sorcery Online (https://playsorceryonline.com/developers).
+// Dati e decisioni per la Deck API di Play Sorcery Online (https://playsorcery.online/developers).
 // Le richieste sono in `PSOClient.swift`. L'app comanda: PSO si aggiorna solo quando lo chiede l'utente.
 
 /// Una carta come la descrive PSO, in lettura e in scrittura (in scrittura basta `name` o `variantSlug`).

@@ -159,12 +159,16 @@ private func deck(linkedAt revision: String? = nil, copies: Int = 2) -> Deck {
 }
 
 @Test func onlyPSOPagesOpenForTheAuthorization() async throws {
-    for good in ["https://playsorceryonline.com/oauth/authorize?state=a", "https://www.playsorceryonline.com/x"] {
+    for good in [
+        "https://playsorcery.online/oauth/authorize?state=a", "https://www.playsorcery.online/x",
+        "https://playsorceryonline.com/oauth/authorize?state=a",
+    ] {
         #expect(PSOClient.isAuthorizationPage(URL(string: good)!))
     }
     for bad in [
         "http://playsorceryonline.com/x", "https://playsorceryonline.com.evil.example/x",
-        "https://evilplaysorceryonline.com/x", "file:///etc/hosts", "deckbuilder-pso:/x",
+        "https://evilplaysorceryonline.com/x", "https://playsorcery.online.evil.example/x",
+        "https://evilplaysorcery.online/x", "file:///etc/hosts", "deckbuilder-pso:/x",
     ] {
         #expect(!PSOClient.isAuthorizationPage(URL(string: bad)!))
     }

@@ -207,7 +207,7 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
   non approvata collega solo l'account di chi l'ha registrata. Nessun salvataggio automatico: si carica solo con il
   pulsante; sui mazzi di PSO non si elimina mai nulla. Gli identificativi presi da risposte o da mazzi scaricati
   entrano nell'indirizzo solo dopo `PSOClient.segment` (codificati, mai `..`), e la pagina di autorizzazione si apre
-  solo se è https e di `playsorceryonline.com`.
+  solo se è https e di `playsorcery.online`.
 - **Segreti**: la sessione Discord e il token di aggiornamento stanno nel Portachiavi (servizi `local.deckbuilder.*`).
   Mai nel codice, nei log, nei test o nei commit.
 - **Il push su `main` pubblica una release** e quindi un aggiornamento per gli utenti installati. Non fare push

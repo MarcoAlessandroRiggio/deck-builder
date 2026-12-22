@@ -40,7 +40,8 @@ public struct PSOClient: Sendable {
     // MARK: Account
 
     /// Il sito di PSO: la pagina di autorizzazione dev'essere qui, in https.
-    static let host = "playsorceryonline.com"
+    /// Il secondo è il dominio di prima: si accetta finché server e app non sono tutti aggiornati.
+    static let hosts = ["playsorcery.online", "playsorceryonline.com"]
 
     /// La pagina di PSO su cui autorizzare l'app. Un indirizzo che non sia di PSO (server compromesso o
     /// risposta sbagliata) non si apre nel browser.
@@ -55,7 +56,7 @@ public struct PSOClient: Sendable {
 
     static func isAuthorizationPage(_ url: URL) -> Bool {
         guard url.scheme == "https", let host = url.host()?.lowercased() else { return false }
-        return host == Self.host || host.hasSuffix("." + Self.host)
+        return Self.hosts.contains { host == $0 || host.hasSuffix("." + $0) }
     }
 
     /// Un identificativo preso da una risposta o da un mazzo scaricato diventa un segmento dell'indirizzo:

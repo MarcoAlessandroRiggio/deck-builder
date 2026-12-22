@@ -73,6 +73,116 @@ CardTrader, CardNexus e Trolls of the Realm.
 
 ---
 
+## Versioni del mazzo (Mac e iPhone)
+
+**Stato:** Da fare. **Perché:** tenere le versioni di una lista (tornarci, confrontarle) e avere un punto a cui
+legare i dati che in futuro si scaricheranno da PSO.
+
+### Cosa dà PSO (documentazione letta il 22/12/2026, <https://playsorcery.online/developers>)
+
+| Dato | Documentato | Note |
+| --- | --- | --- |
+| Mazzo collegato, stato attuale | sì, `GET /me/decks/{id}` | `id`, `title`, `kind`, `visibility`, `revision`, `createdAt`, `updatedAt`, `editable`, `cardCount`, `url`, `cards` (`cardId`, `name`, `variantSlug`, `foil`, `quantity`, `zone`). L'elenco non ha le carte |
+| Revisione | solo quella attuale | serve per `If-Match` nelle scritture (409 se è cambiata). Il formato non è definito: è una stringa opaca |
+| Revisioni passate, cronologia | **no** | non c'è alcun endpoint: ciò che cambia su PSO fra due letture è perso |
+| Partite, vittorie o statistiche di un mazzo o di una revisione | **no** | |
+| Analytics di carte, meta e aperture; `POST /analytics/query` | sì, ma aggregate | su **tutte** le partite di PSO, escono il 1° e il 15; si filtrano per formato, date, Avatar, colori, carte; sotto 20 partite e 10 match sono `null`. Non riguardano il mazzo né il giocatore |
+| `GET /replays/top` | sì | i migliori giocatori di un archetipo, anonimi; nessuna decklist né id |
+
+Vincoli di PSO per le analytics: chiave personale `x-pso-api-key` (30 richieste/min, 1.500/giorno, `query` 10 e 200)
+che sta **solo sul server**, mai nell'app; citare PSO con un link dove i dati compaiono; tenere una propria copia
+(`ETag`/`If-None-Match`, `/releases` al massimo una volta al giorno).
+
+### Cos'è una versione
+
+- Una **fotografia della lista**: Avatar, Spellbook, Atlas e Collection (carte, zone, copie). Non contiene
+  Maybeboard, tag, note e nome del mazzo.
+- Il mazzo resta la copia di lavoro. «Versione attuale» o «modificato dall'ultima versione» si calcolano
+  confrontando l'impronta del contenuto (`Decklist.hash` sulle righe `zona/slug/copie` ordinate: non dipende dal
+  catalogo né dal nome, a differenza di `PSOSync.fingerprint`).
+- Il contenuto non cambia mai; si possono cambiare nome e nota, si può eliminare, e si aggiungono i riferimenti PSO.
+- Si mostra con il nome, o con la data se non ne ha (niente numeri progressivi: due dispositivi li duplicherebbero).
+- Non sostituisce `DeckBackup` (rete di sicurezza automatica, locale, ultime 10), che resta com'è.
+
+### Quando se ne crea una (proposta)
+
+1. A mano: *Salva versione*.
+2. Dopo un *Carica* o *Aggiorna* su PSO riuscito, e quando si collega o si importa un mazzo uguale a quello di PSO:
+   la versione con quel contenuto riceve il riferimento `(account, deckID, revision, data)`; se non c'è si crea.
+3. Prima di *Porta qui* e prima di ripristinare una versione, se la lista attuale non è già salvata.
+
+Mai a ogni modifica. Contenuto uguale all'ultima versione = nessun doppione, si aggiunge solo il riferimento (PSO
+cambia revisione anche per un cambio di titolo o visibilità: una versione può averne più d'uno).
+
+### Salvataggio e sincronizzazione
+
+- **Fuori da `Deck`**: `Deck` e gli elementi già in tabella non cambiano, quindi nessuna migrazione.
+  `DeckVersion` (Codable, campi nuovi opzionali, con `unknownFields`): `id`, `deckID`, `createdAt`, `updatedAt`,
+  `entries`, `name?`, `note?`, `pso?`.
+- Disco: `deck-versions/<deckID>/<versionID>.json` accanto a `decks` (non dentro: `DeckStorage.load` legge tutti i
+  `.json` di quella cartella).
+- DynamoDB: stessa tabella e stessa partizione del mazzo, `sk = <deckID>#v#<versionID>`, `ver` e `body` come per i
+  mazzi, segnaposto senza `body` per le eliminazioni. Le app di oggi le ignorano, perché `RemoteDeck.init?` scarta
+  le `sk` che non sono un UUID (da bloccare con un test). I permessi attuali bastano: **nessun cambio a
+  `deck-builder-infra`**.
+- Perché non un campo `versions` dentro il mazzo: la sincronizzazione tiene il mazzo intero più recente, quindi una
+  modifica da un altro dispositivo cancellerebbe versioni; inoltre un elemento DynamoDB arriva al massimo a 400 KB e
+  ogni modifica ricaricherebbe tutta la cronologia.
+- Unione: per `id`, vince la modifica più recente; i riferimenti PSO si sommano. `healClock`, il proprietario dei
+  mazzi (`SyncOwner`) e i file illeggibili valgono anche per le versioni.
+- Condividere o rendere personale un mazzo sposta le sue versioni nell'altra partizione (copia + segnaposto), anche
+  se il cambio è stato fatto da un'app vecchia.
+- Eliminare un mazzo non elimina le versioni; *Recupera mazzo…* le copia sul mazzo recuperato (che ha un id nuovo).
+- Costo: la sincronizzazione legge tutta la partizione, quindi anche le versioni (pochi KB l'una). Trascurabile per
+  2–3 persone; le app vecchie le scaricano e le scartano.
+
+### Legame con PSO e dati futuri
+
+- La revisione si registra sulla versione, non dentro `PSOLink` (che resta com'è, con solo l'ultima revisione: un
+  campo nuovo lì verrebbe perso dalle app vecchie). Per le versioni non serve toccare la Lambda `PsoBroker`.
+- Le versioni nate prima di questa funzione, e le modifiche fatte solo su PSO e mai lette, non si recuperano.
+- I dati scaricati **non** stanno in `Deck` né in `DeckVersion`: cache a parte, per domanda e `releasedThrough`.
+- Oggi una versione può solo fornire i parametri di una domanda aggregata (Avatar, carte, periodo in cui è stata in
+  uso). Il risultato parla del meta, **non** delle partite fatte con quella versione, e va etichettato così.
+- Se PSO aggiungerà dati per mazzo o revisione, i riferimenti salvati permettono di abbinarli.
+
+### Impatto
+
+- **`DeckCore`**: modello, impronta, quando creare, ripristino, unione e piano di sincronizzazione, con test.
+- **Mac**: nel mazzo, *Versioni* (elenco, salva, rinomina, elimina, ripristina con annulla, confronta); in
+  Confronto si può scegliere una versione come «altra lista»; `PSOViews` registra le revisioni.
+- **iPhone**: la stessa schermata dal menu *Altro*; non carica su PSO, mostra solo i riferimenti arrivati dal Mac.
+- Il ripristino cambia solo Avatar, Spellbook, Atlas e Collection: Maybeboard, tag, note e nome restano.
+
+### Passi
+
+- [ ] 1. `DeckCore`: `DeckVersion`, impronta, regole di creazione (senza doppioni), ripristino; test.
+- [ ] 2. Salvataggio su disco e `DeckLibrary`: salva, rinomina, elimina, recupero con le versioni; test.
+- [ ] 3. Sincronizzazione: piano puro e `DeckTable`, spostamento fra partizioni, orologio; test, compreso
+  «un'app di oggi ignora le versioni».
+- [ ] 4. Mac: schermata Versioni e Confronto.
+- [ ] 5. iPhone: schermata Versioni (`PHONE_*` per provarla).
+- [ ] 6. PSO (Mac): riferimenti a ogni allineamento e versione prima di *Porta qui*; `createdAt`/`updatedAt`
+  opzionali in `PSODeck`; test.
+- [ ] 7. Prova a mano su due dispositivi e con un mazzo condiviso; README, AGENTS, CHANGELOG.
+
+### Decisioni (22/12/2026)
+
+- Versioni solo a mano, agli allineamenti con PSO e prima di sostituire la lista; non a ogni modifica.
+- Maybeboard fuori dalla versione.
+- *Duplica* mazzo non copia la cronologia.
+- Nei mazzi condivisi versioni e riferimenti PSO li vedono ed eliminano tutti, come per i mazzi.
+- Stampe e foil scelti su PSO non si salvano.
+- Analytics aggregate rimandate (sarebbero un'iniziativa a parte).
+
+### Follow-up
+
+- PSO ha cambiato dominio in `playsorcery.online`: aggiornati app e Lambda. Quando l'app nuova è su tutti i
+  dispositivi e la Lambda è pubblicata, togliere `playsorceryonline.com` da `PSOClient.hosts`.
+- *Da fare* nel README dice «chiave nel Portachiavi» per le analytics PSO: le regole di PSO la vogliono sul server.
+
+---
+
 ## Follow-up a sé
 
 Dall'assessment di robustezza (dicembre 2026), voci non fatte (le altre sono nel changelog):
