@@ -9,7 +9,7 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
-## Non rilasciato
+## 0.1.63 — 2026-12-23
 
 ### Aggiunto
 - Versioni del mazzo (Mac e iPhone): *Salva versione* fotografa Avatar, Spellbook, Atlas e Collection; le versioni si
