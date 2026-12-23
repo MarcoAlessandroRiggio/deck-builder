@@ -33,6 +33,12 @@ extension AppModel {
     func setPSOLink(_ link: PSOLink?, for account: String, deck: UUID) {
         update(deck, undo: nil) { $0.setPSOLink(link, for: account) }
     }
+
+    /// Il collegamento dopo un allineamento: la lista che PSO ha (`synced`) diventa o segna una versione.
+    func linkPSO(_ link: PSOLink, for account: String, synced: Deck) {
+        setPSOLink(link, for: account, deck: synced.id)
+        library.recordPSO(link, account: account, deck: synced)
+    }
 }
 
 /// Account PSO collegati, nelle Impostazioni.
@@ -179,7 +185,7 @@ struct PSOAccountsView: View {
         let deck = deck
         run(account) {
             let link = try await model.psoClient().upload(deck, to: account.id, catalog: model.catalog)
-            model.setPSOLink(link, for: account.id, deck: deck.id)
+            model.linkPSO(link, for: account.id, synced: deck)
         }
     }
 
@@ -189,7 +195,7 @@ struct PSOAccountsView: View {
             let result = try await model.psoClient().push(
                 deck, to: account.id, overwrite: overwrite, catalog: model.catalog)
             switch result {
-            case .done(let link): model.setPSOLink(link, for: account.id, deck: deck.id)
+            case .done(let link): model.linkPSO(link, for: account.id, synced: deck)
             // Si rilegge l'elenco: lo stato dirà cosa fare.
             case .needsChoice, .missing: break
             }
@@ -201,8 +207,9 @@ struct PSOAccountsView: View {
         run(account) {
             let found = try await model.psoClient().deck(remoteID, of: account.id)
             guard let current = model.deck(id) else { return }
-            model.setPSOLink(
-                .adopting(found, deck: current, catalog: model.catalog), for: account.id, deck: id)
+            // Con liste diverse il collegamento non ha revisione, e non si segna nessuna versione.
+            model.linkPSO(
+                .adopting(found, deck: current, catalog: model.catalog), for: account.id, synced: current)
         }
     }
 
@@ -213,7 +220,10 @@ struct PSOAccountsView: View {
             let found = try await model.psoClient().deck(remoteID, of: account.id)
             guard let current = model.deck(id) else { return }
             let taken = try PSOSync.taking(found, account: account.id, into: current, catalog: model.catalog)
+            // La lista che si sta per sostituire resta in una versione.
+            model.library.preserveList(of: id)
             model.update(id, undo: undo) { $0 = taken }
+            if let link = taken.pso?[account.id] { model.library.recordPSO(link, account: account.id, deck: taken) }
         }
     }
 
@@ -306,6 +316,7 @@ struct PSOImportSheet: View {
                 let deck = try PSOSync.taking(
                     found, account: account, into: Deck(name: found.title), catalog: model.catalog)
                 model.insert(deck)
+                if let link = deck.pso?[account] { model.library.recordPSO(link, account: account, deck: deck) }
                 dismiss()
             }
         }

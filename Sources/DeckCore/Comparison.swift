@@ -2,7 +2,7 @@ import Foundation
 
 /// Le scelte della schermata Confronto (Mac e iPhone) e la decisione su quale sia «l'altra lista».
 public struct Comparison: Sendable {
-    public enum Source: Sendable { case deck, text }
+    public enum Source: Sendable { case deck, text, version }
     public enum Page: Sendable { case cards, analytics }
 
     /// Il mazzo di partenza.
@@ -10,6 +10,8 @@ public struct Comparison: Sendable {
     public var source = Source.deck
     /// L'altro mazzo, con `source == .deck`.
     public var otherID: UUID?
+    /// La versione del mazzo di partenza, con `source == .version`.
+    public var versionID: UUID?
     /// Lista incollata o link di Curiosa, con `source == .text`.
     public var text = ""
     public var showEqual = false
@@ -45,8 +47,10 @@ public struct Comparison: Sendable {
     }
 
     /// La lista con cui confrontare; nil finché non c'è nulla di utile.
-    public func other(among decks: [Deck], catalog: CardCatalog) -> Deck? {
+    public func other(among decks: [Deck], versions: [DeckVersion] = [], catalog: CardCatalog) -> Deck? {
         switch source {
+        case .version:
+            return versions.first { $0.id == versionID && $0.deckID == deckID }.map { $0.asDeck(named: $0.title) }
         case .deck:
             return candidates(among: decks).first { $0.id == otherID }
         case .text:
@@ -55,8 +59,10 @@ public struct Comparison: Sendable {
         }
     }
 
-    public func diff(among decks: [Deck], catalog: CardCatalog) -> DeckDiff? {
-        guard let mine = mine(among: decks), let other = other(among: decks, catalog: catalog) else { return nil }
+    public func diff(among decks: [Deck], versions: [DeckVersion] = [], catalog: CardCatalog) -> DeckDiff? {
+        guard let mine = mine(among: decks),
+            let other = other(among: decks, versions: versions, catalog: catalog)
+        else { return nil }
         return DeckDiff(mine, other, catalog: catalog)
     }
 }

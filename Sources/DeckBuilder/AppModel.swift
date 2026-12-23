@@ -10,7 +10,7 @@ enum SidebarItem: Hashable {
 }
 
 enum ActiveSheet: String, Identifiable {
-    case importList, importPSO, recover, publish, sampleHand
+    case importList, importPSO, recover, publish, sampleHand, versions
     var id: String { rawValue }
 }
 
@@ -208,6 +208,14 @@ final class AppModel {
 
     /// Versioni precedenti e mazzi eliminati, dalla più recente.
     func backups() -> [DeckBackup] { library.backups() }
+
+    /// Apre Confronto con il mazzo a sinistra e una sua versione a destra.
+    func compare(_ deck: UUID, with version: DeckVersion) {
+        comparison.deckID = deck
+        comparison.source = .version
+        comparison.versionID = version.id
+        selection = .compare
+    }
 
     func recover(_ backup: DeckBackup) { selection = .deck(library.recover(backup).id) }
 

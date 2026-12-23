@@ -25,6 +25,7 @@ struct DeckView: View {
     @State private var newName = ""
     @State private var showingOdds = false
     @State private var comparing = false
+    @State private var showingVersions = false
     @State private var showingNotes = false
     @State private var renamingTag: String?
     @State private var tagName = ""
@@ -53,7 +54,8 @@ struct DeckView: View {
                 }
             }
             #if DEBUG
-            // Solo per provare: PHONE_ZONE, PHONE_VIEW=gallery, PHONE_SEARCH=1, PHONE_CARD=<slug>, PHONE_ODDS=1, PHONE_COMPARE=1.
+            // Solo per provare: PHONE_ZONE, PHONE_VIEW=gallery, PHONE_SEARCH=1, PHONE_CARD=<slug>, PHONE_ODDS=1, PHONE_COMPARE=1,
+            // PHONE_VERSIONS=1 (=save salva prima una versione).
             .task {
                 let env = ProcessInfo.processInfo.environment
                 if let raw = env["PHONE_ZONE"], let z = Zone(rawValue: raw) { zone = z }
@@ -63,6 +65,10 @@ struct DeckView: View {
                 if let slug = env["PHONE_CARD"] { selection = CardSelection(slug: slug) }
                 if env["PHONE_ODDS"] != nil { showingOdds = true }
                 if env["PHONE_COMPARE"] != nil { comparing = true }
+                if let versions = env["PHONE_VERSIONS"] {
+                    if versions == "save" { model.library.saveVersion(of: deckID, name: "Prova") }
+                    showingVersions = true
+                }
             }
             #endif
             .navigationTitle(deck.name)
@@ -78,6 +84,7 @@ struct DeckView: View {
                 }
             }
             .sheet(isPresented: $showingNotes) { notes(deck) }
+            .sheet(isPresented: $showingVersions) { VersionsView(deckID: deckID) }
             .alert("Nuova cartella", isPresented: $askingFolder) {
                 TextField("Es. Torneo", text: $folderName).accessibilityLabel("Nome della cartella")
                 Button("Annulla", role: .cancel) {}
@@ -241,6 +248,7 @@ struct DeckView: View {
                 }
                 Button("Probabilità di soglia", systemImage: "percent") { showingOdds = true }
                 Button("Confronta con…", systemImage: "arrow.left.arrow.right") { comparing = true }
+                Button("Versioni", systemImage: "clock.arrow.circlepath") { showingVersions = true }
                 Divider()
                 Button("Annulla", systemImage: "arrow.uturn.backward") { undoManager?.undo() }
                     .disabled(undoManager?.canUndo != true)

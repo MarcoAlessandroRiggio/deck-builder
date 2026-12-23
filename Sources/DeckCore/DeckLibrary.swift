@@ -6,6 +6,11 @@ import Observation
 @MainActor @Observable
 public final class DeckLibrary {
     public private(set) var decks: [Deck] = []
+    /// Le versioni salvate, per mazzo, dalla più recente.
+    public private(set) var versions: [UUID: [DeckVersion]] = [:]
+    /// Mazzi con un file di versione illeggibile: le loro versioni non si sincronizzano.
+    @ObservationIgnored private var unreadableVersions: Set<UUID> = []
+    @ObservationIgnored public private(set) var versionDeletions: [String: Date] = [:]
     /// Mazzi il cui file non si legge: la sincronizzazione non deve sovrascriverli.
     public private(set) var unreadable: Set<UUID> = []
     @ObservationIgnored public private(set) var deletions: [UUID: Date] = [:]
@@ -16,6 +21,7 @@ public final class DeckLibrary {
     @ObservationIgnored private let storage: DeckStorage
     @ObservationIgnored private let folder: URL
     private var deletionsFile: URL { folder.appending(path: "deletions.json") }
+    private var versionDeletionsFile: URL { folder.appending(path: "version-deletions.json") }
     private var ownerFile: URL { folder.appending(path: "sync-owner.txt") }
 
     public init(folder: URL) {
@@ -29,6 +35,10 @@ public final class DeckLibrary {
         }
         if let data = try? Data(contentsOf: deletionsFile) {
             deletions = (try? JSONDecoder().decode([UUID: Date].self, from: data)) ?? [:]
+        }
+        (versions, unreadableVersions) = storage.loadVersions()
+        if let data = try? Data(contentsOf: versionDeletionsFile) {
+            versionDeletions = (try? JSONDecoder().decode([String: Date].self, from: data)) ?? [:]
         }
     }
 
@@ -85,6 +95,89 @@ public final class DeckLibrary {
         decks.removeAll { $0.id == deck.id }
     }
 
+    // MARK: Versioni
+
+    public func versions(of deck: UUID) -> [DeckVersion] { versions[deck] ?? [] }
+
+    /// *Salva versione*. Dice se ha scritto qualcosa: con la lista uguale all'ultima versione non serve.
+    @discardableResult
+    public func saveVersion(of id: UUID, name: String? = nil) -> Bool {
+        guard let deck = deck(id), let version = versions(of: id).saving(deck, name: name) else { return false }
+        store(version)
+        return true
+    }
+
+    /// Ricorda che PSO, a quella revisione, aveva la lista di `deck` (quella caricata o presa, non per forza
+    /// quella di adesso).
+    public func recordPSO(_ link: PSOLink, account: String, deck: Deck, at date: Date = .now) {
+        guard !link.revision.isEmpty else { return }
+        let reference = DeckVersionLink(account: account, deckID: link.deckID, revision: link.revision, date: date)
+        if let version = versions(of: deck.id).recording(reference, for: deck) { store(version) }
+    }
+
+    /// Mette da parte la lista attuale prima di sostituirla, se non è già in una versione.
+    public func preserveList(of id: UUID) {
+        guard let deck = deck(id), let version = versions(of: id).preserving(deck) else { return }
+        store(version)
+    }
+
+    /// Rimette nel mazzo la lista di una versione; quella di adesso, se non è salvata, diventa una versione.
+    public func restore(_ version: DeckVersion, undo: UndoManager? = nil) {
+        preserveList(of: version.deckID)
+        update(version.deckID, undo: undo) { $0.restoreList(from: version) }
+    }
+
+    /// Cambia nome e nota; il contenuto di una versione non si tocca.
+    public func annotate(_ version: DeckVersion, name: String?, note: String?) {
+        guard var current = versions(of: version.deckID).first(where: { $0.id == version.id }) else { return }
+        let name = DeckVersion.cleaned(name), note = DeckVersion.cleaned(note)
+        guard current.name != name || current.note != note else { return }
+        current.name = name
+        current.note = note
+        current.updatedAt = .now
+        store(current)
+    }
+
+    public func delete(_ version: DeckVersion) {
+        do {
+            try remove(version)
+            versionDeletions[RemoteVersion.key(deck: version.deckID, version: version.id)] = .now
+            saveVersionDeletions()
+            didChange?()
+        } catch {
+            errorMessage = "Impossibile eliminare la versione: \(error.localizedDescription)"
+        }
+    }
+
+    private func store(_ version: DeckVersion) {
+        defer { didChange?() }
+        do { try write(version) } catch {
+            errorMessage = "Salvataggio non riuscito: \(error.localizedDescription)"
+        }
+    }
+
+    private func write(_ version: DeckVersion) throws {
+        try storage.save(version)
+        var list = versions(of: version.deckID).filter { $0.id != version.id }
+        list.append(version)
+        versions[version.deckID] = list.newestFirst
+    }
+
+    private func remove(_ version: DeckVersion) throws {
+        try storage.delete(version)
+        let list = versions(of: version.deckID).filter { $0.id != version.id }
+        versions[version.deckID] = list.isEmpty ? nil : list
+    }
+
+    private func saveVersionDeletions() {
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try JSONEncoder().encode(versionDeletions).write(to: versionDeletionsFile, options: .atomic)
+        } catch {
+            errorMessage = "Salvataggio non riuscito: \(error.localizedDescription)"
+        }
+    }
+
     // MARK: Copie di riserva
 
     /// Versioni precedenti e mazzi eliminati, dalla più recente.
@@ -93,6 +186,12 @@ public final class DeckLibrary {
     public func recover(_ backup: DeckBackup) -> Deck {
         let deck = backup.recovered()
         insert(deck)
+        // Il mazzo recuperato ha un id nuovo: le versioni di quello di prima si copiano.
+        for var version in versions(of: backup.deck.id) {
+            version.id = UUID()
+            version.deckID = deck.id
+            store(version)
+        }
         return deck
     }
 
@@ -119,6 +218,8 @@ public final class DeckLibrary {
     public func adoptOwner(_ user: String) {
         deletions = [:]
         saveDeletions()
+        versionDeletions = [:]
+        saveVersionDeletions()
         setSyncOwner(user)
     }
 
@@ -139,6 +240,15 @@ public final class DeckLibrary {
             for id in late { deletions[id] = now }
             saveDeletions()
         }
+        for var version in versions.values.joined() where version.updatedAt > limit {
+            version.updatedAt = now
+            store(version)
+        }
+        let lateVersions = versionDeletions.filter { $0.value > limit }.keys
+        if !lateVersions.isEmpty {
+            for key in lateVersions { versionDeletions[key] = now }
+            saveVersionDeletions()
+        }
         return healed
     }
 
@@ -158,8 +268,9 @@ public final class DeckLibrary {
     /// Allinea i mazzi con la tabella: carica i più recenti, scarica quelli nuovi o cambiati altrove.
     public func sync(table: DeckTable, user: String) async throws {
         healClock()
-        let remote = try await table.items(in: RemoteDeck.partition(user: user))
-            + table.items(in: RemoteDeck.sharedPartition)
+        let mine = try await table.records(in: RemoteDeck.partition(user: user))
+        let common = try await table.records(in: RemoteDeck.sharedPartition)
+        let remote = mine.decks + common.decks
         // Fotografia presa dopo la lettura: quello che cambia da qui in poi resta com'è.
         let snapshot = Dictionary(decks.map { ($0.id, $0.updatedAt) }, uniquingKeysWith: { first, _ in first })
         let deleted = deletions
@@ -168,7 +279,31 @@ public final class DeckLibrary {
         try apply(plan, snapshot: snapshot)
         for (id, date) in deleted where deletions[id] == date { deletions[id] = nil }
         saveDeletions()
+        try await syncVersions(table: table, remote: mine.versions + common.versions, user: user)
         setSyncOwner(user)
+    }
+
+    private func syncVersions(table: DeckTable, remote: [RemoteVersion], user: String) async throws {
+        func dates() -> [UUID: Date] {
+            Dictionary(versions.values.joined().map { ($0.id, $0.updatedAt) }, uniquingKeysWith: { a, _ in a })
+        }
+        let snapshot = dates()
+        let deleted = versionDeletions
+        let plan = try VersionSyncPlan(
+            local: Array(versions.values.joined()), decks: decks, deletions: deleted, remote: remote,
+            ignored: unreadable.union(unreadableVersions), user: user)
+        for item in plan.uploads { try await table.put(item) }
+        // Quello che è cambiato o è stato eliminato qui nel frattempo resta com'è.
+        let now = dates()
+        for version in plan.downloads
+        where now[version.id] == snapshot[version.id]
+            && versionDeletions[RemoteVersion.key(deck: version.deckID, version: version.id)] == nil
+        {
+            try write(version)
+        }
+        for version in plan.removals where now[version.id] == snapshot[version.id] { try remove(version) }
+        for (key, date) in deleted where versionDeletions[key] == date { versionDeletions[key] = nil }
+        saveVersionDeletions()
     }
 
     private func saveDeletions() {

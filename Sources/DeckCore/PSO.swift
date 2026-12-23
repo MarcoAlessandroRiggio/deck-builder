@@ -39,6 +39,9 @@ public struct PSODeck: Decodable, Hashable, Sendable, Identifiable {
     public var visibility: String?
     public var url: URL?
     public var cards: [PSOCard]?
+    /// Date di PSO, come testo così come arrivano: il formato non è documentato.
+    public var createdAt: String?
+    public var updatedAt: String?
 
     /// Si possono modificare solo i Constructed.
     public var isWritable: Bool { kind == "constructed" && editable != false }

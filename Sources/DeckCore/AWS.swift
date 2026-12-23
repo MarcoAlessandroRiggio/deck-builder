@@ -105,7 +105,13 @@ public struct DeckTable: Sendable {
     }
 
     public func items(in partition: String) async throws -> [RemoteDeck] {
+        try await records(in: partition).decks
+    }
+
+    /// I mazzi e le loro versioni di una partizione, con una sola lettura.
+    public func records(in partition: String) async throws -> (decks: [RemoteDeck], versions: [RemoteVersion]) {
         var items: [RemoteDeck] = []
+        var versions: [RemoteVersion] = []
         var next: [String: Attribute]?
         repeat {
             struct Query: Encodable {
@@ -123,14 +129,24 @@ public struct DeckTable: Sendable {
                 TableName: table, ExpressionAttributeValues: [":pk": .string(partition)], ExclusiveStartKey: next)
             let page = try JSONDecoder().decode(Page.self, from: try await dynamo("Query", query))
             items += page.Items.compactMap(RemoteDeck.init(attributes:))
+            versions += page.Items.compactMap(RemoteVersion.init(attributes:))
             next = page.LastEvaluatedKey
         } while next != nil
-        return items
+        return (items, versions)
     }
 
     /// Scrive solo se in tabella non c'è una versione più recente. Restituisce false in quel caso.
     @discardableResult
     public func put(_ item: RemoteDeck) async throws -> Bool {
+        try await put(item.attributes, version: item.version)
+    }
+
+    @discardableResult
+    public func put(_ item: RemoteVersion) async throws -> Bool {
+        try await put(item.attributes, version: item.version)
+    }
+
+    private func put(_ attributes: [String: Attribute], version: Int) async throws -> Bool {
         struct Put: Encodable {
             var TableName: String
             var Item: [String: Attribute]
@@ -139,7 +155,7 @@ public struct DeckTable: Sendable {
             var ExpressionAttributeValues: [String: Attribute]
         }
         let put = Put(
-            TableName: table, Item: item.attributes, ExpressionAttributeValues: [":v": .number(String(item.version))])
+            TableName: table, Item: attributes, ExpressionAttributeValues: [":v": .number(String(version))])
         do {
             _ = try await dynamo("PutItem", put)
             return true

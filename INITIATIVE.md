@@ -75,7 +75,7 @@ CardTrader, CardNexus e Trolls of the Realm.
 
 ## Versioni del mazzo (Mac e iPhone)
 
-**Stato:** Da fare. **Perché:** tenere le versioni di una lista (tornarci, confrontarle) e avere un punto a cui
+**Stato:** In attesa (manca la prova a mano). **Perché:** tenere le versioni di una lista (tornarci, confrontarle) e avere un punto a cui
 legare i dati che in futuro si scaricheranno da PSO.
 
 ### Cosa dà PSO (documentazione letta il 22/12/2026, <https://playsorcery.online/developers>)
@@ -156,15 +156,16 @@ cambia revisione anche per un cambio di titolo o visibilità: una versione può 
 
 ### Passi
 
-- [ ] 1. `DeckCore`: `DeckVersion`, impronta, regole di creazione (senza doppioni), ripristino; test.
-- [ ] 2. Salvataggio su disco e `DeckLibrary`: salva, rinomina, elimina, recupero con le versioni; test.
-- [ ] 3. Sincronizzazione: piano puro e `DeckTable`, spostamento fra partizioni, orologio; test, compreso
+- [x] 1. `DeckCore`: `DeckVersion`, impronta, regole di creazione (senza doppioni), ripristino; test.
+- [x] 2. Salvataggio su disco e `DeckLibrary`: salva, rinomina, elimina, recupero con le versioni; test.
+- [x] 3. Sincronizzazione: piano puro e `DeckTable`, spostamento fra partizioni, orologio; test, compreso
   «un'app di oggi ignora le versioni».
-- [ ] 4. Mac: schermata Versioni e Confronto.
-- [ ] 5. iPhone: schermata Versioni (`PHONE_*` per provarla).
-- [ ] 6. PSO (Mac): riferimenti a ogni allineamento e versione prima di *Porta qui*; `createdAt`/`updatedAt`
+- [x] 4. Mac: schermata Versioni e Confronto.
+- [x] 5. iPhone: schermata Versioni (`PHONE_*` per provarla).
+- [x] 6. PSO (Mac): riferimenti a ogni allineamento e versione prima di *Porta qui*; `createdAt`/`updatedAt`
   opzionali in `PSODeck`; test.
-- [ ] 7. Prova a mano su due dispositivi e con un mazzo condiviso; README, AGENTS, CHANGELOG.
+- [ ] 7. Prova a mano su due dispositivi e con un mazzo condiviso; README, AGENTS, CHANGELOG (documenti
+  fatti il 23/12/2026; la prova a mano resta all'utente).
 
 ### Decisioni (22/12/2026)
 

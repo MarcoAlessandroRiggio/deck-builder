@@ -37,6 +37,7 @@ struct ContentView: View {
             case .recover: RecoverSheet()
             case .publish: PublishSheet(undo: undoManager)
             case .sampleHand: SampleHandSheet()
+            case .versions: VersionsSheet(undo: undoManager)
             }
         }
         .onChange(of: undoManager, initial: true) { model.windowUndo = undoManager }

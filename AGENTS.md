@@ -113,6 +113,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `DeckDiff.swift`, `Comparison.swift` | confronto fra due liste, zona per zona (senza Maybeboard); `Comparison` tiene le scelte della schermata (mazzo, altra lista, testo o link) e decide qual è «l'altra lista»; la pagina Analytics (Mac) affianca due `DeckStatsView`. Usati da Mac e iPhone |
 | `Stats.swift` | `DeckStats`, `DeckRules` (limiti di copie per rarità, minimi del mazzo, massimo Collection; l'eccezione "any number of" nel testo della carta) e `SampleHand` |
 | `DeckStorage.swift`, `DeckLibrary.swift` | un file JSON per mazzo, con copie di riserva (`DeckBackup`, in `decks-backups`) prima di sostituzioni ed eliminazioni; `DeckLibrary` (`@MainActor @Observable`) raccoglie i mazzi, le modifiche con annulla, le eliminazioni e la sincronizzazione (usata da Mac e iPhone; nei test la tabella si finge con `DeckTable.transport`) |
+| `DeckVersion.swift`, `VersionSync.swift` | versioni del mazzo: fotografia di Avatar, Spellbook, Atlas e Collection con impronta, nome, nota e riferimenti PSO; quando nascono (mai doppioni), ripristino; stanno fuori da `Deck` (`deck-versions/<mazzo>/`, in tabella `sk = <mazzo>#v#<versione>` nella partizione del mazzo) e `VersionSyncPlan` le allinea |
 | `DeckSync.swift`, `AWS.swift` | piano di sincronizzazione con DynamoDB; firma SigV4, STS e DynamoDB senza SDK |
 | `DiscordLogin.swift` | accesso con Discord (PKCE), scambio con la Lambda per credenziali temporanee e `CloudAccount`, che le rinnova |
 | `Update.swift` | `UpdateSource` (release GitHub e download), `DropTokenOnRedirect`, `UpdateInstaller` |
@@ -131,7 +132,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 annullamento, sincronizzazione).
 `DeckBuilderApp` (ingresso e menu), `ContentView` (barra laterale), `DeckEditorView`, `AnalyticsView`, `InspectorPane` (anteprima), `CardViews`, `ElementIcon`, `FlowLayout` (componenti), `DeckListPane` (elenco a tre colonne), `DeckGalleryView`
 (immagini), `AddCardsPane` (ricerca e, a destra, `DeckSidePane`: l'aggiunta di carte avviene dentro la finestra del mazzo, non in un foglio), `Sheets` (import, pubblicazione, mano di prova, impostazioni), `CloudSync`
-(sincronizzazione e Portachiavi), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone), `FolderDrop` (rilascio sulle cartelle),
+(sincronizzazione e Portachiavi), `VersionsView` (versioni del mazzo), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone), `FolderDrop` (rilascio sulle cartelle),
 `ThresholdOddsView` (probabilità di soglia, dentro Analytics), `CompareView` (sezione Confronto), `PSOViews` (account, caricamento e import PSO).
 
 ## App per iPhone (`iPhone/`)
@@ -139,6 +140,7 @@ annullamento, sincronizzazione).
 Progetto Xcode (`DeckBuilderPhone.xcodeproj`, scritto a mano, con cartella sincronizzata `App/`: i file Swift nuovi
 vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCore`). Solo iPhone, iOS 18.
 - `PricesView`: ricerca di una carta e suoi prezzi (dalla lista dei mazzi, *Strumenti*).
+- `VersionsView`: versioni del mazzo (menu *Altro*).
 - `CompareView`: confronto fra liste (dalla lista dei mazzi, *Strumenti*, e dal menu *Altro* del mazzo).
 - `CounterView`: contatore di vita per due giocatori e di mana per «Io» soltanto, «Io» in basso e «Te» in alto (schermo intero dalla lista
   dei mazzi), usabile da una persona sola, senza pulsante dei turni, con lo storico unico in un foglio (una `.task` chiude le variazioni ferme); l'opzione `keepScreenOn` (pulsante nella
@@ -150,7 +152,7 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
   `xcodebuild -project iPhone/DeckBuilderPhone.xcodeproj -scheme DeckBuilderPhone -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build`
 - Solo in Debug, per provare senza toccare lo schermo: variabili d'ambiente `PHONE_DATA` (cartella dati; disattiva
   anche la sincronizzazione), `PHONE_OPEN` (nome mazzo), `PHONE_ZONE`, `PHONE_VIEW=gallery|list`, `PHONE_SEARCH`,
-  `PHONE_CARD` (slug della carta), `PHONE_SETTINGS`, `PHONE_ODDS` (probabilità di soglia del mazzo aperto), `PHONE_PRICES` (ricerca prezzi; con lo slug di una carta apre i suoi), `PHONE_COMPARE` (confronto del mazzo aperto; con
+  `PHONE_CARD` (slug della carta), `PHONE_SETTINGS`, `PHONE_ODDS` (probabilità di soglia del mazzo aperto), `PHONE_VERSIONS` (versioni del mazzo aperto; `=save` ne salva prima una), `PHONE_PRICES` (ricerca prezzi; con lo slug di una carta apre i suoi), `PHONE_COMPARE` (confronto del mazzo aperto; con
   `PHONE_COMPARE_TEXT` la lista incollata, con `PHONE_COMPARE_OTHER` il nome di un altro mazzo),
   `PHONE_COUNTER` (contatore di vita; `=history` apre anche lo storico; lo stato sta in `UserDefaults`, chiave
   `lifeCounter`). Con `simctl`: prefisso `SIMCTL_CHILD_`.
@@ -272,6 +274,9 @@ Tabella DynamoDB definita nel repository `deck-builder-infra` (CDK). Partizioni 
   ultimo. Accedendo come un altro utente su un'installazione con mazzi (`SyncOwner.decision`) l'app chiede conferma:
   senza, i mazzi di una persona finirebbero nello spazio di un'altra. Confermando, `adoptOwner` azzera anche le
   eliminazioni in sospeso.
+- **Versioni**: elementi a parte, che le app di prima ignorano (`sk` non UUID, bloccato da un test). Vince la modifica
+  più recente, i riferimenti PSO si sommano, la partizione segue il mazzo; `version-deletions.json` tiene le
+  eliminazioni in sospeso. Eliminare un mazzo non elimina le versioni.
 - **Campi sconosciuti**: `Deck.unknownFields` conserva i campi di primo livello scritti da una versione più recente
   (`JSONValue`) e li riscrive, così un'app non aggiornata non li perde. Non vale per i campi dentro `DeckEntry`.
 - **Portachiavi**: la sessione si aggiorna con `SecItemUpdate` (aggiunge solo se manca), mai «cancella e aggiungi».
