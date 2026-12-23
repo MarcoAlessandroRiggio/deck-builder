@@ -9,12 +9,7 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
-## Non rilasciato
-
-### Corretto
-- *Probabilità di soglia* (Mac): la tabella mostra di nuovo le percentuali, in Analytics e nel Confronto.
-
-## 0.1.63 — 2026-12-23
+## 0.1.64 — 2026-12-23
 
 ### Aggiunto
 - Versioni del mazzo (Mac e iPhone): *Salva versione* fotografa Avatar, Spellbook, Atlas e Collection; le versioni si
@@ -22,6 +17,9 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
   Si sincronizzano come i mazzi, anche quelli condivisi.
 - Sul Mac, caricare, aggiornare, collegare o importare un mazzo da Play Sorcery Online segna la versione
   corrispondente; prima di *Porta qui* e di un ripristino la lista di prima viene salvata.
+
+### Corretto
+- *Probabilità di soglia* (Mac): la tabella mostra di nuovo le percentuali, in Analytics e nel Confronto.
 
 ## 0.1.62 — 2026-12-22
 
