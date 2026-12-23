@@ -177,8 +177,6 @@ cambia revisione anche per un cambio di titolo o visibilità: una versione può 
 
 ### Follow-up
 
-- PSO ha cambiato dominio in `playsorcery.online`: aggiornati app e Lambda. Quando l'app nuova è su tutti i
-  dispositivi e la Lambda è pubblicata, togliere `playsorceryonline.com` da `PSOClient.hosts`.
 - *Da fare* nel README dice «chiave nel Portachiavi» per le analytics PSO: le regole di PSO la vogliono sul server.
 
 ---

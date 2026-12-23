@@ -110,7 +110,7 @@ private func deck(linkedAt revision: String? = nil, copies: Int = 2) -> Deck {
 }
 
 @Test func theLinkIsCompletedOnlyForTheSameAttempt() async throws {
-    let authorization = URL(string: "https://playsorceryonline.com/oauth/authorize?state=mio")!
+    let authorization = URL(string: "https://playsorcery.online/oauth/authorize?state=mio")!
     let server = Server([(200, #"{"id":"1","name":"Aadu"}"#)])
     let other = URL(string: "deckbuilder-pso:/callback?code=c&state=altro")!
     await #expect(throws: PSOError.self) {
@@ -159,16 +159,13 @@ private func deck(linkedAt revision: String? = nil, copies: Int = 2) -> Deck {
 }
 
 @Test func onlyPSOPagesOpenForTheAuthorization() async throws {
-    for good in [
-        "https://playsorcery.online/oauth/authorize?state=a", "https://www.playsorcery.online/x",
-        "https://playsorceryonline.com/oauth/authorize?state=a",
-    ] {
+    for good in ["https://playsorcery.online/oauth/authorize?state=a", "https://www.playsorcery.online/x"] {
         #expect(PSOClient.isAuthorizationPage(URL(string: good)!))
     }
     for bad in [
-        "http://playsorceryonline.com/x", "https://playsorceryonline.com.evil.example/x",
-        "https://evilplaysorceryonline.com/x", "https://playsorcery.online.evil.example/x",
-        "https://evilplaysorcery.online/x", "file:///etc/hosts", "deckbuilder-pso:/x",
+        "http://playsorcery.online/x", "https://playsorcery.online.evil.example/x",
+        "https://evilplaysorcery.online/x", "https://playsorceryonline.com/oauth/authorize?state=a",
+        "file:///etc/hosts", "deckbuilder-pso:/x",
     ] {
         #expect(!PSOClient.isAuthorizationPage(URL(string: bad)!))
     }

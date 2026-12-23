@@ -62,7 +62,7 @@ private func linked(_ deck: Deck, revision: String = "1") -> Deck {
     let one = #"""
         {"id":"mdVuxFMk7MkV","title":"Sparkmage burn","kind":"constructed","visibility":"private",
         "revision":"1765459200000","createdAt":"2026-12-11T12:00:00.000Z","updatedAt":"2026-12-11T12:00:00.000Z",
-        "editable":true,"cardCount":3,"url":"https://playsorceryonline.com/?deck=mdVuxFMk7MkV","cards":[
+        "editable":true,"cardCount":3,"url":"https://playsorcery.online/?deck=mdVuxFMk7MkV","cards":[
         {"cardId":"bet:sparkmage","name":"Sparkmage","variantSlug":"bet-sparkmage-b-s","foil":false,"quantity":1,
         "zone":"avatar"}]}
         """#
