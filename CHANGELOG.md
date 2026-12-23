@@ -9,6 +9,11 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## Non rilasciato
+
+### Corretto
+- *Probabilità di soglia* (Mac): la tabella mostra di nuovo le percentuali, in Analytics e nel Confronto.
+
 ## 0.1.63 — 2026-12-23
 
 ### Aggiunto

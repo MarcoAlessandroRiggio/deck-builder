@@ -78,8 +78,17 @@ struct ThresholdOddsView: View {
 
             Divider()
             if let table, table.mulligan == mulligan {
-                ScrollView(.horizontal) {
+                // Occupa la larghezza della pagina; scorre di lato solo quando è stretta (Confronto), e lì ha una
+                // larghezza fissa: a quella ideale i titoli delle righe spingerebbero fuori le percentuali.
+                ViewThatFits(in: .horizontal) {
                     ThresholdTableView(table: table) { requirement = $0 }
+                        .frame(minWidth: ThresholdTableView.minWidth, idealWidth: ThresholdTableView.minWidth)
+                    ScrollView(.horizontal) {
+                        ThresholdTableView(table: table) { requirement = $0 }
+                            .frame(width: ThresholdTableView.minWidth)
+                            // Senza, dentro lo scorrimento la griglia resta vuota.
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity)
@@ -153,6 +162,8 @@ struct ThresholdOddsView: View {
 struct ThresholdTableView: View {
     let table: ThresholdTable
     let choose: (ThresholdRequirement) -> Void
+    /// Sotto questa larghezza le dieci colonne non lasciano spazio ai titoli delle righe.
+    static let minWidth: CGFloat = 660
 
     var body: some View {
         if table.rows.isEmpty {
@@ -241,6 +252,8 @@ struct ThresholdTableView: View {
             .foregroundStyle(value == nil ? .secondary : .primary)
             .frame(width: 50)
             .frame(maxHeight: .infinity)
+            // Senza, la cella chiede tutta l'altezza possibile e con i separatori la griglia non la disegna.
+            .gridCellUnsizedAxes(.vertical)
             .background(value.map { Color.accentColor.opacity(0.06 + 0.6 * $0) } ?? .clear)
     }
 
