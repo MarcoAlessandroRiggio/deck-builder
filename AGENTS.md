@@ -113,7 +113,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `DeckDiff.swift`, `Comparison.swift` | confronto fra due liste, zona per zona (senza Maybeboard); `Comparison` tiene le scelte della schermata (mazzo, altra lista, testo o link) e decide qual è «l'altra lista»; la pagina Analytics (Mac) affianca due `DeckStatsView`. Usati da Mac e iPhone |
 | `Stats.swift` | `DeckStats`, `DeckRules` (limiti di copie per rarità, minimi del mazzo, massimo Collection; l'eccezione "any number of" nel testo della carta) e `SampleHand` |
 | `DeckStorage.swift`, `DeckLibrary.swift` | un file JSON per mazzo, con copie di riserva (`DeckBackup`, in `decks-backups`) prima di sostituzioni ed eliminazioni; `DeckLibrary` (`@MainActor @Observable`) raccoglie i mazzi, le modifiche con annulla, le eliminazioni e la sincronizzazione (usata da Mac e iPhone; nei test la tabella si finge con `DeckTable.transport`) |
-| `DeckVersion.swift`, `VersionSync.swift` | versioni del mazzo: fotografia di Avatar, Spellbook, Atlas e Collection con impronta, nome, nota e riferimenti PSO; quando nascono (mai doppioni), ripristino; stanno fuori da `Deck` (`deck-versions/<mazzo>/`, in tabella `sk = <mazzo>#v#<versione>` nella partizione del mazzo) e `VersionSyncPlan` le allinea |
+| `DeckVersion.swift`, `VersionSync.swift` | versioni del mazzo: fotografia di Avatar, Spellbook, Atlas e Collection con impronta, nome, nota e riferimenti PSO; numero progressivo (`numbering`: mai riusato; fra doppioni di due dispositivi resta a quella vista su PSO, poi alla più vecchia), quando nascono (mai doppioni), ripristino; stanno fuori da `Deck` (`deck-versions/<mazzo>/`, in tabella `sk = <mazzo>#v#<versione>` nella partizione del mazzo) e `VersionSyncPlan` le allinea |
 | `DeckSync.swift`, `AWS.swift` | piano di sincronizzazione con DynamoDB; firma SigV4, STS e DynamoDB senza SDK |
 | `DiscordLogin.swift` | accesso con Discord (PKCE), scambio con la Lambda per credenziali temporanee e `CloudAccount`, che le rinnova |
 | `Update.swift` | `UpdateSource` (release GitHub e download), `DropTokenOnRedirect`, `UpdateInstaller` |
@@ -274,6 +274,7 @@ Tabella DynamoDB definita nel repository `deck-builder-infra` (CDK). Partizioni 
   ultimo. Accedendo come un altro utente su un'installazione con mazzi (`SyncOwner.decision`) l'app chiede conferma:
   senza, i mazzi di una persona finirebbero nello spazio di un'altra. Confermando, `adoptOwner` azzera anche le
   eliminazioni in sospeso.
+- **Numeri di versione**: il più alto usato sta in `version-numbers.json` e nell'attributo `num` degli elementi in tabella (anche dei segnaposto). Su PSO il titolo è `Nome · vN` (`PSOSync.title`); in lettura il suffisso si toglie (`PSOSync.baseName`).
 - **Versioni**: elementi a parte, che le app di prima ignorano (`sk` non UUID, bloccato da un test). Vince la modifica
   più recente, i riferimenti PSO si sommano, la partizione segue il mazzo; `version-deletions.json` tiene le
   eliminazioni in sospeso. Eliminare un mazzo non elimina le versioni.

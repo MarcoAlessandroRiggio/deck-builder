@@ -44,7 +44,8 @@ struct DeckEditorView: View {
             }
             .navigationTitle(deck.name)
             .navigationSubtitle(
-                "Spellbook \(deck.total(in: .spellbook)) · Atlas \(deck.total(in: .atlas)) · Collection \(deck.total(in: .collection))")
+                (model.library.versions(of: deck.id).label(for: deck).map { "\($0) · " } ?? "")
+                    + "Spellbook \(deck.total(in: .spellbook)) · Atlas \(deck.total(in: .atlas)) · Collection \(deck.total(in: .collection))")
             .toolbar {
                 if model.isAdding {
                     ToolbarItem {

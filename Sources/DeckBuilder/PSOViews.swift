@@ -184,7 +184,8 @@ struct PSOAccountsView: View {
     private func upload(_ account: PSOAccount) {
         let deck = deck
         run(account) {
-            let link = try await model.psoClient().upload(deck, to: account.id, catalog: model.catalog)
+            let link = try await model.psoClient().upload(
+                deck, to: account.id, version: model.library.versionNumber(for: deck), catalog: model.catalog)
             model.linkPSO(link, for: account.id, synced: deck)
         }
     }
@@ -193,7 +194,8 @@ struct PSOAccountsView: View {
         let deck = deck
         run(account) {
             let result = try await model.psoClient().push(
-                deck, to: account.id, overwrite: overwrite, catalog: model.catalog)
+                deck, to: account.id, overwrite: overwrite, version: model.library.versionNumber(for: deck),
+                catalog: model.catalog)
             switch result {
             case .done(let link): model.linkPSO(link, for: account.id, synced: deck)
             // Si rilegge l'elenco: lo stato dirà cosa fare.
@@ -316,7 +318,10 @@ struct PSOImportSheet: View {
                 let deck = try PSOSync.taking(
                     found, account: account, into: Deck(name: found.title), catalog: model.catalog)
                 model.insert(deck)
-                if let link = deck.pso?[account] { model.library.recordPSO(link, account: account, deck: deck) }
+                if let link = deck.pso?[account] {
+                    model.library.recordPSO(
+                        link, account: account, deck: deck, number: PSOSync.versionNumber(in: found.title))
+                }
                 dismiss()
             }
         }

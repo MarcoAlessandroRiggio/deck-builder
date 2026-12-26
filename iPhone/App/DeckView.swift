@@ -74,6 +74,18 @@ struct DeckView: View {
             .navigationTitle(deck.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar(deck) }
+            .toolbar {
+                if let version = model.library.versions(of: deck.id).label(for: deck) {
+                    ToolbarItem(placement: .principal) {
+                        VStack(spacing: 0) {
+                            Text(deck.name).font(.headline)
+                            Text(version).font(.caption2).foregroundStyle(.secondary)
+                        }
+                        .lineLimit(1)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
             .sheet(isPresented: $adding) { CardSearchView(deckID: deckID) }
             .sheet(item: $selection) { CardDetailView(deckID: deckID, slug: $0.slug) }
             .sheet(isPresented: $showingOdds) { ThresholdOddsView(deckID: deckID) }

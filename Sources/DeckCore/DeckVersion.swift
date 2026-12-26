@@ -24,6 +24,8 @@ public struct DeckVersionLink: Codable, Hashable, Sendable {
 public struct DeckVersion: Codable, Identifiable, Hashable, Sendable {
     public var id: UUID
     public var deckID: UUID
+    /// v1, v2, … nel mazzo, senza riusi. Manca solo nelle versioni di un'app che non le numerava.
+    public var number: Int?
     public var createdAt: Date
     /// L'ultima modifica a nome, nota o riferimenti: decide quale copia vince nella sincronizzazione.
     public var updatedAt: Date
@@ -35,7 +37,7 @@ public struct DeckVersion: Codable, Identifiable, Hashable, Sendable {
     public var unknownFields: [String: JSONValue] = [:]
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
-        case id, deckID, createdAt, updatedAt, entries, name, note, pso
+        case id, deckID, number, createdAt, updatedAt, entries, name, note, pso
     }
 
     private struct AnyKey: CodingKey {
@@ -49,6 +51,7 @@ public struct DeckVersion: Codable, Identifiable, Hashable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decode(UUID.self, forKey: .id)
         deckID = try values.decode(UUID.self, forKey: .deckID)
+        number = try values.decodeIfPresent(Int.self, forKey: .number)
         createdAt = try values.decode(Date.self, forKey: .createdAt)
         updatedAt = try values.decode(Date.self, forKey: .updatedAt)
         entries = try values.decode([DeckEntry].self, forKey: .entries)
@@ -66,6 +69,7 @@ public struct DeckVersion: Codable, Identifiable, Hashable, Sendable {
         var values = encoder.container(keyedBy: CodingKeys.self)
         try values.encode(id, forKey: .id)
         try values.encode(deckID, forKey: .deckID)
+        try values.encodeIfPresent(number, forKey: .number)
         try values.encode(createdAt, forKey: .createdAt)
         try values.encode(updatedAt, forKey: .updatedAt)
         try values.encode(entries, forKey: .entries)
@@ -85,13 +89,16 @@ public struct DeckVersion: Codable, Identifiable, Hashable, Sendable {
         self.name = Self.cleaned(name)
     }
 
-    /// Come si mostra: il nome, o la data se non ne ha.
-    public var title: String { name ?? createdAt.formatted(date: .abbreviated, time: .shortened) }
+    /// Come si mostra: il numero, con il nome se c'è. Senza numero, il nome o la data.
+    public var title: String {
+        guard let number else { return name ?? createdAt.formatted(date: .abbreviated, time: .shortened) }
+        return name.map { "v\(number) · \($0)" } ?? "v\(number)"
+    }
 
-    /// Data (se il titolo è il nome), carte per zona e da quanti account PSO è stata vista.
+    /// Data (se non è già nel titolo), carte per zona e da quanti account PSO è stata vista.
     public var summary: String {
         func total(_ zone: Zone) -> Int { entries.filter { $0.zone == zone }.reduce(0) { $0 + $1.count } }
-        var parts = name == nil ? [] : [createdAt.formatted(date: .abbreviated, time: .shortened)]
+        var parts = number == nil && name == nil ? [] : [createdAt.formatted(date: .abbreviated, time: .shortened)]
         parts.append("Spellbook \(total(.spellbook)) · Atlas \(total(.atlas)) · Collection \(total(.collection))")
         if let pso, !pso.isEmpty { parts.append("PSO") }
         return parts.joined(separator: " · ")
@@ -143,16 +150,51 @@ extension [DeckVersion] {
         sorted { ($0.createdAt, $0.id.uuidString) > ($1.createdAt, $1.id.uuidString) }
     }
 
-    /// La versione da scrivere per *Salva versione*, o nil se non c'è nulla da fare: con la lista uguale
-    /// all'ultima versione non nasce un doppione (al più le si dà il nome, se non ne ha).
-    public func saving(_ deck: Deck, name: String?, at date: Date = .now) -> DeckVersion? {
-        guard var last = newestFirst.first, last.matches(deck) else {
-            return DeckVersion(deck: deck, name: name, at: date)
+    /// La versione con la lista del mazzo; se ce n'è più d'una, quella col numero più basso.
+    public func matching(_ deck: Deck) -> DeckVersion? {
+        newestFirst.filter { $0.matches(deck) }.min { ($0.number ?? .max) < ($1.number ?? .max) }
+    }
+
+    /// Cosa dire della lista attuale: il suo numero, o che non è salvata. Nil se non ci sono versioni.
+    public func label(for deck: Deck) -> String? {
+        if isEmpty { return nil }
+        guard let found = matching(deck) else { return "Modifiche non salvate" }
+        return found.number.map { "v\($0)" }
+    }
+
+    /// Dà un numero alle versioni (di un solo mazzo) che non l'hanno o l'hanno doppio, e restituisce solo
+    /// quelle cambiate. Fra doppioni il numero resta a quella già vista su PSO, altrimenti alla più vecchia.
+    /// - Parameter used: il numero più alto mai usato nel mazzo: i nuovi partono da lì.
+    public func numbering(after used: Int) -> [DeckVersion] {
+        func age(_ a: DeckVersion, _ b: DeckVersion) -> Bool {
+            (a.createdAt, a.id.uuidString) < (b.createdAt, b.id.uuidString)
         }
-        guard last.name == nil, let name = DeckVersion.cleaned(name) else { return nil }
-        last.name = name
-        last.updatedAt = date
-        return last
+        let onPSO = filter { $0.pso?.isEmpty == false }.sorted(by: age)
+        let others = filter { $0.pso?.isEmpty != false }.sorted(by: age)
+        var taken: Set<Int> = []
+        var waiting: [DeckVersion] = []
+        for version in onPSO + others {
+            if let number = version.number, taken.insert(number).inserted { continue }
+            waiting.append(version)
+        }
+        var next = Swift.max(used, taken.max() ?? 0)
+        return waiting.sorted(by: age).map { version in
+            var changed = version
+            next += 1
+            changed.number = next
+            changed.updatedAt = changed.updatedAt.addingTimeInterval(0.001)
+            return changed
+        }
+    }
+
+    /// La versione da scrivere per *Salva versione*, o nil se non c'è nulla da fare: una lista già salvata
+    /// non diventa un doppione (al più le si dà il nome, se non ne ha).
+    public func saving(_ deck: Deck, name: String?, at date: Date = .now) -> DeckVersion? {
+        guard var found = matching(deck) else { return DeckVersion(deck: deck, name: name, at: date) }
+        guard found.name == nil, let name = DeckVersion.cleaned(name) else { return nil }
+        found.name = name
+        found.updatedAt = date
+        return found
     }
 
     /// La versione da scrivere prima di sostituire la lista: nil se quella lista è già salvata o è vuota.
@@ -164,7 +206,7 @@ extension [DeckVersion] {
     /// La versione da scrivere dopo un allineamento con PSO: quella con la stessa lista riceve il riferimento,
     /// o ne nasce una. Nil se il riferimento c'è già.
     public func recording(_ link: DeckVersionLink, for deck: Deck) -> DeckVersion? {
-        guard var version = newestFirst.first(where: { $0.matches(deck) }) else {
+        guard var version = matching(deck) else {
             var new = DeckVersion(deck: deck, at: link.date)
             new.addLinks([link])
             return new

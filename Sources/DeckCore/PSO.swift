@@ -142,6 +142,25 @@ public enum PSOStatus: Equatable, Sendable {
 public enum PSOSync {
     public static let maxCards = 200
 
+    /// Il titolo su PSO: il nome del mazzo con il numero della versione (PSO non ha un campo descrizione).
+    public static func title(_ name: String, version: Int?) -> String {
+        version.map { "\(name) · v\($0)" } ?? name
+    }
+
+    private static func versionSuffix(_ title: String) -> Range<String.Index>? {
+        title.range(of: " · v[0-9]+$", options: .regularExpression)
+    }
+
+    /// Il nome del mazzo senza il numero di versione.
+    public static func baseName(_ title: String) -> String {
+        versionSuffix(title).map { String(title[..<$0.lowerBound]) } ?? title
+    }
+
+    /// Il numero di versione scritto nel titolo.
+    public static func versionNumber(in title: String) -> Int? {
+        versionSuffix(title).flatMap { Int(title[$0].drop { !$0.isNumber }) }
+    }
+
     /// Cambia solo se cambia ciò che PSO riceve: nome e carte, senza Maybeboard, tag e note.
     public static func fingerprint(_ deck: Deck, catalog: CardCatalog) -> String {
         Decklist.hash(deck.name + "\n" + Decklist.export(deck, catalog: catalog))
@@ -174,14 +193,16 @@ public enum PSOSync {
         let taken = Set(library.compactMap { $0.pso?[account]?.deckID })
         let free = remote.filter { $0.isWritable && !taken.contains($0.id) }
         let name = CardCatalog.normalize(deck.name)
-        return free.filter { CardCatalog.normalize($0.title) == name }
-            + free.filter { CardCatalog.normalize($0.title) != name }
+        return free.filter { CardCatalog.normalize(baseName($0.title)) == name }
+            + free.filter { CardCatalog.normalize(baseName($0.title)) != name }
     }
 
     /// Ciò che si invia a PSO. Con `current` (il mazzo letto da PSO, per un aggiornamento) le carte che
     /// restano tengono la stampa scelta là; le copie in più vanno sulla prima stampa. La doc non prevede
     /// un campo per il foil in scrittura, quindi non si invia.
-    public static func body(for deck: Deck, current: PSODeck?, catalog: CardCatalog) throws -> PSODeckBody {
+    public static func body(
+        for deck: Deck, current: PSODeck?, version: Int? = nil, catalog: CardCatalog
+    ) throws -> PSODeckBody {
         if current != nil, current?.cards == nil { throw PSOError.missingCards }
         let entries = deck.entries.filter { $0.zone != .maybeboard }
         let unknown = entries.filter { catalog[$0.card] == nil }.map(\.card)
@@ -225,7 +246,7 @@ public enum PSOSync {
             if left > 0 { kept[0].quantity += left }
             cards += kept
         }
-        return PSODeckBody(title: deck.name, visibility: current == nil ? "private" : nil, cards: cards)
+        return PSODeckBody(title: title(deck.name, version: version), visibility: current == nil ? "private" : nil, cards: cards)
     }
 
     /// Porta in `deck` la versione di PSO: cambiano nome e carte, restano Maybeboard, tag e note.
@@ -236,7 +257,7 @@ public enum PSOSync {
         // Senza carte (la voce dell'elenco) il mazzo si svuoterebbe.
         guard let cards = remote.cards else { throw PSOError.missingCards }
         var result = deck
-        result.name = remote.title
+        result.name = baseName(remote.title)
         result.entries = []
         var unknown: [String] = []
         for item in cards where item.quantity > 0 {

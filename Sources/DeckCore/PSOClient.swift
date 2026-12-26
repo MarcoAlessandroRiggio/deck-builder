@@ -173,17 +173,20 @@ public enum PSOPush: Equatable, Sendable {
 
 extension PSOClient {
     /// Crea il mazzo sull'account, collegato o no.
-    public func upload(_ deck: Deck, to account: String, catalog: CardCatalog) async throws -> PSOLink {
-        let saved = try await create(PSOSync.body(for: deck, current: nil, catalog: catalog), for: account)
+    public func upload(
+        _ deck: Deck, to account: String, version: Int? = nil, catalog: CardCatalog
+    ) async throws -> PSOLink {
+        let body = try PSOSync.body(for: deck, current: nil, version: version, catalog: catalog)
+        let saved = try await create(body, for: account)
         return .synced(with: saved, deck: deck, catalog: catalog)
     }
 
     /// Porta su PSO il mazzo. Senza `overwrite` non sovrascrive ciò che là è cambiato.
     public func push(
-        _ deck: Deck, to account: String, overwrite: Bool = false, catalog: CardCatalog
+        _ deck: Deck, to account: String, overwrite: Bool = false, version: Int? = nil, catalog: CardCatalog
     ) async throws -> PSOPush {
         guard let link = deck.pso?[account] else {
-            return .done(try await upload(deck, to: account, catalog: catalog))
+            return .done(try await upload(deck, to: account, version: version, catalog: catalog))
         }
         let current: PSODeck
         do { current = try await self.deck(link.deckID, of: account) } catch PSOError.notFound { return .missing }
@@ -194,7 +197,7 @@ extension PSOClient {
                 : .needsChoice
         }
         do {
-            let body = try PSOSync.body(for: deck, current: current, catalog: catalog)
+            let body = try PSOSync.body(for: deck, current: current, version: version, catalog: catalog)
             let saved = try await replace(current.id, of: account, with: body, revision: current.revision)
             return .done(.synced(with: saved, deck: deck, catalog: catalog))
         } catch PSOError.conflict {

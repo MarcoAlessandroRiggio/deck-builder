@@ -73,6 +73,85 @@ CardTrader, CardNexus e Trolls of the Realm.
 
 ---
 
+## Versioni numerate, numero su PSO e replay per mazzo (Mac e iPhone)
+
+**Stato:** In corso (numeri e titolo su PSO fatti e provati; replay da fare). **Perché:** riconoscere le versioni con un numero, anche
+su PSO, e raccogliere i replay delle partite raggruppati per mazzo e versione. Il ripristino resta com'è.
+
+### Cosa dà PSO (documentazione riletta il 26/12/2026)
+
+- Non c'è un endpoint per le partite o i replay del giocatore collegato. «Full replays aren't available».
+- `GET /replays/top` e il file di esempio settimanale sono replay anonimi di altri.
+- Le regole vietano di leggere il sito in automatico per ciò che l'API lascia fuori.
+- Il mazzo ha `title` ma nessun campo descrizione: il numero può stare solo nel titolo.
+- `PUT /me/decks/{id}` è descritto come sostituzione delle carte; il nome si cambia con `PATCH`. Oggi l'app manda il
+  titolo nel `PUT` e la Lambda non inoltra `PATCH`: il titolo si aggiorna (provato).
+
+### 1. Numeri di versione
+
+- `DeckVersion.number` (opzionale, le versioni di oggi si numerano in ordine di creazione). Si mostra «v3», con il
+  nome accanto se c'è («v3 · Anti-aggro»).
+- Un numero non si riusa dopo un'eliminazione: il più alto usato per mazzo si conserva in locale e nei segnaposto
+  in tabella.
+- Due dispositivi scollegati possono dare lo stesso numero. Alla sincronizzazione lo tiene la versione già caricata
+  su PSO, altrimenti la più vecchia; l'altra prende il primo libero (funzione pura in `VersionSyncPlan`, con test).
+- Contenuto uguale a una versione esistente = stesso numero: ripristinare la v2 e caricarla dà di nuovo «v2».
+- Le app vecchie conservano `number` (`unknownFields`) e non lo mostrano.
+- Superata la decisione del 22/12/2026 «niente numeri progressivi».
+
+### 2. Numero nel titolo su PSO
+
+- *Carica*, *Aggiorna* e *Sovrascrivi PSO* assegnano (o ritrovano) la versione **prima** di inviare: titolo
+  `Nome · v3`.
+- Leggendo da PSO (*Porta qui*, import, confronto dei nomi, *Collega a…*) il suffisso ` · vN` si toglie: il nome del
+  mazzo nell'app non cambia mai per questo.
+
+### 3. Replay per mazzo
+
+- Si aggiungono a mano: si incolla il link del replay, si sceglie il mazzo. Nessuna richiesta a PSO; si accettano
+  solo link https di `playsorcery.online`.
+- La versione è proposta dalla data della partita (quale versione era su PSO allora, dai riferimenti salvati) e si
+  può cambiare.
+- Campi: link, data, mazzo, versione (id e numero), esito, chi ha iniziato, Avatar avversario, nota; solo link,
+  mazzo e data obbligatori.
+- Schermata *Partite* del mazzo: raggruppate per versione, con vittorie e sconfitte per versione e per Avatar
+  avversario; in *Strumenti* l'elenco di tutti i mazzi.
+- Salvati come le versioni, fuori da `Deck`: `deck-replays/<mazzo>/`, in tabella `sk = <mazzo>#r#<replay>` (le app di
+  oggi le ignorano). Eliminare una versione non elimina le sue partite, che restano sotto il suo numero.
+- In parallelo, chiedere a PSO un endpoint con le partite del giocatore collegato (la richiesta la manda il
+  proprietario sul loro Discord): con quello l'inserimento diventa automatico.
+
+### Decisioni (26/12/2026)
+
+- Per una partita propria PSO dà un link da copiare: i replay si aggiungono incollandolo.
+- Titolo su PSO `Nome · v3`.
+
+### Follow-up
+
+- I mazzi già «Aggiornati» su PSO prendono il numero solo al prossimo cambiamento.
+- Se la sincronizzazione rinumera una versione già caricata, lo stato resta «Aggiornato» con il titolo vecchio.
+
+### Passi
+
+- [x] 0a. Il titolo si aggiorna con il `PUT` (provato su PSO il 26/12/2026): nessun `PATCH`, nessun deploy.
+- [ ] 0b. Formato del link di un replay (host e percorso).
+- [x] 1. `DeckCore`: numero, assegnazione, numerazione delle vecchie, conflitti, ripristino; test.
+- [x] 2. Mac e iPhone: numero in *Versioni*, *Confronto* e sul mazzo.
+- [x] 3. PSO: numero calcolato prima dell'invio (la versione si salva a caricamento riuscito), suffisso nel
+  titolo e rimozione in lettura; test.
+- [ ] 4. `DeckCore`: partite (modello, controllo del link, versione proposta, statistiche, disco, sincronizzazione);
+  test.
+- [ ] 5. Schermate *Partite* su Mac e iPhone.
+- [ ] 6. Prova a mano, README, AGENTS, CHANGELOG.
+
+I passi 1–3 si possono rilasciare prima dei passi 4–5.
+
+### Domande aperte
+
+- I replay di un mazzo condiviso li vedono tutti, come le versioni? (Proposta: sì.)
+
+---
+
 ## Versioni del mazzo (Mac e iPhone)
 
 **Stato:** In attesa (manca la prova a mano). **Perché:** tenere le versioni di una lista (tornarci, confrontarle) e avere un punto a cui

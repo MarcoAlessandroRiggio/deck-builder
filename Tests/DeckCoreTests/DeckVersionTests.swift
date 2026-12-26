@@ -77,6 +77,29 @@ private func link(_ revision: String, at date: Date = day) -> DeckVersionLink {
     #expect(again?["futuro"] as? String == "sì")
 }
 
+private func version(_ number: Int?, age: TimeInterval, pso: Bool = false) -> DeckVersion {
+    var version = DeckVersion(deck: deck([("a", .atlas, 1)]), at: day.addingTimeInterval(age))
+    version.number = number
+    if pso { version.addLinks([link("1")]) }
+    return version
+}
+
+@Test func oldVersionsAreNumberedByAge() {
+    let newer = version(nil, age: 2), older = version(nil, age: 1)
+    let changed = [newer, older].numbering(after: 0)
+    #expect(changed.map(\.id) == [older.id, newer.id])
+    #expect(changed.map(\.number) == [1, 2])
+    #expect([version(1, age: 1), version(2, age: 2)].numbering(after: 2).isEmpty)
+}
+
+@Test func aDuplicatedNumberStaysWithTheVersionOnPSO() {
+    let older = version(2, age: 1), sent = version(2, age: 2, pso: true)
+    let changed = [older, sent].numbering(after: 5)
+    #expect(changed.map(\.id) == [older.id])
+    #expect(changed.map(\.number) == [6])
+    #expect(changed[0].title == "v6")
+}
+
 // MARK: Libreria e sincronizzazione
 
 /// Una tabella finta che conserva gli elementi così come arrivano.
@@ -187,4 +210,57 @@ private func folder() -> URL {
     #expect(friend.decks.isEmpty && friend.versions(of: mine.id).isEmpty)
     #expect(await table.live("USER#tu").isEmpty)
     #expect(await table.live("USER#io").count == 2)
+}
+
+@MainActor @Test func numbersAreNotReusedAndARestoredListKeepsItsOwn() throws {
+    let root = folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let library = DeckLibrary(folder: root)
+    let mine = deck([("a", .atlas, 1)])
+    library.insert(mine)
+    library.saveVersion(of: mine.id)
+    library.update(mine.id) { $0.adjust("a", in: .atlas, by: 1) }
+    library.saveVersion(of: mine.id)
+    #expect(library.versions(of: mine.id).map(\.number) == [2, 1])
+    library.restore(try #require(library.versions(of: mine.id).last))
+    let restored = try #require(library.deck(mine.id))
+    #expect(library.versionNumber(for: restored) == 1)
+    #expect(library.versions(of: mine.id).label(for: restored) == "v1")
+    #expect(!library.saveVersion(of: mine.id))
+
+    library.delete(try #require(library.versions(of: mine.id).first))
+    let reloaded = DeckLibrary(folder: root)
+    reloaded.update(mine.id) { $0.adjust("a", in: .atlas, by: 3) }
+    reloaded.saveVersion(of: mine.id)
+    #expect(reloaded.versions(of: mine.id).compactMap(\.number).sorted() == [1, 3])
+}
+
+@MainActor @Test func twoDevicesThatGaveTheSameNumberAgreeAfterSyncing() async throws {
+    let one = folder(), two = folder()
+    defer { for url in [one, two] { try? FileManager.default.removeItem(at: url) } }
+    let table = Table()
+    let mac = DeckLibrary(folder: one), phone = DeckLibrary(folder: two)
+    let mine = deck([("a", .atlas, 1)])
+    mac.insert(mine)
+    try await mac.sync(table: client(table), user: "io")
+    try await phone.sync(table: client(table), user: "io")
+    mac.saveVersion(of: mine.id, name: "Mac")
+    phone.update(mine.id) { $0.adjust("a", in: .atlas, by: 1) }
+    phone.saveVersion(of: mine.id, name: "Telefono")
+    try await mac.sync(table: client(table), user: "io")
+    try await phone.sync(table: client(table), user: "io")
+    try await mac.sync(table: client(table), user: "io")
+    #expect(mac.versions(of: mine.id) == phone.versions(of: mine.id))
+    #expect(mac.versions(of: mine.id).compactMap(\.number).sorted() == [1, 2])
+
+    // Il numero di una versione eliminata non torna, nemmeno su un dispositivo che non l'ha mai avuta.
+    mac.delete(try #require(mac.versions(of: mine.id).first { $0.number == 2 }))
+    try await mac.sync(table: client(table), user: "io")
+    let third = folder()
+    defer { try? FileManager.default.removeItem(at: third) }
+    let tablet = DeckLibrary(folder: third)
+    try await tablet.sync(table: client(table), user: "io")
+    tablet.update(mine.id) { $0.adjust("a", in: .atlas, by: 3) }
+    let shown = try #require(tablet.deck(mine.id))
+    #expect(tablet.versionNumber(for: shown) == 3)
 }
