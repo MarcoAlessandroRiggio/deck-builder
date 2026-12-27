@@ -9,6 +9,12 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## Non rilasciato
+
+### Tolto
+- *Partite* (Mac), l'importazione dei registri di PSO: tornerà quando servirà. Le partite già salvate non vengono
+  cancellate.
+
 ## 0.1.69 — 2026-12-27
 
 ### Cambiato

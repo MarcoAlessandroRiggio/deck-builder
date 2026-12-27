@@ -91,17 +91,18 @@ Scelte del proprietario (27/12/2026), dopo aver tolto la prima versione (commit 
 
 ## Partite dai registri di PSO (Mac)
 
-**Stato:** In attesa (fatte; manca la prova a mano). **Perché:** raccogliere le partite raggruppate per mazzo.
+**Stato:** In attesa (tolta dall'app il 27/12/2026, si reintrodurrà quando servirà). **Perché:** raccogliere le
+partite raggruppate per mazzo.
 
+- Il codice (lettura del registro, salvataggio, sincronizzazione, schermata *Partite*, test) è nel commit `f0622a3`.
+- Le partite già salvate restano dove sono (`deck-games/`, in tabella `sk = <mazzo>#r#<partita>`): l'app non le
+  legge e non le cancella.
 - PSO non dà via API le partite del giocatore e la pagina del replay richiede l'accesso: si importa il registro che
   la persona scarica o copia. L'app non legge il sito.
-- Il mazzo si sceglie a mano, senza riconoscimento automatico. Solo Mac.
-- [x] Lettura del registro, salvataggio, sincronizzazione, schermata *Partite*; test.
-- [ ] Prova a mano: apri e incolla, modifica, elimina, sincronizzazione.
 
 ### Domande aperte
 
-- Le partite di un mazzo condiviso le vedono tutti: va bene? (Fatto così.)
+- Le partite di un mazzo condiviso le vedono tutti: va bene? (Era fatto così.)
 - Conservare anche il registro intero? Proposta: sul Mac accanto alla partita, oppure S3.
 
 ---

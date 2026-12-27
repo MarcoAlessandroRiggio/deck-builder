@@ -11,10 +11,6 @@ public final class DeckLibrary {
     /// Mazzi con un file di versione illeggibile: le loro versioni non si sincronizzano.
     @ObservationIgnored private var unreadableVersions: Set<UUID> = []
     @ObservationIgnored public private(set) var versionDeletions: [String: Date] = [:]
-    /// Le partite importate dai registri di PSO.
-    public private(set) var games: [Game] = []
-    @ObservationIgnored private var unreadableGames: Set<UUID> = []
-    @ObservationIgnored public private(set) var gameDeletions: [String: Date] = [:]
     /// Mazzi il cui file non si legge: la sincronizzazione non deve sovrascriverli.
     public private(set) var unreadable: Set<UUID> = []
     @ObservationIgnored public private(set) var deletions: [UUID: Date] = [:]
@@ -26,7 +22,6 @@ public final class DeckLibrary {
     @ObservationIgnored private let folder: URL
     private var deletionsFile: URL { folder.appending(path: "deletions.json") }
     private var versionDeletionsFile: URL { folder.appending(path: "version-deletions.json") }
-    private var gameDeletionsFile: URL { folder.appending(path: "game-deletions.json") }
     private var ownerFile: URL { folder.appending(path: "sync-owner.txt") }
 
     public init(folder: URL) {
@@ -44,10 +39,6 @@ public final class DeckLibrary {
         (versions, unreadableVersions) = storage.loadVersions()
         if let data = try? Data(contentsOf: versionDeletionsFile) {
             versionDeletions = (try? JSONDecoder().decode([String: Date].self, from: data)) ?? [:]
-        }
-        (games, unreadableGames) = storage.loadGames()
-        if let data = try? Data(contentsOf: gameDeletionsFile) {
-            gameDeletions = (try? JSONDecoder().decode([String: Date].self, from: data)) ?? [:]
         }
     }
 
@@ -162,58 +153,6 @@ public final class DeckLibrary {
         }
     }
 
-    // MARK: Partite
-
-    /// Salva una partita nuova o modificata. Una registrazione già importata non si salva due volte.
-    @discardableResult
-    public func saveGame(_ game: Game, at date: Date = .now) -> Bool {
-        guard !games.contains(where: { $0.id != game.id && $0.isSameMatch(as: game) }) else { return false }
-        var game = game
-        game.updatedAt = date
-        // Cambiando mazzo cambia anche la chiave: quella di prima va segnata come eliminata.
-        if let old = games.first(where: { $0.id == game.id }), old.deckID != game.deckID {
-            delete(old)
-            game.id = UUID()
-        }
-        do { try write(game) } catch {
-            errorMessage = "Salvataggio non riuscito: \(error.localizedDescription)"
-            return false
-        }
-        didChange?()
-        return true
-    }
-
-    public func delete(_ game: Game) {
-        do {
-            try remove(game)
-            gameDeletions[RemoteGame.key(deck: game.deckID, game: game.id)] = .now
-            saveGameDeletions()
-            didChange?()
-        } catch {
-            errorMessage = "Impossibile eliminare la partita: \(error.localizedDescription)"
-        }
-    }
-
-    private func write(_ game: Game) throws {
-        try storage.save(game)
-        games.removeAll { $0.id == game.id }
-        games.append(game)
-    }
-
-    private func remove(_ game: Game) throws {
-        try storage.delete(game)
-        games.removeAll { $0.id == game.id }
-    }
-
-    private func saveGameDeletions() {
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try JSONEncoder().encode(gameDeletions).write(to: gameDeletionsFile, options: .atomic)
-        } catch {
-            errorMessage = "Salvataggio non riuscito: \(error.localizedDescription)"
-        }
-    }
-
     // MARK: Copie di riserva
 
     /// Versioni precedenti e mazzi eliminati, dalla più recente.
@@ -227,13 +166,6 @@ public final class DeckLibrary {
             version.id = UUID()
             version.deckID = deck.id
             store(version)
-        }
-        // Le partite passano a lui, se quello di prima non c'è più.
-        if self.deck(backup.deck.id) == nil {
-            for var game in games where game.deckID == backup.deck.id {
-                game.deckID = deck.id
-                saveGame(game)
-            }
         }
         return deck
     }
@@ -263,8 +195,6 @@ public final class DeckLibrary {
         saveDeletions()
         versionDeletions = [:]
         saveVersionDeletions()
-        gameDeletions = [:]
-        saveGameDeletions()
         setSyncOwner(user)
     }
 
@@ -293,15 +223,6 @@ public final class DeckLibrary {
         if !lateVersions.isEmpty {
             for key in lateVersions { versionDeletions[key] = now }
             saveVersionDeletions()
-        }
-        for var game in games where game.updatedAt > limit {
-            game.updatedAt = now
-            saveGame(game, at: now)
-        }
-        let lateGames = gameDeletions.filter { $0.value > limit }.keys
-        if !lateGames.isEmpty {
-            for key in lateGames { gameDeletions[key] = now }
-            saveGameDeletions()
         }
         return healed
     }
@@ -334,7 +255,6 @@ public final class DeckLibrary {
         for (id, date) in deleted where deletions[id] == date { deletions[id] = nil }
         saveDeletions()
         try await syncVersions(table: table, remote: mine.versions + common.versions, user: user)
-        try await syncGames(table: table, remote: mine.games + common.games, user: user)
         setSyncOwner(user)
     }
 
@@ -360,30 +280,6 @@ public final class DeckLibrary {
         for (key, date) in deleted where versionDeletions[key] == date { versionDeletions[key] = nil }
         saveVersionDeletions()
     }
-
-    private func syncGames(table: DeckTable, remote: [RemoteGame], user: String) async throws {
-        func dates() -> [UUID: Date] {
-            Dictionary(games.map { ($0.id, $0.updatedAt) }, uniquingKeysWith: { a, _ in a })
-        }
-        let snapshot = dates()
-        let deleted = gameDeletions
-        let plan = try GameSyncPlan(
-            local: games, decks: decks, deletions: deleted, remote: remote,
-            ignored: unreadable.union(unreadableGames), user: user)
-        for item in plan.uploads { try await table.put(item) }
-        // Quello che è cambiato o è stato eliminato qui nel frattempo resta com'è.
-        let now = dates()
-        for game in plan.downloads
-        where now[game.id] == snapshot[game.id]
-            && gameDeletions[RemoteGame.key(deck: game.deckID, game: game.id)] == nil
-        {
-            try write(game)
-        }
-        for game in plan.removals where now[game.id] == snapshot[game.id] { try remove(game) }
-        for (key, date) in deleted where gameDeletions[key] == date { gameDeletions[key] = nil }
-        saveGameDeletions()
-    }
-
 
     private func saveDeletions() {
         do {

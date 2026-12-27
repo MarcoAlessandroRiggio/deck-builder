@@ -79,8 +79,6 @@ Un aggiornamento si installa solo se è firmato dallo stesso team dell’app in 
 
 **Versioni** (Mac e iPhone): nel mazzo, *Versioni* (pulsante con l’orologio sul Mac, ⇧⌘S; menu *Altro* su iPhone). *Salva versione* fotografa Avatar, Spellbook, Atlas e Collection. Si confrontano due versioni, o una versione con la lista attuale, anche da *Confronto*; *Ripristina* rimette le carte di allora, dopo aver salvato quelle di adesso. Si sincronizzano come i mazzi.
 
-**Partite** (Mac): su PSO apri il replay, *Log Events* ▸ *Download .txt* (o *Copy log*); nell’app, *Partite* ▸ *Apri registro…* o *Incolla registro*, poi scegli il mazzo. Le partite sono raggruppate per mazzo, con il bilancio per Avatar avversario; nei mazzi condivisi le vedono tutti. L’app non legge il sito di PSO.
-
 Un'app a parte (`iPhone/`) per vedere e modificare i mazzi dal telefono: elenco per Avatar, una zona per volta (Spellbook, Atlas, Collection, Maybeboard) come elenco o immagini, ricerca e aggiunta carte, copie e tag (raggruppando per tag, il titolo ha il menu per rinominare o eliminare), note, condivisione, annulla (scuoti il telefono), copia della lista, “Recupera mazzo…” nelle Impostazioni. Usa gli stessi dati, le stesse regole e la stessa sincronizzazione dell'app Mac. Dal menu del mazzo apre la probabilità di soglia (come sul Mac). Non ha le altre analytics, import, mano di prova né caricamento su PSO.
 
 **Confronto** (sezione *Strumenti* in fondo alla lista dei mazzi, oppure il menu *Altro* di un mazzo ▸ *Confronta con…*): come sul Mac, le differenze zona per zona fra un tuo mazzo e un altro mazzo, una lista incollata o un link di Curiosa; la lista non si salva.

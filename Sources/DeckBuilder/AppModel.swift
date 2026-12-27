@@ -7,7 +7,6 @@ enum SidebarItem: Hashable {
     case deck(UUID)
     case analytics
     case compare
-    case games
 }
 
 enum ActiveSheet: String, Identifiable {
@@ -57,8 +56,6 @@ final class AppModel {
     @ObservationIgnored weak var windowUndo: UndoManager?
     /// Mazzo scelto nella sezione Analytics.
     var analyticsDeckID: UUID?
-    /// Il mazzo di cui la sezione Partite mostra le partite; nil per tutti.
-    var gamesDeckID: UUID?
     /// Scelte della sezione Confronto.
     var comparison = Comparison()
     /// Ultima carta passata sotto il mouse.
@@ -212,11 +209,6 @@ final class AppModel {
     /// Versioni precedenti e mazzi eliminati, dalla più recente.
     func backups() -> [DeckBackup] { library.backups() }
 
-    func showGames(of deck: UUID) {
-        gamesDeckID = deck
-        selection = .games
-    }
-
     /// Apre Confronto fra due liste del mazzo: nil è quella attuale.
     func compare(_ deck: UUID, from: UUID?, to: UUID?) {
         comparison.compareVersions(of: deck, from: from, to: to)
@@ -233,7 +225,7 @@ final class AppModel {
     /// Dopo un'eliminazione (anche arrivata da un altro dispositivo) la selezione passa a un mazzo che c'è.
     func fixSelection() {
         if case .deck(let id) = selection, deck(id) != nil { return }
-        if selection == .analytics || selection == .compare || selection == .games { return }
+        if selection == .analytics || selection == .compare { return }
         selection = decks.first.map { .deck($0.id) }
     }
 
