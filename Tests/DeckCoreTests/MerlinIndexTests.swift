@@ -98,3 +98,18 @@ private func deck(_ spells: [String: Int], sites: [String: Int] = ["sky": 30]) -
     #expect(MerlinIndex.sharePercent(0) == 5)
     #expect(MerlinIndex.sharePercent(130) == 100)
 }
+
+@Test func theSitesInPlayCanBeChosen() throws {
+    let list = deck(["zap": 30, "grunt": 30], sites: ["sky": 15, "lava": 15])
+    let few = try #require(MerlinIndex(deck: list, catalog: catalog, sites: 3))
+    let standard = try #require(MerlinIndex(deck: list, catalog: catalog))
+    let many = try #require(MerlinIndex(deck: list, catalog: catalog, sites: 8))
+    #expect(standard.sites == 5)
+    #expect(few.access < standard.access && standard.access < many.access)
+}
+
+@Test func theSitesInPlayStayInRange() {
+    #expect(MerlinIndex.sites(1) == 3)
+    #expect(MerlinIndex.sites(7) == 7)
+    #expect(MerlinIndex.sites(40) == 10)
+}

@@ -11,6 +11,11 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ## Non rilasciato
 
+## 0.1.71 — 2026-12-27
+
+### Cambiato
+- Indice di Merlino (Mac): anche il numero di siti in gioco si sceglie nel riquadro, da 3 a 10 (di serie 5).
+
 ## 0.1.70 — 2026-12-27
 
 ### Aggiunto

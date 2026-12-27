@@ -54,6 +54,8 @@ struct DeckStatsView: View {
     @Environment(AppModel.self) private var model
     /// La soglia scelta per l'indice di Merlino, in percentuale.
     @AppStorage("merlinSharePercent") private var merlinShare = MerlinIndex.defaultSharePercent
+    /// I siti in gioco con cui si calcola l'indice di Merlino.
+    @AppStorage("merlinSites") private var merlinSites = MerlinIndex.defaultSites
 
     var body: some View {
         let stats = DeckStats(deck: deck, catalog: model.catalog)
@@ -96,9 +98,10 @@ struct DeckStatsView: View {
             section("Probabilità di soglia") {
                 ThresholdOddsView(deck: deck, catalog: model.catalog)
             }
-            if let merlin = MerlinIndex(deck: deck, catalog: model.catalog, sharePercent: merlinShare) {
+            if let merlin = MerlinIndex(
+                deck: deck, catalog: model.catalog, sharePercent: merlinShare, sites: merlinSites) {
                 section("Indice di Merlino") {
-                    MerlinIndexView(index: merlin, share: $merlinShare)
+                    MerlinIndexView(index: merlin, share: $merlinShare, sites: $merlinSites)
                 }
             }
             if let courts = CourtIndex(deck: deck, catalog: model.catalog) {
@@ -249,14 +252,21 @@ private struct MerlinIndexView: View {
     let index: MerlinIndex
     /// La soglia delle magic per «Giocabile», in percentuale.
     @Binding var share: Int
+    /// I siti in gioco con cui si fanno i conti.
+    @Binding var sites: Int
 
     var body: some View {
         IndexCard(score: index.score, label: index.verdict.label, mark: mark(index.verdict), note: note) {
             MerlinIcon()
         } rows: {
             condition(
-                "Lanciare Merlin (\(MerlinIndex.referenceSites) siti in gioco)", value: index.access,
-                verdict: index.accessVerdict, good: MerlinIndex.goodAccess) {}
+                "Lanciare Merlin (\(index.sites) siti in gioco)", value: index.access,
+                verdict: index.accessVerdict, good: MerlinIndex.goodAccess) {
+                    Stepper("Siti in gioco", value: $sites, in: MerlinIndex.siteCounts)
+                        .labelsHidden()
+                        .controlSize(.mini)
+                        .help("Siti in gioco con cui si calcola l'indice")
+                }
             condition(
                 "La prossima magia è una magic lanciabile", value: index.share,
                 verdict: index.shareVerdict, good: index.goodShare) {
