@@ -102,6 +102,9 @@ struct DeckStatsView: View {
             section("Probabilità di soglia") {
                 ThresholdOddsView(deck: deck, catalog: model.catalog)
             }
+            if let merlin = MerlinIndex(deck: deck, catalog: model.catalog) {
+                section("Indice di Merlino") { MerlinIndexView(index: merlin) }
+            }
             section("Tipi nello Spellbook") {
                 ForEach(stats.typeCounts, id: \.type) { type, count in
                     LabeledContent(type, value: "\(count)")
@@ -117,6 +120,70 @@ struct DeckStatsView: View {
                 .padding(8)
         } label: {
             Text(title).font(.headline)
+        }
+    }
+}
+
+/// L'indice di Merlino: il voto e le due condizioni da cui viene. Il calcolo è in `MerlinIndex`.
+private struct MerlinIndexView: View {
+    let index: MerlinIndex
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            MerlinIcon().frame(height: 96)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("\(index.score)").font(.title.bold()).monospacedDigit()
+                    Text("su 100").foregroundStyle(.secondary)
+                    Spacer()
+                    Label(index.verdict.label, systemImage: symbol(index.verdict))
+                        .font(.headline)
+                        .foregroundStyle(color(index.verdict))
+                }
+                ProgressView(value: Double(index.score), total: 100).tint(color(index.verdict))
+                condition(
+                    "Lanciare Merlin (\(MerlinIndex.referenceSites) siti in gioco)", value: index.access,
+                    verdict: index.accessVerdict, good: MerlinIndex.goodAccess)
+                condition(
+                    "La prossima magia è una magic lanciabile", value: index.share,
+                    verdict: index.shareVerdict, good: MerlinIndex.goodShare)
+                Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var note: String {
+        "Magic nello Spellbook: \(index.magics) su \(index.spells)"
+            + (index.inDeck ? " (Merlin escluso). " : ". Merlin non è nel mazzo: la stima è per se lo aggiungi. ")
+            + "Vale la condizione più debole. Senza mulligan."
+    }
+
+    private func condition(
+        _ title: String, value: Double, verdict: MerlinIndex.Verdict, good: Double
+    ) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Image(systemName: symbol(verdict)).foregroundStyle(color(verdict))
+                .accessibilityLabel(verdict.label)
+            Text(title)
+            Spacer()
+            Text(value.formatted(.percent.precision(.fractionLength(0)))).monospacedDigit()
+            Text("(bene da \(good.formatted(.percent)))").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func symbol(_ verdict: MerlinIndex.Verdict) -> String {
+        switch verdict {
+        case .playable: "checkmark.circle.fill"
+        case .borderline: "exclamationmark.circle.fill"
+        case .unplayable: "xmark.circle.fill"
+        }
+    }
+
+    private func color(_ verdict: MerlinIndex.Verdict) -> Color {
+        switch verdict {
+        case .playable: .green
+        case .borderline: .orange
+        case .unplayable: .red
         }
     }
 }

@@ -9,6 +9,13 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## Non rilasciato
+
+### Aggiunto
+- *Indice di Merlino* in Analytics (Mac): un voto da 0 a 100 che dice se Merlin è *Giocabile*, *Al limite* o
+  *Sconsigliato* nel mazzo, anche se non c'è ancora. Guarda quanto è facile lanciarlo e quanto spesso la prossima
+  magia è una magic che si riesce a lanciare.
+
 ## 0.1.67 — 2026-12-27
 
 ### Aggiunto
