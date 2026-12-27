@@ -77,3 +77,24 @@ private func deck(_ spells: [String: Int], sites: [String: Int] = ["sky": 30]) -
     #expect(MerlinIndex(deck: deck([:]), catalog: catalog) == nil)
     #expect(MerlinIndex(deck: deck(["zap": 4]), catalog: CardCatalog(cards: [])) == nil)
 }
+
+@Test func theShareThresholdCanBeChosen() throws {
+    let list = deck(["zap": 15, "grunt": 45])
+    let easy = try #require(MerlinIndex(deck: list, catalog: catalog, sharePercent: 25))
+    #expect(easy.verdict == .playable)
+    #expect(easy.score == 100)
+    let hard = try #require(MerlinIndex(deck: list, catalog: catalog, sharePercent: 50))
+    #expect(hard.verdict == .borderline)
+    #expect(hard.score == 50)
+    // Sotto il 20% la soglia «al limite» segue quella scelta.
+    let low = try #require(MerlinIndex(deck: list, catalog: catalog, sharePercent: 10))
+    #expect(low.minimumShare == 0.1)
+}
+
+@Test func theShareThresholdMovesInStepsOfFive() {
+    #expect(MerlinIndex.sharePercent(35) == 35)
+    #expect(MerlinIndex.sharePercent(37) == 35)
+    #expect(MerlinIndex.sharePercent(38) == 40)
+    #expect(MerlinIndex.sharePercent(0) == 5)
+    #expect(MerlinIndex.sharePercent(130) == 100)
+}

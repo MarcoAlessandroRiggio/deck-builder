@@ -9,6 +9,11 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## 0.1.69 — 2026-12-27
+
+### Cambiato
+- Indice di Merlino (Mac): la soglia delle magic per *Giocabile* si sceglie nel riquadro, a passi di 5 (di serie 35%).
+
 ## 0.1.68 — 2026-12-27
 
 ### Aggiunto

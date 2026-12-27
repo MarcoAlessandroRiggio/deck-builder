@@ -52,6 +52,8 @@ struct AnalyticsView: View {
 struct DeckStatsView: View {
     let deck: Deck
     @Environment(AppModel.self) private var model
+    /// La soglia scelta per l'indice di Merlino, in percentuale.
+    @AppStorage("merlinSharePercent") private var merlinShare = MerlinIndex.defaultSharePercent
 
     var body: some View {
         let stats = DeckStats(deck: deck, catalog: model.catalog)
@@ -102,8 +104,13 @@ struct DeckStatsView: View {
             section("Probabilità di soglia") {
                 ThresholdOddsView(deck: deck, catalog: model.catalog)
             }
-            if let merlin = MerlinIndex(deck: deck, catalog: model.catalog) {
-                section("Indice di Merlino") { MerlinIndexView(index: merlin) }
+            if let merlin = MerlinIndex(deck: deck, catalog: model.catalog, sharePercent: merlinShare) {
+                section("Indice di Merlino") {
+                    MerlinIndexView(index: merlin)
+                    Stepper(
+                        "Soglia delle magic per «Giocabile»: \(MerlinIndex.sharePercent(merlinShare))%",
+                        value: $merlinShare, in: MerlinIndex.sharePercents, step: MerlinIndex.shareStep)
+                }
             }
             section("Tipi nello Spellbook") {
                 ForEach(stats.typeCounts, id: \.type) { type, count in
@@ -146,7 +153,7 @@ private struct MerlinIndexView: View {
                     verdict: index.accessVerdict, good: MerlinIndex.goodAccess)
                 condition(
                     "La prossima magia è una magic lanciabile", value: index.share,
-                    verdict: index.shareVerdict, good: MerlinIndex.goodShare)
+                    verdict: index.shareVerdict, good: index.goodShare)
                 Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }

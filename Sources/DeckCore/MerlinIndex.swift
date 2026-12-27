@@ -29,9 +29,23 @@ public struct MerlinIndex: Hashable, Sendable {
     /// Probabilità di poterlo lanciare: soglie per «giocabile» e «al limite».
     public static let goodAccess = 0.6
     public static let minimumAccess = 0.4
-    /// Quota dello Spellbook che è una magic lanciabile: soglie per «giocabile» e «al limite».
-    public static let goodShare = 0.35
-    public static let minimumShare = 0.2
+    /// Quota dello Spellbook che è una magic lanciabile. La soglia per «giocabile» la sceglie la persona, in
+    /// percentuale e a passi di `shareStep`; quella per «al limite» è il 20% (o la soglia scelta, se più bassa).
+    public static let defaultSharePercent = 35
+    public static let sharePercents = 5...100
+    public static let shareStep = 5
+    public static let minimumSharePercent = 20
+
+    /// `percent` riportato a un passo valido (un valore salvato potrebbe non esserlo).
+    public static func sharePercent(_ percent: Int) -> Int {
+        let range = sharePercents
+        let clamped = min(max(percent, range.lowerBound), range.upperBound)
+        return (clamped + shareStep / 2) / shareStep * shareStep
+    }
+
+    /// Le soglie usate da questo indice.
+    public let goodShare: Double
+    public let minimumShare: Double
 
     /// Probabilità di avere soglia e mana per Merlin con `referenceSites` siti in gioco.
     public let access: Double
@@ -45,13 +59,13 @@ public struct MerlinIndex: Hashable, Sendable {
 
     /// Da 0 a 100: 100 quando entrambe le condizioni sono da «giocabile». Vale la più debole delle due.
     public var score: Int {
-        let ratio = min(1, access / Self.goodAccess, share / Self.goodShare)
+        let ratio = min(1, access / Self.goodAccess, share / goodShare)
         return Int((ratio * 100 + 1e-9).rounded(.down))
     }
 
     public var verdict: Verdict { min(accessVerdict, shareVerdict) }
     public var accessVerdict: Verdict { Self.verdict(access, good: Self.goodAccess, minimum: Self.minimumAccess) }
-    public var shareVerdict: Verdict { Self.verdict(share, good: Self.goodShare, minimum: Self.minimumShare) }
+    public var shareVerdict: Verdict { Self.verdict(share, good: goodShare, minimum: minimumShare) }
 
     private static func verdict(_ value: Double, good: Double, minimum: Double) -> Verdict {
         if value >= good - 1e-9 { return .playable }
@@ -59,7 +73,7 @@ public struct MerlinIndex: Hashable, Sendable {
     }
 
     /// nil se Merlin non è nel catalogo o lo Spellbook non ha altre carte.
-    public init?(deck: Deck, catalog: CardCatalog) {
+    public init?(deck: Deck, catalog: CardCatalog, sharePercent: Int = defaultSharePercent) {
         guard let merlin = catalog[Self.slug] else { return nil }
         let spellbook = deck.entries.filter { $0.zone == .spellbook }
         let others = spellbook.filter { $0.card != Self.slug }
@@ -91,5 +105,8 @@ public struct MerlinIndex: Hashable, Sendable {
         self.magics = magics
         self.spells = spells
         inDeck = others.count < spellbook.count
+        let good = Self.sharePercent(sharePercent)
+        goodShare = Double(good) / 100
+        minimumShare = Double(min(good, Self.minimumSharePercent)) / 100
     }
 }
