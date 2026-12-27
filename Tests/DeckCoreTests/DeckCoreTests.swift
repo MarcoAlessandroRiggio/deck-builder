@@ -322,3 +322,20 @@ func realCatalogDecodesAndNamesRoundTrip() throws {
     #expect(groups.map(\.title) == ["Avatar", "Artifact", "Magic", "Atlas"])
     #expect(groups.map(\.count) == [1, 1, 1, 2])
 }
+
+@Test func manaCurveIsSplitByType() {
+    let catalog = CardCatalog(cards: [
+        card("Bestia", cost: 2), card("Fulmine", type: "Magic", cost: 2), card("Gigante", cost: 9),
+    ])
+    var deck = Deck(name: "Prova")
+    deck.entries = [
+        DeckEntry(card: "bestia", zone: .spellbook, count: 3),
+        DeckEntry(card: "fulmine", zone: .spellbook, count: 2),
+        DeckEntry(card: "gigante", zone: .spellbook, count: 1),
+        DeckEntry(card: "bestia", zone: .collection, count: 1),
+    ]
+    #expect(DeckStats(deck: deck, catalog: catalog).curveSlices == [
+        .init(cost: 2, type: "Magic", count: 2), .init(cost: 2, type: "Minion", count: 3),
+        .init(cost: 7, type: "Minion", count: 1),
+    ])
+}

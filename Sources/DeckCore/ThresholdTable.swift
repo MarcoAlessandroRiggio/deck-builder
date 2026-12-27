@@ -23,6 +23,15 @@ public struct ThresholdTable: Sendable {
 
     public static let maxSites = 10
 
+    /// Sotto questa probabilità un valore della tabella è un punto debole.
+    public static let weakBelow = 0.75
+
+    /// Quanto far risaltare un valore, da 0 (non è debole) a 1. Lo zero esatto non conta: con quei siti la soglia
+    /// non si può avere affatto, e non è un difetto del mazzo.
+    public static func weakness(_ value: Double) -> Double {
+        value > 0 && value < weakBelow ? (weakBelow - value) / weakBelow : 0
+    }
+
     /// I numeri di siti in gioco delle colonne: da 1 al più piccolo fra `maxSites` e i siti dell'Atlas.
     public let sites: [Int]
     public let rows: [Row]

@@ -471,3 +471,12 @@ private func covers(_ chosen: [Int], _ sites: [TestSite], _ r: ThresholdRequirem
     #expect(ThresholdOdds.modelSummary(textSites: ["Mirror Realm", "Valley of Delight"])
         .hasSuffix("Contati dal testo in questo mazzo: Mirror Realm, Valley of Delight."))
 }
+
+@Test func tableHighlightsOnlyWeakValues() {
+    #expect(ThresholdTable.weakness(0) == 0)
+    #expect(ThresholdTable.weakness(0.75) == 0)
+    #expect(ThresholdTable.weakness(0.99) == 0)
+    let low = ThresholdTable.weakness(0.2)
+    let lessLow = ThresholdTable.weakness(0.6)
+    #expect(low > lessLow && lessLow > 0)
+}

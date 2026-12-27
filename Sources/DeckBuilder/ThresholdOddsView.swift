@@ -10,6 +10,8 @@ struct ThresholdOddsView: View {
     @State private var requirement = ThresholdRequirement()
     @State private var sites = 3
     @State private var mulligan = 0
+    /// Il calcolatore parte chiuso: di solito basta la tabella.
+    @State private var showsCalculator = false
     /// La tabella si calcola fuori dal thread principale: con il mulligan può volerci un attimo.
     @State private var table: ThresholdTable?
 
@@ -24,12 +26,6 @@ struct ThresholdOddsView: View {
         let result = VStack(alignment: .leading, spacing: 8) {
             Stepper("Siti in gioco: \(inPlay)", value: $sites, in: ThresholdOdds.siteRange(for: profile))
                 .monospacedDigit()
-            Picker("Mulligan", selection: $mulligan) {
-                ForEach(0...ThresholdOdds.maxMulligan, id: \.self) { Text(ThresholdOdds.mulliganLabel($0)).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .fixedSize()
-            .help("Siti della mano iniziale cambiati al più al mulligan: solo quelli che non servono")
             Text(odds.formatted(.percent.precision(.fractionLength(1))))
                 .font(.system(size: 34, weight: .semibold).monospacedDigit())
                 .accessibilityLabel("Probabilità \(odds.formatted(.percent.precision(.fractionLength(1))))")
@@ -40,51 +36,74 @@ struct ThresholdOddsView: View {
         }
 
         return VStack(alignment: .leading, spacing: 12) {
-            Text(ThresholdOdds.modelSummary(textSites: textSites.map(\.name)))
-                .font(.callout).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            // Con poco spazio (per esempio due colonne nel Confronto) il risultato va sotto il requisito.
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 32) {
-                    requirementEditor
-                    result
-                }
-                VStack(alignment: .leading, spacing: 16) {
-                    requirementEditor
-                    result
-                }
+            Button {
+                showsCalculator.toggle()
+            } label: {
+                Label("Calcolatore e grafico", systemImage: showsCalculator ? "chevron.down" : "chevron.right")
+                    .font(.body.weight(.semibold))
+                    .contentShape(.rect)
             }
+            .buttonStyle(.plain)
+            .accessibilityValue(showsCalculator ? "Aperto" : "Chiuso")
 
-            if let range = ThresholdOdds.chartRange(for: profile) {
-                let values = ThresholdOdds.probabilities(
-                    of: requirement, sites: Array(range), in: profile, mulligan: mulligan)
-                Chart(Array(zip(range, values)), id: \.0) { count, value in
-                    BarMark(x: .value("Siti in gioco", "\(count)"), y: .value("Probabilità", value))
-                        .foregroundStyle(count == inPlay ? Color.accentColor : Color.accentColor.opacity(0.45))
-                }
-                .chartYScale(domain: 0...1)
-                .chartYAxis {
-                    AxisMarks(values: [0, 0.25, 0.5, 0.75, 1]) { value in
-                        AxisGridLine()
-                        AxisValueLabel { Text((value.as(Double.self) ?? 0).formatted(.percent)) }
+            if showsCalculator {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(ThresholdOdds.modelSummary(textSites: textSites.map(\.name)))
+                        .font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    ElementTableView(stats: DeckStats(deck: deck, catalog: catalog))
+                    Divider()
+
+                    // Con poco spazio (per esempio due colonne nel Confronto) il risultato va sotto il requisito.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .top, spacing: 32) {
+                            requirementEditor
+                            result
+                        }
+                        VStack(alignment: .leading, spacing: 16) {
+                            requirementEditor
+                            result
+                        }
+                    }
+
+                    if let range = ThresholdOdds.chartRange(for: profile) {
+                        let values = ThresholdOdds.probabilities(
+                            of: requirement, sites: Array(range), in: profile, mulligan: mulligan)
+                        Chart(Array(zip(range, values)), id: \.0) { count, value in
+                            BarMark(x: .value("Siti in gioco", "\(count)"), y: .value("Probabilità", value))
+                                .foregroundStyle(count == inPlay ? Color.accentColor : Color.accentColor.opacity(0.45))
+                        }
+                        .chartYScale(domain: 0...1)
+                        .chartYAxis {
+                            AxisMarks(values: [0, 0.25, 0.5, 0.75, 1]) { value in
+                                AxisGridLine()
+                                AxisValueLabel { Text((value.as(Double.self) ?? 0).formatted(.percent)) }
+                            }
+                        }
+                        .chartXAxisLabel("Siti in gioco")
+                        .frame(height: 160)
+                    } else {
+                        Text("L'Atlas è vuoto.").foregroundStyle(.secondary)
                     }
                 }
-                .chartXAxisLabel("Siti in gioco")
-                .frame(height: 160)
-            } else {
-                Text("L'Atlas è vuoto.").foregroundStyle(.secondary)
             }
 
-            Divider()
+            Picker("Mulligan", selection: $mulligan) {
+                ForEach(0...ThresholdOdds.maxMulligan, id: \.self) { Text(ThresholdOdds.mulliganLabel($0)).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+            .help("Siti della mano iniziale cambiati al più al mulligan: solo quelli che non servono")
+
             if let table, table.mulligan == mulligan {
                 // Occupa la larghezza della pagina; scorre di lato solo quando è stretta (Confronto), e lì ha una
                 // larghezza fissa: a quella ideale i titoli delle righe spingerebbero fuori le percentuali.
                 ViewThatFits(in: .horizontal) {
-                    ThresholdTableView(table: table) { requirement = $0 }
+                    ThresholdTableView(table: table) { choose($0) }
                         .frame(minWidth: ThresholdTableView.minWidth, idealWidth: ThresholdTableView.minWidth)
                     ScrollView(.horizontal) {
-                        ThresholdTableView(table: table) { requirement = $0 }
+                        ThresholdTableView(table: table) { choose($0) }
                             .frame(width: ThresholdTableView.minWidth)
                             // Senza, dentro lo scorrimento la griglia resta vuota.
                             .fixedSize(horizontal: false, vertical: true)
@@ -115,6 +134,12 @@ struct ThresholdOddsView: View {
             "\(count == 0 ? "Senza mulligan" : ThresholdOdds.mulliganLabel(count)) "
                 + value.formatted(.percent.precision(.fractionLength(1)))
         }.joined(separator: " · ")
+    }
+
+    /// Una soglia scelta dalla tabella va nel calcolatore, che si apre per mostrarla.
+    private func choose(_ chosen: ThresholdRequirement) {
+        requirement = chosen
+        showsCalculator = true
     }
 
     private var requirementEditor: some View {
@@ -157,8 +182,8 @@ struct ThresholdOddsView: View {
     }
 }
 
-/// Tabella a colori: una colonna per numero di siti in gioco, una riga per soglia. Più alta la probabilità,
-/// più intenso il colore. Un clic su una riga porta la soglia nel calcolatore.
+/// Tabella a colori: una colonna per numero di siti in gioco, una riga per soglia. Risaltano in arancio i punti
+/// deboli (`ThresholdTable.weakness`); il resto resta tenue. Un clic su una riga porta la soglia nel calcolatore.
 struct ThresholdTableView: View {
     let table: ThresholdTable
     let choose: (ThresholdRequirement) -> Void
@@ -249,12 +274,18 @@ struct ThresholdTableView: View {
     private func cell(_ value: Double?) -> some View {
         Text(value.map(Self.percent) ?? "—")
             .font(.callout.weight(value == nil ? .regular : .medium).monospacedDigit())
-            .foregroundStyle(value == nil ? .secondary : .primary)
+            .foregroundStyle((value ?? 0) == 0 ? .secondary : .primary)
             .frame(width: 50)
             .frame(maxHeight: .infinity)
             // Senza, la cella chiede tutta l'altezza possibile e con i separatori la griglia non la disegna.
             .gridCellUnsizedAxes(.vertical)
-            .background(value.map { Color.accentColor.opacity(0.06 + 0.6 * $0) } ?? .clear)
+            .background(Self.tint(value))
+    }
+
+    private static func tint(_ value: Double?) -> Color {
+        guard let value, value > 0 else { return .clear }
+        let weakness = ThresholdTable.weakness(value)
+        return weakness > 0 ? Color.orange.opacity(0.12 + 0.4 * weakness) : Color.accentColor.opacity(0.14)
     }
 
     static func percent(_ value: Double) -> String {

@@ -11,14 +11,24 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ## Non rilasciato
 
+## 0.1.70 — 2026-12-27
+
+### Aggiunto
+- *Indice delle corti* in Analytics (Mac): un voto da 0 a 100 su quanto il mazzo regge Court of Equity e Mobbed
+  Court, con il numero di Unique ed Elite dello Spellbook e il disegno del tribunale accanto.
+
+### Cambiato
+- Indice di Merlino (Mac): la soglia delle magic per *Giocabile* si sceglie nel riquadro, accanto alla percentuale, a
+  passi di 5 (di serie 35%).
+- Analytics (Mac): la curva di mana è divisa per tipo di magia, e i tipi nello Spellbook stanno sotto il grafico, su una riga che
+  fa anche da legenda, con colori diversi da quelli dei giudizi.
+- Analytics (Mac): i riquadri hanno i titoli allineati e i due indici lo stesso schema; nella tabella delle soglie risaltano in arancio i valori sotto il 75%.
+- Probabilità di soglia (Mac): calcolatore e grafico, con la tabella degli elementi, partono chiusi; restano in vista la scelta del mulligan e la
+  tabella.
+
 ### Tolto
 - *Partite* (Mac), l'importazione dei registri di PSO: tornerà quando servirà. Le partite già salvate non vengono
   cancellate.
-
-## 0.1.69 — 2026-12-27
-
-### Cambiato
-- Indice di Merlino (Mac): la soglia delle magic per *Giocabile* si sceglie nel riquadro, a passi di 5 (di serie 35%).
 
 ## 0.1.68 — 2026-12-27
 

@@ -4,6 +4,8 @@ public struct DeckStats: Sendable {
     /// Costo (7 = 7 o più) -> carte nello Spellbook.
     public var manaCurve: [Int: Int] = [:]
     public var types: [String: Int] = [:]
+    /// Costo (come in `manaCurve`) -> tipo -> carte nello Spellbook.
+    public var curveByType: [Int: [String: Int]] = [:]
     /// Carte dello Spellbook che richiedono l'elemento.
     public var elementCards: [Element: Int] = [:]
     /// Soglia più alta richiesta nello Spellbook.
@@ -15,6 +17,26 @@ public struct DeckStats: Sendable {
     /// I tipi dello Spellbook in ordine alfabetico, con le copie.
     public var typeCounts: [(type: String, count: Int)] {
         types.sorted { $0.key < $1.key }.map { (type: $0.key, count: $0.value) }
+    }
+
+    /// Un pezzo di barra della curva di mana: le carte di un tipo a un costo.
+    public struct CurveSlice: Hashable, Sendable {
+        public var cost: Int
+        public var type: String
+        public var count: Int
+
+        public init(cost: Int, type: String, count: Int) {
+            self.cost = cost
+            self.type = type
+            self.count = count
+        }
+    }
+
+    /// La curva divisa per tipo, per costo e poi per tipo in ordine alfabetico.
+    public var curveSlices: [CurveSlice] {
+        curveByType.sorted { $0.key < $1.key }.flatMap { cost, types in
+            types.sorted { $0.key < $1.key }.map { CurveSlice(cost: cost, type: $0.key, count: $0.value) }
+        }
     }
 
     public init(deck: Deck, catalog: CardCatalog) {
@@ -31,6 +53,7 @@ public struct DeckStats: Sendable {
             types[card.engine.type, default: 0] += entry.count
             if let cost = card.cost {
                 manaCurve[min(cost, 7), default: 0] += entry.count
+                curveByType[min(cost, 7), default: [:]][card.engine.type, default: 0] += entry.count
                 costSum += cost * entry.count
                 costCount += entry.count
             }
