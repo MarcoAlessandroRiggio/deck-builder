@@ -9,21 +9,14 @@ struct CompareView: View {
     @State private var download: Task<Void, Never>?
     @State private var failure: String?
 
-    /// Con `versionID` si parte dal confronto con quella versione del mazzo.
-    init(deckID: UUID?, versionID: UUID? = nil) {
-        var comparison = Comparison(deckID: deckID)
-        if let versionID {
-            comparison.source = .version
-            comparison.versionID = versionID
-        }
-        _comparison = State(initialValue: comparison)
+    init(deckID: UUID?) {
+        _comparison = State(initialValue: Comparison(deckID: deckID))
     }
 
     var body: some View {
         let decks = model.library.decks
         let others = comparison.candidates(among: decks)
-        let versions = comparison.deckID.map { model.library.versions(of: $0) } ?? []
-        let diff = comparison.diff(among: decks, versions: versions, catalog: model.catalog)
+        let diff = comparison.diff(among: decks, catalog: model.catalog)
 
         List {
             Section("Il mio mazzo") {
@@ -33,7 +26,6 @@ struct CompareView: View {
                 Picker("Con", selection: $comparison.source) {
                     Text("Un mio mazzo").tag(Comparison.Source.deck)
                     Text("Lista o link").tag(Comparison.Source.text)
-                    Text("Versione").tag(Comparison.Source.version)
                 }
                 .pickerStyle(.segmented)
                 switch comparison.source {
@@ -45,15 +37,6 @@ struct CompareView: View {
                     }
                 case .text:
                     pasteField
-                case .version:
-                    if versions.isEmpty {
-                        Text("Questo mazzo non ha versioni salvate.").foregroundStyle(.secondary)
-                    } else {
-                        Picker("Versione", selection: $comparison.versionID) {
-                            Text("Scegli una versione…").tag(UUID?.none)
-                            ForEach(versions) { Text($0.title).tag(UUID?.some($0.id)) }
-                        }
-                    }
                 }
             }
             if let diff {

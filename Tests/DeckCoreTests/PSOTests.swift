@@ -192,11 +192,7 @@ private func linked(_ deck: Deck, revision: String = "1") -> Deck {
     #expect(taken.map(\.id) == ["b"])
 }
 
-@Test func theVersionNumberGoesInTheTitleOnly() {
-    #expect(PSOSync.title("Fuoco", version: 3) == "Fuoco · v3")
-    #expect(PSOSync.title("Fuoco", version: nil) == "Fuoco")
+@Test func theOldVersionSuffixIsDroppedFromPSOTitles() {
     #expect(PSOSync.baseName("Fuoco · v12") == "Fuoco")
-    #expect(PSOSync.versionNumber(in: "Fuoco · v12") == 12)
     #expect(PSOSync.baseName("Fuoco v2") == "Fuoco v2")
-    #expect(PSOSync.versionNumber(in: "Fuoco v2") == nil)
 }

@@ -9,16 +9,17 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
-## 0.1.65 — 2026-12-26
+## 0.1.66 — 2026-12-27
+
+La 0.1.65 non è stata pubblicata (la CI non ha trovato un runner).
 
 ### Aggiunto
-- Le versioni sono numerate (v1, v2…), anche quelle già salvate; il mazzo mostra il numero della lista attuale o
-  *Modifiche non salvate* (Mac e iPhone).
-- Su Play Sorcery Online il titolo del mazzo porta il numero di versione, `Nome · v3`, al prossimo *Carica* o
-  *Aggiorna* (Mac).
+- *Partite* (Mac): si importa il registro che PSO lascia scaricare da un replay (*Log Events* ▸ *Download .txt* o
+  *Copy log*), si sceglie il mazzo e si vedono vinte e perse per mazzo e per Avatar avversario. Il link del replay
+  si può aggiungere a mano.
 
-### Cambiato
-- *Salva versione* non crea doppioni di una lista già salvata, anche se non è l'ultima (Mac e iPhone).
+### Tolto
+- Le versioni del mazzo (Mac e iPhone): torneranno rifatte. Le versioni già salvate non vengono cancellate.
 
 ## 0.1.64 — 2026-12-23
 

@@ -12,14 +12,13 @@ struct CompareView: View {
         let comparison = model.comparison
         let deck = comparison.mine(among: model.decks)
         let others = comparison.candidates(among: model.decks)
-        let versions = comparison.deckID.map { model.library.versions(of: $0) } ?? []
-        let diff = comparison.diff(among: model.decks, versions: versions, catalog: model.catalog)
-        let other = comparison.other(among: model.decks, versions: versions, catalog: model.catalog)
+        let diff = comparison.diff(among: model.decks, catalog: model.catalog)
+        let other = comparison.other(among: model.decks, catalog: model.catalog)
 
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 24) {
                 mine
-                theirs(others, versions)
+                theirs(others)
             }
             .padding(20)
             Divider()
@@ -68,14 +67,13 @@ struct CompareView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func theirs(_ others: [Deck], _ versions: [DeckVersion]) -> some View {
+    private func theirs(_ others: [Deck]) -> some View {
         @Bindable var model = model
         return VStack(alignment: .leading, spacing: 8) {
             Text("L’altra lista").font(.headline)
             Picker("Con", selection: $model.comparison.source) {
                 Text("Un mio mazzo").tag(Comparison.Source.deck)
                 Text("Una lista o un link").tag(Comparison.Source.text)
-                Text("Una versione").tag(Comparison.Source.version)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -88,16 +86,6 @@ struct CompareView: View {
                 }
             case .text:
                 pasteField
-            case .version:
-                if versions.isEmpty {
-                    Text("Questo mazzo non ha versioni salvate.").foregroundStyle(.secondary)
-                } else {
-                    Picker("Versione", selection: $model.comparison.versionID) {
-                        Text("Scegli una versione…").tag(UUID?.none)
-                        ForEach(versions) { Text($0.title).tag(UUID?.some($0.id)) }
-                    }
-                    .labelsHidden()
-                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

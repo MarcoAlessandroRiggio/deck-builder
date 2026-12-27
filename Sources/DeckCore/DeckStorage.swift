@@ -74,46 +74,44 @@ public struct DeckStorage: Sendable {
         }
     }
 
-    // MARK: Versioni
+    // MARK: Partite
 
-    /// Accanto alla cartella dei mazzi, non dentro: `load` legge tutti i `.json` di quella.
-    public var versionFolder: URL { folder.deletingLastPathComponent().appending(path: "deck-versions") }
+    public var gameFolder: URL { folder.deletingLastPathComponent().appending(path: "deck-games") }
 
-    private func versionURL(_ version: DeckVersion) -> URL {
-        versionFolder.appending(path: version.deckID.uuidString).appending(path: "\(version.id.uuidString).json")
+    private func gameURL(_ game: Game) -> URL {
+        gameFolder.appending(path: game.deckID.uuidString).appending(path: "\(game.id.uuidString).json")
     }
 
-    /// Tutte le versioni leggibili, per mazzo. I mazzi con un file illeggibile sono in `unreadable`: la
-    /// sincronizzazione non li tocca.
-    public func loadVersions() -> (versions: [UUID: [DeckVersion]], unreadable: Set<UUID>) {
-        var versions: [UUID: [DeckVersion]] = [:]
+    /// Le partite leggibili; i mazzi con un file illeggibile sono in `unreadable`.
+    public func loadGames() -> (games: [Game], unreadable: Set<UUID>) {
+        var games: [Game] = []
         var unreadable: Set<UUID> = []
-        for folder in files(in: versionFolder) {
+        for folder in files(in: gameFolder) {
             guard let deckID = UUID(uuidString: folder.lastPathComponent) else { continue }
             for file in files(in: folder) where file.pathExtension == "json" {
-                if let value = try? JSONDecoder().decode(DeckVersion.self, from: Data(contentsOf: file)),
+                if let value = try? JSONDecoder().decode(Game.self, from: Data(contentsOf: file)),
                     value.deckID == deckID
                 {
-                    versions[deckID, default: []].append(value)
+                    games.append(value)
                 } else {
                     unreadable.insert(deckID)
                 }
             }
         }
-        return (versions.mapValues(\.newestFirst), unreadable)
+        return (games, unreadable)
     }
 
-    public func save(_ version: DeckVersion) throws {
-        let url = versionURL(version)
+    public func save(_ game: Game) throws {
+        let url = gameURL(game)
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(version).write(to: url, options: .atomic)
+        try encoder.encode(game).write(to: url, options: .atomic)
     }
 
-    public func delete(_ version: DeckVersion) throws {
-        try FileManager.default.removeItem(at: versionURL(version))
+    public func delete(_ game: Game) throws {
+        try FileManager.default.removeItem(at: gameURL(game))
     }
 
     // MARK: Copie di riserva

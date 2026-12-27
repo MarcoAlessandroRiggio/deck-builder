@@ -39,9 +39,6 @@ public struct PSODeck: Decodable, Hashable, Sendable, Identifiable {
     public var visibility: String?
     public var url: URL?
     public var cards: [PSOCard]?
-    /// Date di PSO, come testo così come arrivano: il formato non è documentato.
-    public var createdAt: String?
-    public var updatedAt: String?
 
     /// Si possono modificare solo i Constructed.
     public var isWritable: Bool { kind == "constructed" && editable != false }
@@ -142,23 +139,9 @@ public enum PSOStatus: Equatable, Sendable {
 public enum PSOSync {
     public static let maxCards = 200
 
-    /// Il titolo su PSO: il nome del mazzo con il numero della versione (PSO non ha un campo descrizione).
-    public static func title(_ name: String, version: Int?) -> String {
-        version.map { "\(name) · v\($0)" } ?? name
-    }
-
-    private static func versionSuffix(_ title: String) -> Range<String.Index>? {
-        title.range(of: " · v[0-9]+$", options: .regularExpression)
-    }
-
-    /// Il nome del mazzo senza il numero di versione.
+    /// Il nome del mazzo senza il « · vN » scritto nel titolo dalla 0.1.65: così *Porta qui* non rinomina il mazzo.
     public static func baseName(_ title: String) -> String {
-        versionSuffix(title).map { String(title[..<$0.lowerBound]) } ?? title
-    }
-
-    /// Il numero di versione scritto nel titolo.
-    public static func versionNumber(in title: String) -> Int? {
-        versionSuffix(title).flatMap { Int(title[$0].drop { !$0.isNumber }) }
+        title.range(of: " · v[0-9]+$", options: .regularExpression).map { String(title[..<$0.lowerBound]) } ?? title
     }
 
     /// Cambia solo se cambia ciò che PSO riceve: nome e carte, senza Maybeboard, tag e note.
@@ -200,9 +183,7 @@ public enum PSOSync {
     /// Ciò che si invia a PSO. Con `current` (il mazzo letto da PSO, per un aggiornamento) le carte che
     /// restano tengono la stampa scelta là; le copie in più vanno sulla prima stampa. La doc non prevede
     /// un campo per il foil in scrittura, quindi non si invia.
-    public static func body(
-        for deck: Deck, current: PSODeck?, version: Int? = nil, catalog: CardCatalog
-    ) throws -> PSODeckBody {
+    public static func body(for deck: Deck, current: PSODeck?, catalog: CardCatalog) throws -> PSODeckBody {
         if current != nil, current?.cards == nil { throw PSOError.missingCards }
         let entries = deck.entries.filter { $0.zone != .maybeboard }
         let unknown = entries.filter { catalog[$0.card] == nil }.map(\.card)
@@ -246,7 +227,7 @@ public enum PSOSync {
             if left > 0 { kept[0].quantity += left }
             cards += kept
         }
-        return PSODeckBody(title: title(deck.name, version: version), visibility: current == nil ? "private" : nil, cards: cards)
+        return PSODeckBody(title: deck.name, visibility: current == nil ? "private" : nil, cards: cards)
     }
 
     /// Porta in `deck` la versione di PSO: cambiano nome e carte, restano Maybeboard, tag e note.
