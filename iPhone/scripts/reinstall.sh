@@ -6,6 +6,10 @@
 # il telefono non è raggiungibile (spento, bloccato, fuori rete) riprova alla prossima esecuzione e, con la firma
 # ormai vicina alla scadenza, manda una notifica.
 #
+# Capita che il telefono risponda in rete ma Xcode lo dia «unavailable»: i suoi servizi sul Mac (CoreDeviceService e
+# remotepairingd) sono rimasti bloccati. In quel caso lo script li chiude (ripartono da soli) e riprova una volta.
+# Non lo fa mentre è in corso un'altra compilazione con xcodebuild.
+#
 # Quando qualcosa non va (telefono non trovato vicino alla scadenza, compilazione o installazione non riuscite)
 # arriva una notifica con il pulsante «Riprova», che rilancia lo script con FORCE=1. Le notifiche vengono dalla
 # piccola app notifier/ (compilata qui la prima volta); al primo avviso vanno autorizzate in Impostazioni di Sistema
@@ -96,7 +100,7 @@ log "sorgenti: ramo $(git -C "$ROOT" branch --show-current 2>/dev/null), commit 
 JSON="$STATE/devices.json"
 rm -f "$JSON"
 xcrun devicectl list devices --json-output "$JSON" >/dev/null 2>&1
-UDID=$(python3 - "$JSON" "${DEVICE_ID:-}" <<'PY'
+FOUND=$(python3 - "$JSON" "${DEVICE_ID:-}" <<'PY'
 import json, sys
 try:
     devices = json.load(open(sys.argv[1]))["result"]["devices"]
@@ -109,54 +113,90 @@ for d in devices:
     if conn.get("pairingState") != "paired": continue
     if props.get("developerModeStatus") not in (None, "enabled"): continue
     if want and want not in (hw.get("udid"), props.get("name"), d.get("identifier")): continue
-    print(hw.get("udid", d.get("identifier")))
+    print(hw.get("udid", d.get("identifier")), props.get("name", ""), sep="\t")
     break
 PY
 )
 rm -f "$JSON"
+IFS=$'\t' read -r UDID NAME <<< "$FOUND"
+# Il nome sulla rete (mDNS): «iPhone di Anna» risponde a iPhone-di-Anna.local.
+HOST="$(printf '%s' "$NAME" | tr ' ' '-' | tr -cd '[:alnum:]-').local"
 
-# Il telefono deve rispondere (acceso, sbloccato o in carica, sulla stessa rete): altrimenti non si compila nemmeno.
-if [ -n "$UDID" ] && ! xcrun devicectl device info details --device "$UDID" --timeout 25 >/dev/null 2>&1; then
-    UDID=""
+# Compila e installa. Restituisce 0 se è andata, 1 se qualcosa è rotto (già notificato), 2 se il telefono non si
+# raggiunge.
+attempt() {
+    local details
+    [ -n "$UDID" ] || return 2
+    # Il telefono deve rispondere (acceso, sbloccato o in carica, sulla stessa rete): altrimenti non si compila nemmeno.
+    # «devicectl» esce con 0 anche quando lo dà per «unavailable»: si guarda anche cosa scrive.
+    details=$(xcrun devicectl device info details --device "$UDID" --timeout 25 2>/dev/null) || return 2
+    case "$details" in *"Device State: unavailable"*) return 2 ;; esac
+
+    log "installazione su $UDID (ultima: $AGE_DAYS giorni fa)"
+    cd "$ROOT/iPhone" || return 1
+    if ! xcodebuild -project DeckBuilderPhone.xcodeproj -scheme DeckBuilderPhone -destination "id=$UDID" \
+        -destination-timeout 20 -derivedDataPath "$STATE/build" -allowProvisioningUpdates build \
+        > "$STATE/build.log" 2>&1; then
+        # Se xcodebuild non vede il telefono non è la compilazione a essere rotta: è il telefono a non rispondere.
+        grep -q -E "Timed out waiting for all destinations|Browsing on the local area network|Unable to find a destination matching" "$STATE/build.log" \
+            && return 2
+        log "compilazione non riuscita: $(grep -m3 'error:' "$STATE/build.log" | tr '\n' ' ')"
+        notify_daily build "Compilazione dell'app per iPhone non riuscita (dettagli in ~/Library/Logs/DeckBuilderPhone). Premi Riprova per ritentare."
+        return 1
+    fi
+
+    APP="$STATE/build/Build/Products/Debug-iphoneos/DeckBuilderPhone.app"
+    if xcrun devicectl device install app --device "$UDID" "$APP" > "$STATE/install.log" 2>&1; then
+        # La firma vale 7 giorni da quando è nato il profilo, non dall'installazione: Xcode può riusare un profilo di giorni
+        # prima. Si segna quindi la data del profilo, da cui dipendono i tentativi successivi e gli avvisi.
+        CREATED=$(profile_date "$APP" CreationDate)
+        echo "${CREATED:-$NOW}" > "$STATE/last-install"
+        EXPIRES=$(profile_date "$APP" ExpirationDate)
+        UNTIL="${EXPIRES:+, valida fino al $(date -r "$EXPIRES" '+%d/%m alle %H:%M')}"
+        log "installata$UNTIL"
+        # Dopo un «Riprova» si conferma che è andata a buon fine.
+        [ "${FORCE:-0}" = 1 ] && notify "App installata sull'iPhone$UNTIL." --info
+        return 0
+    fi
+    # Il collegamento caduto a metà vale come telefono non raggiungibile.
+    grep -q -E "kAMDRemoteConnectError|not currently reachable|CoreDeviceError error (1011|3002)" "$STATE/install.log" \
+        && return 2
+    log "installazione non riuscita: $(grep -m2 -i 'error\|unable\|could not' "$STATE/install.log" | tr '\n' ' ')"
+    notify_daily install "Installazione sull'iPhone non riuscita: sbloccalo e tienilo vicino al Mac, poi premi Riprova."
+    return 1
+}
+
+# Sblocca i servizi di Xcode per i dispositivi, solo se il telefono in rete c'è. Restituisce 1 se non si è fatto.
+restart_services() {
+    [ -n "$UDID" ] && ping -c 2 -t 5 "$HOST" >/dev/null 2>&1 || return 1
+    if pgrep -x xcodebuild >/dev/null 2>&1; then
+        log "l'iPhone risponde in rete ma Xcode non lo raggiunge: non riavvio i servizi, c'è una compilazione in corso"
+        return 1
+    fi
+    log "l'iPhone risponde in rete ma Xcode non lo raggiunge: riavvio CoreDeviceService e remotepairingd"
+    pkill -u "$(id -u)" -x CoreDeviceService
+    pkill -u "$(id -u)" -x remotepairingd
+    sleep "${SERVICES_WAIT:-15}"
+}
+
+attempt
+RESULT=$?
+if [ "$RESULT" = 2 ] && restart_services; then
+    attempt
+    RESULT=$?
+    # Subito dopo il riavvio il primo collegamento può cadere: un ultimo tentativo.
+    if [ "$RESULT" = 2 ]; then
+        sleep "${SERVICES_WAIT:-15}"
+        attempt
+        RESULT=$?
+    fi
 fi
 
-if [ -z "$UDID" ]; then
+if [ "$RESULT" = 2 ]; then
     log "telefono non raggiungibile (ultima installazione: $AGE_DAYS giorni fa)"
     if [ "${FORCE:-0}" = 1 ] || { [ "$LAST" -gt 0 ] && [ "$AGE_DAYS" -ge "$WARN_AGE_DAYS" ]; }; then
         notify_daily unreachable "La firma sta per scadere e l'iPhone non si trova: sbloccalo sulla stessa rete Wi-Fi del Mac (o collegalo), poi premi Riprova."
     fi
     exit 0
 fi
-
-log "installazione su $UDID (ultima: $AGE_DAYS giorni fa)"
-
-cd "$ROOT/iPhone" || exit 1
-if ! xcodebuild -project DeckBuilderPhone.xcodeproj -scheme DeckBuilderPhone -destination "id=$UDID" \
-    -destination-timeout 20 -derivedDataPath "$STATE/build" -allowProvisioningUpdates build > "$STATE/build.log" 2>&1; then
-    # Se xcodebuild non vede il telefono non è la compilazione a essere rotta: è il telefono a non rispondere.
-    if grep -q -E "Timed out waiting for all destinations|Browsing on the local area network|Unable to find a destination matching" "$STATE/build.log"; then
-        log "telefono non raggiungibile (ultima installazione: $AGE_DAYS giorni fa)"
-        notify_daily unreachable "L'iPhone non si trova: sbloccalo sulla stessa rete Wi-Fi del Mac (o collegalo), poi premi Riprova."
-        exit 0
-    fi
-    log "compilazione non riuscita: $(grep -m3 'error:' "$STATE/build.log" | tr '\n' ' ')"
-    notify_daily build "Compilazione dell'app per iPhone non riuscita (dettagli in ~/Library/Logs/DeckBuilderPhone). Premi Riprova per ritentare."
-    exit 1
-fi
-
-APP="$STATE/build/Build/Products/Debug-iphoneos/DeckBuilderPhone.app"
-if xcrun devicectl device install app --device "$UDID" "$APP" > "$STATE/install.log" 2>&1; then
-    # La firma vale 7 giorni da quando è nato il profilo, non dall'installazione: Xcode può riusare un profilo di giorni
-    # prima. Si segna quindi la data del profilo, da cui dipendono i tentativi successivi e gli avvisi.
-    CREATED=$(profile_date "$APP" CreationDate)
-    echo "${CREATED:-$NOW}" > "$STATE/last-install"
-    EXPIRES=$(profile_date "$APP" ExpirationDate)
-    UNTIL="${EXPIRES:+, valida fino al $(date -r "$EXPIRES" '+%d/%m alle %H:%M')}"
-    log "installata$UNTIL"
-    # Dopo un «Riprova» si conferma che è andata a buon fine.
-    [ "${FORCE:-0}" = 1 ] && notify "App installata sull'iPhone$UNTIL." --info
-else
-    log "installazione non riuscita: $(grep -m2 -i 'error\|unable\|could not' "$STATE/install.log" | tr '\n' ' ')"
-    notify_daily install "Installazione sull'iPhone non riuscita: sbloccalo e tienilo vicino al Mac, poi premi Riprova."
-    exit 1
-fi
+exit "$RESULT"
