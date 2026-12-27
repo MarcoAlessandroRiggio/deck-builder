@@ -9,7 +9,15 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
-## Non rilasciato
+## 0.1.67 — 2026-12-27
+
+### Aggiunto
+- Versioni del mazzo, rifatte (Mac e iPhone): *Salva versione* quando vuoi, confronto fra due versioni o con la lista
+  attuale, ripristino. Senza numeri, nomi e note; si sincronizzano. Quelle salvate prima ricompaiono.
+
+### Corretto
+- Rinnovo dell'app per iPhone: se il telefono risponde in rete ma Xcode lo dà non disponibile, lo script riavvia i
+  servizi di Xcode sul Mac e riprova (iPhone).
 
 ### Corretto
 - Rinnovo dell'app per iPhone: i 7 giorni si contano dalla creazione del profilo di firma e non dall'installazione. Prima,

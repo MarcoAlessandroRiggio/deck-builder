@@ -13,10 +13,18 @@ struct CompareView: View {
         _comparison = State(initialValue: Comparison(deckID: deckID))
     }
 
+    /// Parte dal confronto fra due liste del mazzo: nil è quella attuale.
+    init(deckID: UUID, from: UUID?, to: UUID?) {
+        var comparison = Comparison()
+        comparison.compareVersions(of: deckID, from: from, to: to)
+        _comparison = State(initialValue: comparison)
+    }
+
     var body: some View {
         let decks = model.library.decks
         let others = comparison.candidates(among: decks)
-        let diff = comparison.diff(among: decks, catalog: model.catalog)
+        let versions = comparison.deckID.map { model.library.versions(of: $0) } ?? []
+        let diff = comparison.diff(among: decks, versions: versions, catalog: model.catalog)
 
         List {
             Section("Il mio mazzo") {
@@ -26,6 +34,7 @@ struct CompareView: View {
                 Picker("Con", selection: $comparison.source) {
                     Text("Un mio mazzo").tag(Comparison.Source.deck)
                     Text("Lista o link").tag(Comparison.Source.text)
+                    Text("Versioni").tag(Comparison.Source.version)
                 }
                 .pickerStyle(.segmented)
                 switch comparison.source {
@@ -37,13 +46,20 @@ struct CompareView: View {
                     }
                 case .text:
                     pasteField
+                case .version:
+                    if versions.isEmpty {
+                        Text("Questo mazzo non ha versioni salvate.").foregroundStyle(.secondary)
+                    } else {
+                        versionPicker("Da", $comparison.fromVersionID, versions)
+                        versionPicker("A", $comparison.toVersionID, versions)
+                    }
                 }
             }
             if let diff {
                 Section {
                     Text(diff.isIdentical
                         ? "Le due liste sono uguali."
-                        : "Nell'altra lista: \(diff.added) in più, \(diff.removed) in meno.")
+                        : "Nella seconda lista: \(diff.added) in più, \(diff.removed) in meno.")
                         .font(.headline)
                     Toggle("Mostra le carte uguali", isOn: $comparison.showEqual)
                 }
@@ -78,7 +94,7 @@ struct CompareView: View {
     @ViewBuilder
     private func cards(_ diff: DeckDiff) -> some View {
         ForEach(diff.visibleSections(includingEqual: comparison.showEqual)) { section in
-            Section("\(section.zone.label) · qui \(section.mine), altra \(section.theirs)") {
+            Section("\(section.zone.label) · \(section.mine) → \(section.theirs)") {
                 ForEach(section.rows) { row in
                     HStack {
                         Text(row.name)
@@ -95,6 +111,17 @@ struct CompareView: View {
             }
         }
         Section { Text("Il Maybeboard non si confronta.").font(.footnote).foregroundStyle(.secondary) }
+    }
+
+    private func versionPicker(_ title: String, _ selection: Binding<UUID?>, _ versions: [DeckVersion]) -> some View {
+        // Una versione che non c'è più vale come la lista attuale.
+        let chosen = Binding(
+            get: { versions.contains { $0.id == selection.wrappedValue } ? selection.wrappedValue : nil },
+            set: { selection.wrappedValue = $0 })
+        return Picker(title, selection: chosen) {
+            Text("Lista attuale").tag(UUID?.none)
+            ForEach(versions) { Text($0.title).tag(UUID?.some($0.id)) }
+        }
     }
 
     private func deckPicker(_ selection: Binding<UUID?>, decks: [Deck]) -> some View {

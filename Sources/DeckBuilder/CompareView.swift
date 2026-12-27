@@ -10,15 +10,17 @@ struct CompareView: View {
 
     var body: some View {
         let comparison = model.comparison
-        let deck = comparison.mine(among: model.decks)
+        let mine = comparison.mine(among: model.decks)
         let others = comparison.candidates(among: model.decks)
-        let diff = comparison.diff(among: model.decks, catalog: model.catalog)
-        let other = comparison.other(among: model.decks, catalog: model.catalog)
+        let versions = comparison.deckID.map { model.library.versions(of: $0) } ?? []
+        let diff = comparison.diff(among: model.decks, versions: versions, catalog: model.catalog)
+        let deck = comparison.base(among: model.decks, versions: versions)
+        let other = comparison.other(among: model.decks, versions: versions, catalog: model.catalog)
 
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 24) {
-                mine
-                theirs(others)
+                myDeck
+                theirs(others, versions)
             }
             .padding(20)
             Divider()
@@ -41,7 +43,7 @@ struct CompareView: View {
                 .inspectorColumnWidth(min: 230, ideal: 280, max: 380)
         }
         .navigationTitle("Confronto")
-        .navigationSubtitle(deck?.name ?? "")
+        .navigationSubtitle(mine?.name ?? "")
         .toolbar {
             Button("Anteprima carta", systemImage: "sidebar.trailing") { showInspector.toggle() }
                 .help("Mostra o nascondi l’anteprima della carta")
@@ -58,7 +60,7 @@ struct CompareView: View {
         .onDisappear { download?.cancel() }
     }
 
-    private var mine: some View {
+    private var myDeck: some View {
         @Bindable var model = model
         return VStack(alignment: .leading, spacing: 8) {
             Text("Il mio mazzo").font(.headline)
@@ -67,13 +69,14 @@ struct CompareView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func theirs(_ others: [Deck]) -> some View {
+    private func theirs(_ others: [Deck], _ versions: [DeckVersion]) -> some View {
         @Bindable var model = model
         return VStack(alignment: .leading, spacing: 8) {
             Text("L’altra lista").font(.headline)
             Picker("Con", selection: $model.comparison.source) {
                 Text("Un mio mazzo").tag(Comparison.Source.deck)
                 Text("Una lista o un link").tag(Comparison.Source.text)
+                Text("Due versioni").tag(Comparison.Source.version)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -86,9 +89,27 @@ struct CompareView: View {
                 }
             case .text:
                 pasteField
+            case .version:
+                if versions.isEmpty {
+                    Text("Questo mazzo non ha versioni salvate.").foregroundStyle(.secondary)
+                } else {
+                    versionPicker("Da", $model.comparison.fromVersionID, versions)
+                    versionPicker("A", $model.comparison.toVersionID, versions)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func versionPicker(_ title: String, _ selection: Binding<UUID?>, _ versions: [DeckVersion]) -> some View {
+        // Una versione che non c'è più vale come la lista attuale.
+        let chosen = Binding(
+            get: { versions.contains { $0.id == selection.wrappedValue } ? selection.wrappedValue : nil },
+            set: { selection.wrappedValue = $0 })
+        return Picker(title, selection: chosen) {
+            Text("Lista attuale").tag(UUID?.none)
+            ForEach(versions) { Text($0.title).tag(UUID?.some($0.id)) }
+        }
     }
 
     private func deckPicker(_ selection: Binding<UUID?>, decks: [Deck]) -> some View {
@@ -157,7 +178,7 @@ struct CompareView: View {
             if model.comparison.page == .cards {
                 Text(diff.isIdentical
                     ? "Le due liste sono uguali."
-                    : "Nell’altra lista: \(diff.added) in più, \(diff.removed) in meno.")
+                    : "Nella seconda lista: \(diff.added) in più, \(diff.removed) in meno.")
                     .font(.headline)
             }
             Spacer()
@@ -185,7 +206,9 @@ struct CompareView: View {
                                 .onHover { if $0 { model.hoverSlug = row.card } }
                         }
                     } header: {
-                        columns(Text(section.zone.label), "Qui", "Altra", delta: nil)
+                        columns(
+                            Text(section.zone.label), model.comparison.source == .version ? "Da" : "Qui",
+                            model.comparison.source == .version ? "A" : "Altra", delta: nil)
                     }
                 }
             }
@@ -198,8 +221,8 @@ struct CompareView: View {
     private func analytics(_ deck: Deck, _ other: Deck) -> some View {
         ScrollView {
             HStack(alignment: .top, spacing: 24) {
-                analyticsColumn("Il mio mazzo", deck)
-                analyticsColumn("L’altra lista", other)
+                analyticsColumn(model.comparison.source == .version ? "Da" : "Il mio mazzo", deck)
+                analyticsColumn(model.comparison.source == .version ? "A" : "L’altra lista", other)
             }
             .padding(20)
         }

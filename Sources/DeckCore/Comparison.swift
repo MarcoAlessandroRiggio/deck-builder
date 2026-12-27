@@ -2,7 +2,7 @@ import Foundation
 
 /// Le scelte della schermata Confronto (Mac e iPhone) e la decisione su quale sia «l'altra lista».
 public struct Comparison: Sendable {
-    public enum Source: Sendable { case deck, text }
+    public enum Source: Sendable { case deck, text, version }
     public enum Page: Sendable { case cards, analytics }
 
     /// Il mazzo di partenza.
@@ -10,6 +10,9 @@ public struct Comparison: Sendable {
     public var source = Source.deck
     /// L'altro mazzo, con `source == .deck`.
     public var otherID: UUID?
+    /// Con `source == .version` si confrontano due liste del mazzo di partenza: nil è quella attuale.
+    public var fromVersionID: UUID?
+    public var toVersionID: UUID?
     /// Lista incollata o link di Curiosa, con `source == .text`.
     public var text = ""
     public var showEqual = false
@@ -44,19 +47,46 @@ public struct Comparison: Sendable {
         source == .text ? list(catalog: catalog)?.unknown ?? [] : []
     }
 
+    /// Apre il confronto fra due liste dello stesso mazzo.
+    public mutating func compareVersions(of deck: UUID, from: UUID?, to: UUID?) {
+        deckID = deck
+        source = .version
+        fromVersionID = from
+        toVersionID = to
+    }
+
+    private func version(_ id: UUID?, among versions: [DeckVersion]) -> DeckVersion? {
+        versions.first { $0.id == id && $0.deckID == deckID }
+    }
+
+    /// La lista di partenza: il mazzo o, confrontando le versioni, quella scelta.
+    public func base(among decks: [Deck], versions: [DeckVersion] = []) -> Deck? {
+        guard let mine = mine(among: decks) else { return nil }
+        guard source == .version, let version = version(fromVersionID, among: versions) else { return mine }
+        return version.asDeck(named: version.title)
+    }
+
     /// La lista con cui confrontare; nil finché non c'è nulla di utile.
-    public func other(among decks: [Deck], catalog: CardCatalog) -> Deck? {
+    public func other(among decks: [Deck], versions: [DeckVersion] = [], catalog: CardCatalog) -> Deck? {
         switch source {
         case .deck:
             return candidates(among: decks).first { $0.id == otherID }
         case .text:
             let deck = list(catalog: catalog)?.deck
             return deck?.entries.isEmpty == false ? deck : nil
+        case .version:
+            // Una versione che non c'è più vale come la lista attuale; due volte la stessa non dice nulla.
+            let from = version(fromVersionID, among: versions)
+            let to = version(toVersionID, among: versions)
+            guard from?.id != to?.id else { return nil }
+            return to.map { $0.asDeck(named: $0.title) } ?? mine(among: decks)
         }
     }
 
-    public func diff(among decks: [Deck], catalog: CardCatalog) -> DeckDiff? {
-        guard let mine = mine(among: decks), let other = other(among: decks, catalog: catalog) else { return nil }
-        return DeckDiff(mine, other, catalog: catalog)
+    public func diff(among decks: [Deck], versions: [DeckVersion] = [], catalog: CardCatalog) -> DeckDiff? {
+        guard let base = base(among: decks, versions: versions),
+            let other = other(among: decks, versions: versions, catalog: catalog)
+        else { return nil }
+        return DeckDiff(base, other, catalog: catalog)
     }
 }

@@ -122,6 +122,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `ThresholdTable.swift` | tabella delle probabilità per 1–10 siti (con il mulligan scelto): tutte le soglie insieme, carte al loro costo (media pesata per copie), una riga per soglia dello Spellbook. Usata da Mac e iPhone, che la calcolano fuori dal thread principale |
 | `LifeCounter.swift` | contatore di vita e mana dell'iPhone, slegato dai mazzi: `PlayerCounter` (vita fra 0 e 20, massimo 20, con Death's Door bloccato, storico con unione dei tocchi vicini, annulla, mana corrente e totale contati a mano: il corrente può superare il totale e `resetMana` lo riporta al totale) e `LifeCounter` (due giocatori, annulla di partita, storico unico in ordine di tempo, nuova partita, stato salvato). Lo storico della vita è a tempo: `adjustLife` lascia la variazione «in corso» (`pending`) e `settle` la scrive quando la vita sta ferma per `settleDelay` (o subito con `force`, per aprire lo storico); i turni (`startRound`) restano nel modello per le partite salvate ma l'app non ha più il pulsante |
 | `Prices.swift`, `TrollsOfTheRealm.swift`, `Cardmarket.swift`, `CardTrader.swift` | prezzi delle carte (usati dall'iPhone): `PriceQuote`, ordine per stampa (`PriceGroup`), edizione e finitura da mostrare (`EditionChoice`), cache su disco di 6 ore (`PriceCache`, `PriceResult.load`); la fonte Trolls of the Realm abbina le inserzioni al nome esatto della carta (`marks`: sigle di set e rarità da ignorare); Cardmarket legge il catalogo e il listino pubblici del gioco 25, li tiene un giorno e abbina le espansioni ai set con la tabella `expansions` (una nuova va aggiunta); CardTrader chiede alla Lambda `CardTraderBroker` di `deck-builder-infra` (indirizzo in `CardTraderConfig.standard`), che inoltra all'API ufficiale; espansioni e schede restano una settimana |
+| `DeckVersion.swift`, `VersionSync.swift` | versioni salvate a mano: fotografia di Avatar, Spellbook, Atlas e Collection, senza numeri, nomi né note; fuori da `Deck` (`deck-versions/<mazzo>/`, in tabella `sk = <mazzo>#v#<versione>`); ripristino e piano di sincronizzazione. I campi delle versioni di prima restano in `unknownFields` |
 | `Game.swift`, `GameSync.swift` | partite importate dal registro di PSO (`GameLog`, testo di *Download .txt*): il mazzo lo sceglie la persona, **senza riconoscimento automatico**; raggruppamento e bilanci; stanno fuori da `Deck` (`deck-games/<mazzo>/`, in tabella `sk = <mazzo>#r#<partita>`). I registri veri contengono nomi di persone: mai nel repository |
 | `ZoneHeights.swift`, `ViewLogic.swift` | altezze e colonne (`ColumnFlow.split`/`[DeckGroup].flowed`: le sezioni dell'elenco riempiono la prima colonna e quella che non ci sta si spezza nella seconda; `ZoneHeights.stack` divide lo spazio fra due riquadri); decisioni delle schermate: `CollapsedGroups`, `TagDestination`, `Selection`, `Names`, `PublishStatus`, `SyncPlan.downloadsToApply/removalsToApply`, `Deck.searchAdjust`, `gallerySections` |
 
@@ -132,7 +133,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 annullamento, sincronizzazione).
 `DeckBuilderApp` (ingresso e menu), `ContentView` (barra laterale), `DeckEditorView`, `AnalyticsView`, `InspectorPane` (anteprima), `CardViews`, `ElementIcon`, `FlowLayout` (componenti), `DeckListPane` (elenco a tre colonne), `DeckGalleryView`
 (immagini), `AddCardsPane` (ricerca e, a destra, `DeckSidePane`: l'aggiunta di carte avviene dentro la finestra del mazzo, non in un foglio), `Sheets` (import, pubblicazione, mano di prova, impostazioni), `CloudSync`
-(sincronizzazione e Portachiavi), `GamesView` (partite importate), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone), `FolderDrop` (rilascio sulle cartelle),
+(sincronizzazione e Portachiavi), `GamesView` (partite importate), `VersionsView` (versioni del mazzo), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone), `FolderDrop` (rilascio sulle cartelle),
 `ThresholdOddsView` (probabilità di soglia, dentro Analytics), `CompareView` (sezione Confronto), `PSOViews` (account, caricamento e import PSO).
 
 ## App per iPhone (`iPhone/`)
@@ -140,6 +141,7 @@ annullamento, sincronizzazione).
 Progetto Xcode (`DeckBuilderPhone.xcodeproj`, scritto a mano, con cartella sincronizzata `App/`: i file Swift nuovi
 vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCore`). Solo iPhone, iOS 18.
 - `PricesView`: ricerca di una carta e suoi prezzi (dalla lista dei mazzi, *Strumenti*).
+- `VersionsView`: versioni del mazzo (menu *Altro*; con `PHONE_VERSIONS=1`, `=save` ne salva prima una).
 - `CompareView`: confronto fra liste (dalla lista dei mazzi, *Strumenti*, e dal menu *Altro* del mazzo).
 - `CounterView`: contatore di vita per due giocatori e di mana per «Io» soltanto, «Io» in basso e «Te» in alto (schermo intero dalla lista
   dei mazzi), usabile da una persona sola, senza pulsante dei turni, con lo storico unico in un foglio (una `.task` chiude le variazioni ferme); l'opzione `keepScreenOn` (pulsante nella
@@ -157,7 +159,8 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
   `lifeCounter`). Con `simctl`: prefisso `SIMCTL_CHILD_`.
 - Rinnovo della firma gratuita (7 giorni): `iPhone/scripts/reinstall.sh` (compila e installa con `devicectl`, solo se
   la firma installata ha più di `MAX_AGE_DAYS` giorni, contati dalla creazione del profilo: `last-install` tiene quella data,
-  perché Xcode può riusare un profilo vecchio) e `install-agent.sh` (agente `launchd` ogni 6 ore). Stato in
+  perché Xcode può riusare un profilo vecchio). Se il telefono risponde al ping ma Xcode lo dà `unavailable`, lo script
+  chiude `CoreDeviceService` e `remotepairingd` (non con un `xcodebuild` in corso) e riprova e `install-agent.sh` (agente `launchd` ogni 6 ore). Stato in
   `~/Library/Application Support/DeckBuilderPhone`, log in `~/Library/Logs/DeckBuilderPhone`. Le notifiche con il pulsante
   «Riprova» le manda `iPhone/scripts/notifier` (app AppKit con `UserNotifications`, compilata da `reinstall.sh` in
   `Notifier.app` nella cartella di stato; `osascript` non può avere pulsanti). Non toccare l'agente
@@ -274,7 +277,7 @@ Tabella DynamoDB definita nel repository `deck-builder-infra` (CDK). Partizioni 
   ultimo. Accedendo come un altro utente su un'installazione con mazzi (`SyncOwner.decision`) l'app chiede conferma:
   senza, i mazzi di una persona finirebbero nello spazio di un'altra. Confermando, `adoptOwner` azzera anche le
   eliminazioni in sospeso.
-- **Versioni (tolte, da rifare)**: in tabella restano elementi `sk = <mazzo>#v#<versione>` e sui dispositivi `deck-versions/`, `version-*.json`. L'app li ignora: non cancellarli.
+- **Versioni**: elementi a parte; vince la modifica più recente, la partizione segue il mazzo, `version-deletions.json` tiene le eliminazioni in sospeso. Eliminare un mazzo non elimina le versioni.
 - **Campi sconosciuti**: `Deck.unknownFields` conserva i campi di primo livello scritti da una versione più recente
   (`JSONValue`) e li riscrive, così un'app non aggiornata non li perde. Non vale per i campi dentro `DeckEntry`.
 - **Portachiavi**: la sessione si aggiorna con `SecItemUpdate` (aggiunge solo se manca), mai «cancella e aggiungi».

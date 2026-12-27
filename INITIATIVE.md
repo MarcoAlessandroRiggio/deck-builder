@@ -75,14 +75,17 @@ CardTrader, CardNexus e Trolls of the Realm.
 
 ## Versioni del mazzo (Mac e iPhone)
 
-**Stato:** Da fare (rifare). **Perché:** riconoscere e ripristinare le liste, anche su PSO. La prima versione
-(0.1.64) è stata tolta il 27/12/2026 su richiesta del proprietario.
+**Stato:** In attesa (pubblicate; manca la prova a mano). **Perché:** tenere traccia delle modifiche, confrontare due versioni, tornare indietro.
 
-- Il codice di prima è nella storia: commit `e23a1ec`, `c4411b5`, `126d4f2`.
-- Volute: versioni numerate, numero nel titolo su PSO (`Nome · v3`; il `PUT` aggiorna il titolo, provato con un build locale),
-  ripristino.
-- Restano in tabella e sui dispositivi le versioni già salvate (`sk = <mazzo>#v#<versione>`, `deck-versions/`):
-  l'app le ignora; decidere se riprenderle.
+Scelte del proprietario (27/12/2026), dopo aver tolto la prima versione (commit `e23a1ec`, `c4411b5`, `126d4f2`):
+
+- Salvate **a mano**, senza numeri, nomi e note. Sincronizzate come i mazzi. Con ripristino.
+- Stesso formato di prima: le versioni già salvate ricompaiono.
+- Niente legame con PSO.
+
+- [x] Modello, salvataggio e sincronizzazione, con test.
+- [x] Schermate *Versioni* (Mac e iPhone) e confronto fra due versioni.
+- [ ] Prova a mano.
 
 ---
 

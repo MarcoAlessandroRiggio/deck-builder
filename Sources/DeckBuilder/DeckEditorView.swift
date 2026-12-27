@@ -93,6 +93,8 @@ struct DeckEditorView: View {
             }
             Button("Mano di prova", systemImage: "hand.raised") { model.sheet = .sampleHand }
                 .help("Mano di prova")
+            Button("Versioni", systemImage: "clock.arrow.circlepath") { model.sheet = .versions }
+                .help("Versioni salvate del mazzo")
             Button("Partite", systemImage: "flag.checkered") { model.showGames(of: deck.id) }
                 .help("Partite giocate con questo mazzo")
             Button("Confronta", systemImage: "arrow.left.arrow.right") { model.selection = .compare }

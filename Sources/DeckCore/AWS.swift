@@ -108,9 +108,12 @@ public struct DeckTable: Sendable {
         try await records(in: partition).decks
     }
 
-    /// I mazzi e le partite di una partizione, con una sola lettura.
-    public func records(in partition: String) async throws -> (decks: [RemoteDeck], games: [RemoteGame]) {
+    /// I mazzi, le versioni e le partite di una partizione, con una sola lettura.
+    public func records(in partition: String) async throws -> (
+        decks: [RemoteDeck], versions: [RemoteVersion], games: [RemoteGame]
+    ) {
         var items: [RemoteDeck] = []
+        var versions: [RemoteVersion] = []
         var games: [RemoteGame] = []
         var next: [String: Attribute]?
         repeat {
@@ -129,15 +132,21 @@ public struct DeckTable: Sendable {
                 TableName: table, ExpressionAttributeValues: [":pk": .string(partition)], ExclusiveStartKey: next)
             let page = try JSONDecoder().decode(Page.self, from: try await dynamo("Query", query))
             items += page.Items.compactMap(RemoteDeck.init(attributes:))
+            versions += page.Items.compactMap(RemoteVersion.init(attributes:))
             games += page.Items.compactMap(RemoteGame.init(attributes:))
             next = page.LastEvaluatedKey
         } while next != nil
-        return (items, games)
+        return (items, versions, games)
     }
 
     /// Scrive solo se in tabella non c'è una versione più recente. Restituisce false in quel caso.
     @discardableResult
     public func put(_ item: RemoteDeck) async throws -> Bool {
+        try await put(item.attributes, version: item.version)
+    }
+
+    @discardableResult
+    public func put(_ item: RemoteVersion) async throws -> Bool {
         try await put(item.attributes, version: item.version)
     }
 

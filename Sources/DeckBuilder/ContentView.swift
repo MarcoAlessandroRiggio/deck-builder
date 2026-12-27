@@ -37,6 +37,7 @@ struct ContentView: View {
             case .importList: ImportSheet()
             case .importPSO: PSOImportSheet()
             case .recover: RecoverSheet()
+            case .versions: VersionsSheet(undo: undoManager)
             case .publish: PublishSheet(undo: undoManager)
             case .sampleHand: SampleHandSheet()
             }
