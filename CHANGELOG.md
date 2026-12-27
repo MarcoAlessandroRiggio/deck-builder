@@ -9,6 +9,12 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## Non rilasciato
+
+### Corretto
+- Rinnovo dell'app per iPhone: i 7 giorni si contano dalla creazione del profilo di firma e non dall'installazione. Prima,
+  se Xcode riusava un profilo di giorni prima, l'app scadeva in anticipo senza nuovi tentativi né avvisi (iPhone).
+
 ## 0.1.66 — 2026-12-27
 
 La 0.1.65 non è stata pubblicata (la CI non ha trovato un runner).

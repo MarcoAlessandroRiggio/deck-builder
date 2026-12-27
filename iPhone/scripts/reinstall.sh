@@ -2,7 +2,7 @@
 # Reinstalla l'app sull'iPhone prima che scada la firma gratuita (7 giorni).
 #
 # Si lancia a mano (FORCE=1 forza la reinstallazione) o ogni poche ore dall'agente di sistema creato da
-# install-agent.sh. Reinstalla solo se l'ultima installazione ha più di MAX_AGE_DAYS giorni; se in quel momento
+# install-agent.sh. Reinstalla solo se la firma installata ha più di MAX_AGE_DAYS giorni; se in quel momento
 # il telefono non è raggiungibile (spento, bloccato, fuori rete) riprova alla prossima esecuzione e, con la firma
 # ormai vicina alla scadenza, manda una notifica.
 #
@@ -29,6 +29,13 @@ PREFIX=$(sed -n 's/^BUNDLE_ID_PREFIX *= *//p' "$ROOT/iPhone/Config/Local.xcconfi
 [ -n "$PREFIX" ] || { echo "manca BUNDLE_ID_PREFIX in iPhone/Config/Local.xcconfig" >&2; exit 1; }
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; }
+
+# Una data (CreationDate o ExpirationDate) del profilo di firma dentro l'app, in secondi; niente se non si legge.
+profile_date() {
+    local value
+    value=$(security cms -D -i "$1/embedded.mobileprovision" 2>/dev/null | plutil -extract "$2" raw -o - - 2>/dev/null) \
+        && date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "$value" +%s 2>/dev/null
+}
 
 # Notifica con il pulsante «Riprova» (con --info solo informativa). Compila l'app di supporto se manca o se il
 # sorgente è cambiato.
@@ -139,10 +146,15 @@ fi
 
 APP="$STATE/build/Build/Products/Debug-iphoneos/DeckBuilderPhone.app"
 if xcrun devicectl device install app --device "$UDID" "$APP" > "$STATE/install.log" 2>&1; then
-    echo "$NOW" > "$STATE/last-install"
-    log "installata: altri 7 giorni"
+    # La firma vale 7 giorni da quando è nato il profilo, non dall'installazione: Xcode può riusare un profilo di giorni
+    # prima. Si segna quindi la data del profilo, da cui dipendono i tentativi successivi e gli avvisi.
+    CREATED=$(profile_date "$APP" CreationDate)
+    echo "${CREATED:-$NOW}" > "$STATE/last-install"
+    EXPIRES=$(profile_date "$APP" ExpirationDate)
+    UNTIL="${EXPIRES:+, valida fino al $(date -r "$EXPIRES" '+%d/%m alle %H:%M')}"
+    log "installata$UNTIL"
     # Dopo un «Riprova» si conferma che è andata a buon fine.
-    [ "${FORCE:-0}" = 1 ] && notify "App installata sull'iPhone: altri 7 giorni." --info
+    [ "${FORCE:-0}" = 1 ] && notify "App installata sull'iPhone$UNTIL." --info
 else
     log "installazione non riuscita: $(grep -m2 -i 'error\|unable\|could not' "$STATE/install.log" | tr '\n' ' ')"
     notify_daily install "Installazione sull'iPhone non riuscita: sbloccalo e tienilo vicino al Mac, poi premi Riprova."

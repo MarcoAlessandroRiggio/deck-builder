@@ -156,7 +156,8 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
   `PHONE_COUNTER` (contatore di vita; `=history` apre anche lo storico; lo stato sta in `UserDefaults`, chiave
   `lifeCounter`). Con `simctl`: prefisso `SIMCTL_CHILD_`.
 - Rinnovo della firma gratuita (7 giorni): `iPhone/scripts/reinstall.sh` (compila e installa con `devicectl`, solo se
-  l'ultima installazione ha più di `MAX_AGE_DAYS`) e `install-agent.sh` (agente `launchd` ogni 6 ore). Stato in
+  la firma installata ha più di `MAX_AGE_DAYS` giorni, contati dalla creazione del profilo: `last-install` tiene quella data,
+  perché Xcode può riusare un profilo vecchio) e `install-agent.sh` (agente `launchd` ogni 6 ore). Stato in
   `~/Library/Application Support/DeckBuilderPhone`, log in `~/Library/Logs/DeckBuilderPhone`. Le notifiche con il pulsante
   «Riprova» le manda `iPhone/scripts/notifier` (app AppKit con `UserNotifications`, compilata da `reinstall.sh` in
   `Notifier.app` nella cartella di stato; `osascript` non può avere pulsanti). Non toccare l'agente
