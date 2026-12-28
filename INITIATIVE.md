@@ -109,7 +109,7 @@ partite raggruppate per mazzo.
 
 ## Web app per chi non ha un Mac
 
-**Stato:** In corso (dal 28/12/2026 il sito è online e gestisce i mazzi; tappe A, B, C e D pubblicate; della D manca la prova a mano del trascinamento). **Perché:** c'è un possibile
+**Stato:** In corso (dal 28/12/2026 il sito è online e gestisce i mazzi; tappe A, B, C, D ed E pubblicate; della E manca la prova sul sito vero). **Perché:** c'è un possibile
 utente Windows. Un sito vale anche per Linux e Android, senza installer, firma né aggiornamenti da distribuire.
 
 ### Verifiche (28/12/2026, richieste con un'origine di prova, senza accedere)
@@ -163,7 +163,7 @@ va aggiunto a `discordUsers` finché il proprietario non lo dice.
 | Nuovo, rinomina, duplica, condividi, elimina, cartelle, note, annulla e ripeti | manca | B |
 | Ricerca con filtri, aggiunta, copie con i limiti, sposta, rimuovi, copia e importa lista | manca | C |
 | Raggruppamenti (sei), tag, selezione multipla, trascinamento, anteprima bloccata, link alle FAQ, tre colonne | c'è | D |
-| Versioni e Confronto (mazzo, lista incollata, versioni, Analytics affiancate) | manca | E |
+| Versioni e Confronto (mazzo, lista incollata, versioni, Analytics affiancate) | c'è, Analytics con F | E |
 | Analytics (curva, elementi, soglie, Merlino, corti) e mano di prova | manca | F |
 | Play Sorcery Online: account, carica, aggiorna, porta qui, importa; caricamento manuale con etichette | manca | G |
 | Uso senza connessione | manca | H |
@@ -204,14 +204,18 @@ contatore di vita sono solo su iPhone: fuori dal piano.
       Ricerca e liste confrontate con `DeckCore` anche sul catalogo vero (1169 carte): nessuna differenza.
       - [x] Pubblicazione, con l'ok del proprietario (28/12/2026); provata da lui sul sito vero: funziona.
       - [ ] Correzione dell'orologio nelle app: la corsa 74 è fallita (nessun runner da GitHub), esce con la 0.1.75.
-- [ ] **D. Organizzazione.** Gruppi e cartelle che si chiudono, sei raggruppamenti, tag, selezione multipla, menu contestuali, trascinamento fra zone, tag e
+- [x] **D. Organizzazione.** (28/12/2026) Gruppi e cartelle che si chiudono, sei raggruppamenti, tag, selezione multipla, menu contestuali, trascinamento fra zone, tag e
       cartelle, tre colonne ridimensionabili, anteprima bloccabile. *Fatta quando*: la prova a mano del trascinamento riesce.
       Codice scritto il 28/12/2026. Raggruppamenti confrontati con `DeckCore` anche sul catalogo vero (1169 carte): nessuna
       differenza. Provata nel browser su mazzi inventati; il trascinamento solo con eventi simulati.
       Differenza voluta dal Mac: lo Spellbook non prosegue nella seconda colonna, la pagina scorre.
       - [x] Pubblicazione, con l'ok del proprietario (28/12/2026, release 0.1.75).
-      - [ ] Prova a mano del trascinamento (proprietario), possibilmente anche con Firefox.
+      - [x] Provata dal proprietario sul sito vero, trascinamento compreso: funziona (28/12/2026).
 - [ ] **E. Versioni e Confronto.** Salva, ripristina, elimina, sincronizza; differenze zona per zona. L'Analytics affiancata arriva con F.
+      Codice scritto il 28/12/2026 e provato nel browser su mazzi inventati; confronti e versioni rispondono come `DeckCore`
+      sui casi condivisi. Il ripristino salva la lista di prima nella stessa scrittura, così non può restare a metà.
+      - [x] Pubblicazione, con l'ok del proprietario (28/12/2026, release 0.1.76).
+      - [ ] Prova sul sito vero: una versione salvata sul sito si vede sul Mac o sull'iPhone, e viceversa.
 - [ ] **F. Analytics e mano di prova.** Statistiche, probabilità di soglia (in un Web Worker, con grafici SVG propri), Merlino, corti,
       mano di prova. *Fatta quando*: i numeri coincidono con quelli di `DeckCore` sui casi condivisi.
 - [ ] **G. Play Sorcery Online.** Prima il caricamento manuale con etichette. Poi l'infrastruttura: percorso `/pso/*` su

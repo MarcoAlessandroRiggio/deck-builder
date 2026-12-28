@@ -1,6 +1,8 @@
 // La schermata.
 
 import { AddPane } from "./add-pane.js";
+import { ComparePane } from "./compare-pane.js";
+import type { Comparison } from "./comparison.js";
 import { details, picture, symbols } from "./card-parts.js";
 import type { Catalog } from "./catalog.js";
 import type { Cloud } from "./cloud.js";
@@ -17,11 +19,12 @@ import type { Library } from "./library.js";
 import { issues, moveTargets } from "./rules.js";
 import { stepEntry } from "./search.js";
 import { extended, nothing, only, pruned, toggled, type Selection } from "./selection.js";
-import { askText, below, confirmation, dialog, divider, h, openMenu, pressable, toast, type Child, type MenuItem } from "./ui.js";
+import { askText, below, confirmation, dateAndTime, dialog, divider, h, openMenu, pressable, toast, type Child, type MenuItem } from "./ui.js";
 import {
   avatarGroups, avatarOf, canFile, defaultColumns, flip, folderID, folderMates, folderNames, isClosed, preferences, resized, reveal,
   sideWidth, sideWidthWithin,
 } from "./view-logic.js";
+import { openVersions } from "./versions-dialog.js";
 
 export interface Services {
   library: Library;
@@ -33,7 +36,6 @@ export interface Services {
 }
 
 const time = new Intl.DateTimeFormat("it", { hour: "2-digit", minute: "2-digit" });
-const dateAndTime = new Intl.DateTimeFormat("it", { dateStyle: "medium", timeStyle: "short" });
 
 /** Mostra i mazzi e li ridisegna quando cambiano. Restituisce la funzione che smette. */
 export function start(root: HTMLElement, { library, cloud, catalog, signOut, signIn }: Services): () => void {
@@ -50,6 +52,10 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
   let previewOpen = false;
   /** La ricerca al posto dell'elenco, con il mazzo a lato. */
   let adding = false;
+  /** Il confronto al posto dell'elenco, con la carta indicata a lato. */
+  let comparing = false;
+  let compared: string | undefined;
+  let updateVersions = () => {};
   /** Gruppi della barra in uno stato diverso da quello di partenza, e il mazzo per cui si sono aperti. */
   let flipped: ReadonlySet<string> = new Set();
   let revealed = "";
@@ -93,6 +99,15 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     );
   }
 
+  function drawCompared() {
+    const card = compared === undefined ? undefined : catalog.get(compared);
+    preview.classList.toggle("open", previewOpen);
+    preview.replaceChildren(
+      h("button", { class: "narrow", click: closePreview }, "Torna al confronto"),
+      ...(compared === undefined ? [h("p", { class: "soft" }, "Passa su una carta per vederla qui.")]
+        : details(card, card?.name ?? compared)).filter((node) => node !== undefined));
+  }
+
   /** Cambia la scelta senza ridisegnare l'elenco, così si può ancora trascinare e fare doppio clic. */
   function choose(next: Selection) {
     selection = next;
@@ -122,6 +137,11 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
   }
 
   function closePreview() {
+    if (comparing) {
+      previewOpen = false;
+      preview.classList.remove("open");
+      return main.querySelector<HTMLElement>(`.row[data-focus$="/${CSS.escape(compared ?? "")}"]`)?.focus();
+    }
     const id = selection.pinned;
     choose(nothing);
     [...root.querySelectorAll<HTMLElement>(".card")].find((row) => row.dataset.id === id)?.focus();
@@ -179,7 +199,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     hovered = undefined;
     choosing = false;
     previewOpen = false;
-    adding = false;
+    adding = comparing = false;
     draw();
     scrollTo(0, 0);
   }
@@ -321,6 +341,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     if (!deck) return;
     if (!adding) pane.reset();
     adding = true;
+    comparing = false;
     previewOpen = false;
     draw();
     scrollTo(0, 0);
@@ -332,6 +353,24 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     scrollTo(0, 0);
     root.querySelector<HTMLElement>('[data-focus="add"]')?.focus();
   }
+
+  function startComparing(id: string | undefined, start?: Pick<Comparison, "from" | "to">) {
+    comparePane.begin(id, start);
+    comparing = true;
+    adding = previewOpen = false;
+    compared = undefined;
+    draw();
+    scrollTo(0, 0);
+    comparePane.focus();
+  }
+  function stopComparing() {
+    comparing = previewOpen = false;
+    draw();
+    scrollTo(0, 0);
+    root.querySelector<HTMLElement>('[data-focus="more"]')?.focus();
+  }
+
+  const showVersions = (current: Deck) => { updateVersions = openVersions(current.id, { library, attempt, compare: startComparing }); };
 
   async function copyList(current: Deck) {
     const list = exportList(current, catalog);
@@ -432,6 +471,8 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     openMenu(current.name, at, [
       { label: "Rinomina…", run: () => rename(current) },
       { label: "Copia lista", run: () => copyList(current) },
+      { label: "Versioni…", run: () => showVersions(current) },
+      { label: "Confronta…", run: () => startComparing(current.id) },
       { label: "Duplica", run: () => opening(() => library.duplicate(current)) },
       { label: "Cartella…", run: () => folderMenu(current, at) },
       { label: current.shared ? "Rendi personale (sparisce agli altri)" : "Condividi",
@@ -506,6 +547,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     return h("nav", { class: "sidebar", "aria-label": "Mazzi" },
       h("button", { class: "primary", "data-focus": "new", click: create }, "Nuovo mazzo"),
       h("button", { "data-focus": "import", click: importList }, "Importa lista…"),
+      h("button", { "data-focus": "compare", "aria-pressed": String(comparing), click: () => startComparing(deckID) }, "Confronto"),
       ...avatarGroups(library.decks, catalog).map(({ id, title, folders }) => h("section", {},
         // Rilasciare sull'Avatar toglie il mazzo dalla cartella.
         dropFolder(h("h2", {}, toggle(id, title)), id, undefined),
@@ -528,7 +570,8 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     return h("div", { class: "narrow picker" }, h("label", {}, "Mazzo", select),
       h("button", {
         "data-focus": "menu", "aria-haspopup": "menu", click: (event: Event) => openMenu("Menu", below(event), [
-          { label: "Nuovo mazzo", run: create }, { label: "Importa lista…", run: importList }, { label: "Recupera mazzo…", run: recover },
+          { label: "Nuovo mazzo", run: create }, { label: "Importa lista…", run: importList }, { label: "Confronto", run: () => startComparing(deckID) },
+          { label: "Recupera mazzo…", run: recover },
           { label: "Esci", separated: true, run: leave },
         ]),
       }, "Menu"), status());
@@ -546,6 +589,16 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     ]),
     dragCard: (node, item) => draggable(node, item.name, () => ({ kind: "cards", ids: [entryID(item.entry)] })),
     dropZone,
+  });
+
+  const comparePane = new ComparePane({
+    library, catalog, close: stopComparing, redraw: () => draw(),
+    show: (card, opened) => {
+      compared = card;
+      if (opened && isNarrow()) previewOpen = true;
+      drawCompared();
+      if (previewOpen) preview.querySelector("button")?.focus();
+    },
   });
 
   /** I comandi per le carte scelte, in fondo all'elenco. */
@@ -673,6 +726,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
 
   function draw() {
     if (isDragging()) return afterDrag(draw);
+    updateVersions();
     // Si ridisegna tutto: chi usa la tastiera deve ritrovarsi dov'era, e l'elenco dei mazzi non deve saltare.
     const focus = root.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.focus : undefined;
     const scroll = root.querySelector(".sidebar")?.scrollTop ?? 0;
@@ -698,7 +752,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     layout.querySelector(".sidebar")?.remove();
     layout.prepend(sidebar());
     layout.classList.toggle("adding", adding && deck !== undefined);
-    layout.classList.toggle("no-side", !prefs.preview && !adding);
+    layout.classList.toggle("no-side", !prefs.preview && !adding && !comparing);
     if (adding && deck) {
       // Il campo di ricerca non si stacca mai dalla pagina, o chi scrive perderebbe il cursore.
       if (pane.node.parentElement !== main) main.replaceChildren(pane.node);
@@ -709,6 +763,11 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
       preview.replaceChildren(...pane.deckList(deck));
       preview.scrollTop = top;
       pane.reveal(preview);
+    } else if (comparing) {
+      if (comparePane.node.parentElement !== main) main.replaceChildren(comparePane.node);
+      comparePane.update();
+      preview.setAttribute("aria-label", "Carta");
+      drawCompared();
     } else {
       adding = false;
       main.replaceChildren(...[picker(),
@@ -760,6 +819,9 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     if (adding) {
       if ((event.target as HTMLInputElement).type !== "search" || !(event.target as HTMLInputElement).value) stopAdding();
     } else if (previewOpen) closePreview();
+    else if (comparing) {
+      if (!(event.target as Element).matches("textarea, select")) stopComparing();
+    }
     else if (selection.ids.size) choose(nothing);
   }
 

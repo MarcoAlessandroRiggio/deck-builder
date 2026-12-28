@@ -5,12 +5,13 @@
 
 import { loadCatalog } from "../src/cards-cache.js";
 import type { Catalog } from "../src/catalog.js";
-import { encodeDeck, newDeck, newID, swiftDate, versionOf, type Deck, type DeckEntry } from "../src/deck.js";
+import { encodeDeck, encodeVersion, newDeck, newID, swiftDate, versionOf, type Deck, type DeckEntry } from "../src/deck.js";
 import type { Table } from "../src/library.js";
 import { copyLimit } from "../src/rules.js";
 import { run } from "../src/session.js";
-import { attributes, partitionOf, remoteDeck, records, sharedPartition, type Item } from "../src/sync.js";
+import { attributes, partitionOf, remoteDeck, records, sharedPartition, versionKey, type Item } from "../src/sync.js";
 import { showMessage } from "../src/ui.js";
+import { newVersion } from "../src/versions.js";
 
 function sample(catalog: Catalog, name: string, skip: number, more: Partial<Deck> = {}): Deck {
   const pick = (type: string, count: number, zone: DeckEntry["zone"]) =>
@@ -66,7 +67,14 @@ async function seed() {
     sample(catalog, "In comune", 9, { shared: true }),
     newDeck("Vuoto"),
   ];
+  const versions = [2, 1].map((days) => ({
+    ...newVersion({ ...first, entries: first.entries.slice(0, -days * 3) }, swiftDate(Date.now() - days * 86_400_000)),
+  }));
   localStorage.setItem(tableKey, JSON.stringify([
+    ...versions.map((version) => attributes({
+      partition: partitionOf("deckbuilder-prova"), key: versionKey(first.id, version.id),
+      version: versionOf(version.updatedAt), body: encodeVersion(version),
+    })),
     ...decks.map((deck) => attributes({
       partition: deck.shared ? sharedPartition : partitionOf("deckbuilder-prova"), key: deck.id,
       version: versionOf(deck.updatedAt), body: encodeDeck(deck),

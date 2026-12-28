@@ -24,6 +24,7 @@ import Testing
             "rules": { try self.rules($0, catalog: catalog) },
             "fingerprints": { .string(DeckVersion.fingerprint(try $0["entries"].read())) },
             "searches": { try self.search($0, catalog: library) },
+            "comparisons": { try self.comparison($0, catalog: library) }, "versionLists": versionList,
             "groupings": { try self.grouping($0, catalog: library) },
             "tagSuggestions": {
                 .of(try $0["deck"].read(Deck.self).tagSuggestions(among: try $0["decks"].read()))
@@ -146,6 +147,49 @@ import Testing
         let results = catalog.search(filter)
         return .object([
             "cards": .of(results.map(\.slug)), "best": .of(CardCatalog.best(in: results, for: filter.text)?.slug),
+        ])
+    }
+
+    /// Le due liste scelte e le loro differenze.
+    private func comparison(_ input: Object, catalog: CardCatalog) throws -> JSONValue {
+        let decks = try input["decks"].read([Deck].self)
+        let versions = try input["versions"].read([DeckVersion].self)
+        var comparison = Comparison(deckID: try input["deckID"].read(UUID?.self))
+        comparison.source = try need(
+            ["deck": Comparison.Source.deck, "text": .text, "version": .version][try input["source"].read(String.self)])
+        comparison.otherID = try input["otherID"].read(UUID?.self)
+        comparison.fromVersionID = try input["from"].read(UUID?.self)
+        comparison.toVersionID = try input["to"].read(UUID?.self)
+        comparison.text = try input["text"].read()
+        let diff = comparison.diff(among: decks, versions: versions, catalog: catalog)
+        func plain(_ sections: [DeckDiff.Section]) -> JSONValue {
+            .array(sections.map { section in
+                .object(["zone": .of(section.zone), "rows": .array(section.rows.map {
+                    .array([.string($0.card), .string($0.name), .of($0.mine), .of($0.theirs), .of($0.delta)])
+                })])
+            })
+        }
+        return .object([
+            "base": .of(comparison.base(among: decks, versions: versions)?.entries),
+            "other": .of(comparison.other(among: decks, versions: versions, catalog: catalog)?.entries),
+            "candidates": .of(comparison.candidates(among: decks).map(\.id)),
+            "unknown": .of(comparison.unknown(catalog: catalog)),
+            "all": diff.map { plain($0.visibleSections(includingEqual: true)) } ?? .null,
+            "changed": diff.map { plain($0.visibleSections(includingEqual: false)) } ?? .null,
+            "counts": .of([diff?.added ?? 0, diff?.removed ?? 0]),
+        ])
+    }
+
+    /// L'ordine delle versioni e quando se ne scrive una nuova.
+    private func versionList(_ input: Object) throws -> JSONValue {
+        let versions = try input["versions"].read([DeckVersion].self)
+        let deck = try input["deck"].read(Deck.self)
+        return .object([
+            "order": .of(versions.newestFirst.map(\.id)),
+            "previous": .of(versions.newestFirst.map { versions.previous(of: $0)?.id }),
+            "matching": .of(versions.newestFirst.map { $0.matches(deck) }),
+            "saving": .of(versions.saving(deck)?.entries),
+            "preserving": .of(versions.preserving(deck)?.entries),
         ])
     }
 

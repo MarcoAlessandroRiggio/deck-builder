@@ -1,5 +1,7 @@
 // I pezzi della schermata. Il testo entra sempre come testo (mai HTML): nomi e note dei mazzi li scrivono le persone.
 
+import { versionOf, type DeckVersion } from "./deck.js";
+
 export type Child = Node | string | undefined;
 export type Props = { [attribute: string]: string | boolean | ((event: any) => void) | undefined };
 
@@ -22,6 +24,10 @@ export function showMessage(root: HTMLElement, title: string, text: string, ...a
   );
 }
 
+export const dateAndTime = new Intl.DateTimeFormat("it", { dateStyle: "medium", timeStyle: "short" });
+/** Una versione si chiama con la data in cui è stata salvata. */
+export const versionTitle = ({ createdAt }: DeckVersion) => dateAndTime.format(versionOf(createdAt));
+
 /** Un avviso che sparisce da solo e che gli screen reader leggono. */
 export function toast(text: string) {
   let box = document.querySelector<HTMLElement>(".toast");
@@ -32,8 +38,8 @@ export function toast(text: string) {
 }
 
 /** Una finestra; si chiude con Esc. `fill` riceve la funzione che la chiude. */
-export function dialog(title: string, fill: (close: () => void) => Child[]) {
-  const box = h("dialog", { "aria-label": title, close: () => box.remove() }) as HTMLDialogElement;
+export function dialog(title: string, fill: (close: () => void) => Child[], className = "") {
+  const box = h("dialog", { class: className, "aria-label": title, close: () => box.remove() }) as HTMLDialogElement;
   box.append(h("h2", {}, title), ...fill(() => box.close()).filter((child) => child !== undefined));
   document.body.append(box);
   box.showModal();

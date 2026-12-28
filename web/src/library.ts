@@ -2,7 +2,7 @@
 // `DeckLibrary.swift` e `DeckStorage.swift`). Più schede usano lo stesso archivio: ogni modifica rilegge quello
 // che c'è, sotto un blocco comune, così una scheda non riscrive un mazzo con dati vecchi.
 
-import { equal, restoring } from "./deck-edit.js";
+import { equal, restoreList, restoring } from "./deck-edit.js";
 import {
   encodeDeck, encodeVersion, newDeck, newID, parseDeck, parseVersion, swiftDate, versionOf, type Deck, type DeckVersion,
 } from "./deck.js";
@@ -10,6 +10,7 @@ import {
   healed, ownerToConfirm, partitionOf, records, sharedPartition, syncPlan, toApply, unreadableDecks, versionKey,
   versionSyncPlan, type Item, type RemoteItem,
 } from "./sync.js";
+import { newestFirst, preserving, saving } from "./versions.js";
 
 export type Area = "data" | "backups";
 /** Senza `value` la chiave si toglie. */
@@ -205,15 +206,18 @@ export class Library {
   private get date() { return swiftDate(this.env.now()); }
 
   /** Adesso, ma sempre dopo l'ultima modifica: con l'orologio in ritardo su un altro dispositivo si perderebbe. */
-  private after(deck: Deck) { return Math.max(this.date, deck.updatedAt + 0.001); }
+  private after({ updatedAt }: { updatedAt: number }) { return Math.max(this.date, updatedAt + 0.001); }
 
   private copy({ pso: _, ...deck }: Deck, name: string): Deck {
     return { ...deck, id: newID(), name, published: {}, shared: false, updatedAt: this.date };
   }
 
-  /** Cambia uno o più mazzi; insieme si annullano insieme. Restituisce `false` se non è cambiato nulla. */
-  async edit(ids: readonly string[], change: (deck: Deck) => Deck): Promise<boolean> {
-    const steps = await this.apply(ids.map((id) => [id, change]));
+  /**
+   * Cambia uno o più mazzi; insieme si annullano insieme. Restituisce `false` se non è cambiato nulla. `before` scrive
+   * altro nella stessa transazione, che l'annulla non tocca.
+   */
+  async edit(ids: readonly string[], change: (deck: Deck) => Deck, before?: (draft: Draft) => void): Promise<boolean> {
+    const steps = await this.apply(ids.map((id) => [id, change]), before);
     if (steps.length === 0) return false;
     this.undoStack.push(steps);
     this.redoStack = [];
@@ -221,15 +225,17 @@ export class Library {
     return true;
   }
 
-  private apply(changes: readonly (readonly [string, (deck: Deck) => Deck])[]): Promise<Step[]> {
-    return this.transaction((draft) => changes.flatMap(([id, change]) => {
+  private apply(
+    changes: readonly (readonly [string, (deck: Deck) => Deck])[], first: (draft: Draft) => void = () => {},
+  ): Promise<Step[]> {
+    return this.transaction((draft) => (first(draft), changes.flatMap(([id, change]) => {
       const before = draft.state.decks.get(id);
       const next = before && change(before);
       if (!before || !next || equal(before, next)) return [];
       const after = { ...next, updatedAt: this.after(before) };
       draft.put("decks", id, after);
       return [{ before, after }];
-    }));
+    })));
   }
 
   /** `false` se il mazzo nel frattempo è cambiato (o sparito) e quindi non si è annullato nulla. */
@@ -244,6 +250,52 @@ export class Library {
     if (done.length > 0) to.push(done);
     this.changed(done.length > 0);
     return done.length > 0;
+  }
+
+  // MARK: Versioni
+
+  /** Le versioni di un mazzo, dalla più recente. */
+  versions(deckID: string): DeckVersion[] {
+    return newestFirst([...this.state.versions.values()].filter((version) => version.deckID === deckID));
+  }
+
+  /** *Salva versione*: `false` se la lista è quella dell'ultima versione. */
+  async saveVersion(deckID: string): Promise<boolean> {
+    const saved = await this.transaction((draft) => {
+      const deck = draft.state.decks.get(deckID);
+      const version = deck && saving(this.versionsIn(draft, deckID), deck, this.date);
+      if (version) draft.put("versions", versionKey(deckID, version.id), version);
+      return version !== undefined;
+    });
+    if (saved) this.changed(true);
+    return saved;
+  }
+
+  /** Rimette nel mazzo la lista di una versione; quella di adesso, se non è salvata, diventa una versione. Si annulla. */
+  restore(version: DeckVersion): Promise<boolean> {
+    return this.edit([version.deckID], (deck) => restoreList(deck, version), (draft) => {
+      const deck = draft.state.decks.get(version.deckID);
+      const current = deck && preserving(this.versionsIn(draft, deck.id), deck, this.date);
+      if (current) draft.put("versions", versionKey(current.deckID, current.id), current);
+    });
+  }
+
+  /** Elimina una versione, qui e alla prossima sincronizzazione anche altrove. */
+  async deleteVersion({ deckID, id }: DeckVersion): Promise<void> {
+    const key = versionKey(deckID, id);
+    const deleted = await this.transaction((draft) => {
+      const version = draft.state.versions.get(key);
+      if (!version) return false;
+      draft.remove("versions", key);
+      draft.remove("synced", key);
+      draft.put("versionDeletions", key, this.after(version));
+      return true;
+    });
+    if (deleted) this.changed(true);
+  }
+
+  private versionsIn(draft: Draft, deckID: string) {
+    return [...draft.state.versions.values()].filter((version) => version.deckID === deckID);
   }
 
   /** Elimina il mazzo, qui e alla prossima sincronizzazione anche altrove. Ne resta una copia di riserva. */

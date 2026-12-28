@@ -11,6 +11,12 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ## Non rilasciato
 
+## 0.1.76 — 2026-12-28
+
+### Aggiunto
+- Web app: *Versioni* del mazzo, da salvare, ripristinare (con annulla) ed eliminare, le stesse di Mac e iPhone.
+- Web app: *Confronto* fra due mazzi, con una lista incollata o fra due versioni, zona per zona.
+
 ## 0.1.75 — 2026-12-28
 
 La 0.1.74 non è mai uscita (GitHub non ha assegnato una macchina alla corsa): la sua correzione per Mac e iPhone esce qui.

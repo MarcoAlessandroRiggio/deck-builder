@@ -11,6 +11,9 @@ import {
 import * as edit from "../src/deck-edit.js";
 import { exportList, parseList } from "../src/decklist.js";
 import {
+  candidates, changes, delta, diff, lists, unknownLines, visibleSections, type Comparison, type DiffSection,
+} from "../src/comparison.js";
+import {
   count, gallerySections, groupings, mainGroups, sideGroups, tagDestination, tagSuggestions, typeSections, type Group,
 } from "../src/grouping.js";
 import { issues, moveTargets } from "../src/rules.js";
@@ -18,7 +21,7 @@ import { best, noFilter, search, searchAdjust } from "../src/search.js";
 import {
   syncPlan, toApply, versionKey, versionSyncPlan, type RemoteDeck, type RemoteItem, type RemoteVersion,
 } from "../src/sync.js";
-import { fingerprint, hash } from "../src/versions.js";
+import { fingerprint, hash, matches, newestFirst, preserving, previous, saving } from "../src/versions.js";
 
 // Da `web/build/js/test`.
 const sections = JSON.parse(readFileSync(new URL("../../../../Tests/Shared/cases.json", import.meta.url), "utf8"));
@@ -111,6 +114,29 @@ const answers: Record<string, (input: any) => unknown> = {
   searches: ({ filter }) => {
     const results = search(library, { ...noFilter, ...filter });
     return { cards: results.map((card) => card.slug), best: best(results, filter.text ?? "")?.slug ?? null };
+  },
+  comparisons: ({ decks: values, versions, expected: _, ...input }) => {
+    const decks = values.map(deckFrom);
+    const comparison = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== null)) as unknown as Comparison;
+    const { base, other } = lists(comparison, decks, versions.map(versionFrom), library);
+    const sections = base && other && diff(base, other, library);
+    const plain = (list: DiffSection[]) => list.map(({ zone, rows }) =>
+      ({ zone, rows: rows.map((row) => [row.card, row.name, row.mine, row.theirs, delta(row)]) }));
+    const { added, removed } = changes(sections ?? []);
+    return {
+      base: base ?? null, other: other ?? null, candidates: candidates(comparison, decks).map((deck) => deck.id),
+      unknown: unknownLines(comparison, library), counts: [added, removed],
+      all: sections ? plain(visibleSections(sections, true)) : null, changed: sections ? plain(visibleSections(sections, false)) : null,
+    };
+  },
+  versionLists: ({ versions: values, deck: value }) => {
+    const [versions, deck] = [values.map(versionFrom), deckFrom(value)];
+    const order = newestFirst(versions);
+    return {
+      order: order.map(({ id }) => id), previous: order.map(({ id }) => previous(versions, id)?.id ?? null),
+      matching: order.map((version) => matches(version, deck)),
+      saving: saving(versions, deck, 0)?.entries ?? null, preserving: preserving(versions, deck, 0)?.entries ?? null,
+    };
   },
   groupings: ({ deck: value, by }) => {
     const deck = deckFrom(value);

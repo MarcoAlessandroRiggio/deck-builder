@@ -79,7 +79,7 @@ export function newDeck(name: string, more: Partial<Deck> = {}): Deck {
   };
 }
 
-export function total(deck: Deck, zone: Zone): number {
+export function total(deck: Pick<Deck, "entries">, zone: Zone): number {
   return deck.entries.reduce((sum, entry) => sum + (entry.zone === zone ? entry.count : 0), 0);
 }
 

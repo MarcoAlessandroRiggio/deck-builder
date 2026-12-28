@@ -348,6 +348,60 @@ test("le versioni salvate dalle app si scaricano, seguono il mazzo e non si perd
   assert.equal(two.pending, 0);
 });
 
+const listed = (count: number) => (d: Deck): Deck =>
+  ({ ...d, entries: [{ card: "c", zone: "atlas", count }, { card: "m", zone: "maybeboard", count: 1 }] });
+const counts = (library: Library, id: string) => library.versions(id).map((version) => version.entries[0]?.count);
+
+test("una versione si salva, si ripristina e si annulla; la lista di prima non si perde", async () => {
+  const library = await browser().tab();
+  const { id } = await library.create();
+  await library.edit([id], listed(1));
+  assert.deepEqual([await library.saveVersion(id), await library.saveVersion(id)], [true, false]);
+  await library.edit([id], listed(2));
+  await library.edit([id], (d) => ({ ...d, notes: "nuove" }));
+  const [first] = library.versions(id);
+  assert.equal(await library.restore(first!), true);
+  assert.deepEqual([library.deck(id)!.entries.map((e) => e.count), library.deck(id)!.notes], [[1, 1], "nuove"]);
+  // La lista da 2 non era salvata: ora lo è, e l'annulla non la toglie.
+  assert.deepEqual(counts(library, id), [2, 1]);
+  await library.undo();
+  assert.equal(library.deck(id)!.entries[0]!.count, 2);
+  assert.deepEqual(counts(library, id), [2, 1]);
+  assert.equal(await library.saveVersion("ALTRO"), false);
+});
+
+test("se lo spazio è finito un ripristino non lascia nulla a metà", async () => {
+  const here = browser();
+  const library = await here.tab();
+  const { id } = await library.create();
+  await library.edit([id], listed(1));
+  await library.saveVersion(id);
+  await library.edit([id], listed(2));
+  here.full = true;
+  await assert.rejects(library.restore(library.versions(id)[0]!));
+  assert.deepEqual([library.deck(id)!.entries[0]!.count, counts(library, id)], [2, [1]]);
+});
+
+test("versioni salvate ed eliminate arrivano all'altro dispositivo", async () => {
+  const [one, two, cloud] = [await browser().tab(), await browser().tab(), cloudTable()];
+  const { id } = await one.create();
+  await one.edit([id], listed(1));
+  await one.saveVersion(id);
+  await one.sync(cloud.as(ada));
+  await two.sync(cloud.as(ada));
+  assert.deepEqual([counts(two, id), one.pending], [[1], 0]);
+  await two.deleteVersion(two.versions(id)[0]!);
+  assert.deepEqual([counts(two, id), two.pending], [[], 1]);
+  await two.sync(cloud.as(ada));
+  await one.sync(cloud.as(ada));
+  assert.deepEqual([counts(one, id), one.pending, two.pending], [[], 0, 0]);
+  // Eliminare il mazzo non elimina le versioni.
+  await one.saveVersion(id);
+  await one.trash(id);
+  await one.sync(cloud.as(ada));
+  assert.deepEqual(counts(one, id), [1]);
+});
+
 // MARK: Quando sincronizzare
 
 test("più richieste insieme fanno un giro alla volta; l'esito si legge nello stato", async () => {

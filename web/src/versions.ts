@@ -29,7 +29,8 @@ export const fingerprint = (entries: readonly DeckEntry[]) =>
 export const newVersion = (deck: Deck, date: number): DeckVersion =>
   ({ id: newID(), deckID: deck.id, createdAt: date, updatedAt: date, entries: content(deck.entries), unknown: {} });
 
-const matches = (version: DeckVersion, deck: Deck) => fingerprint(version.entries) === fingerprint(deck.entries);
+/** Se la lista del mazzo è ancora questa. */
+export const matches = (version: DeckVersion, deck: Deck) => fingerprint(version.entries) === fingerprint(deck.entries);
 
 export const newestFirst = (versions: readonly DeckVersion[]) =>
   versions.toSorted((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
@@ -44,4 +45,11 @@ export function saving(versions: readonly DeckVersion[], deck: Deck, date: numbe
 export function preserving(versions: readonly DeckVersion[], deck: Deck, date: number): DeckVersion | undefined {
   const saved = content(deck.entries).length === 0 || versions.some((version) => matches(version, deck));
   return saved ? undefined : newVersion(deck, date);
+}
+
+/** La versione salvata prima di questa; `undefined` per la prima. */
+export function previous(versions: readonly DeckVersion[], id: string): DeckVersion | undefined {
+  const list = newestFirst(versions);
+  const index = list.findIndex((version) => version.id === id);
+  return index < 0 ? undefined : list[index + 1];
 }
