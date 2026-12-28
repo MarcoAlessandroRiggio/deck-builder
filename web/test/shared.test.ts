@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Card } from "../src/catalog.js";
+import { elements } from "../src/catalog.js";
 import {
   encodeDeck, encodeVersion, entryID, parseDeck, parseVersion, zones, type Deck, type DeckVersion,
 } from "../src/deck.js";
@@ -16,11 +17,16 @@ import {
 import {
   count, gallerySections, groupings, mainGroups, sideGroups, tagDestination, tagSuggestions, typeSections, type Group,
 } from "../src/grouping.js";
+import { merlinIndex, merlinLabels } from "../src/merlin.js";
+import {
+  atlasProfile, probabilities, requirementLabel, spellbookCards, textSites, thresholdTable, weakness,
+} from "../src/odds.js";
 import { issues, moveTargets } from "../src/rules.js";
 import { best, noFilter, search, searchAdjust } from "../src/search.js";
 import {
   syncPlan, toApply, versionKey, versionSyncPlan, type RemoteDeck, type RemoteItem, type RemoteVersion,
 } from "../src/sync.js";
+import { courtIndex, courtLabels, deckStats } from "../src/stats.js";
 import { fingerprint, hash, matches, newestFirst, preserving, previous, saving } from "../src/versions.js";
 
 // Da `web/build/js/test`.
@@ -28,6 +34,7 @@ const sections = JSON.parse(readFileSync(new URL("../../../../Tests/Shared/cases
 const catalogFrom = (cards: Card[]) => new Map(cards.map((card) => [card.slug, card]));
 const catalog = catalogFrom(sections.catalog);
 const library = catalogFrom(sections.library);
+const analyticsCatalog = catalogFrom(sections.analyticsCatalog);
 
 const deckFrom = (value: any): Deck => {
   const deck = parseDeck(JSON.stringify(value), value.id, value.shared === true);
@@ -39,6 +46,8 @@ const versionFrom = (value: any): DeckVersion => {
   assert.ok(version, "La versione del caso non si legge");
   return version;
 };
+/** L'ordine delle somme cambia le ultime cifre: si confrontano le prime nove dopo la virgola, come in Swift. */
+const rounded = (value: number) => Math.round(value * 1e9) / 1e9;
 const plain = (deck: Deck | undefined) => (deck ? JSON.parse(encodeDeck(deck)) : null);
 const plainVersion = (version: DeckVersion | undefined) => (version ? JSON.parse(encodeVersion(version)) : null);
 const body = (value: unknown) =>
@@ -160,10 +169,43 @@ const answers: Record<string, (input: any) => unknown> = {
   },
   moveTargets: ({ card, from }) => moveTargets(catalog.get(card), from),
   hashes: ({ text }) => hash(text),
+  analytics: ({ deck: value }) => {
+    const deck = deckFrom(value);
+    const { curve, types, averageCost, elements: byElement } = deckStats(deck, analyticsCatalog);
+    const courts = courtIndex(deck, analyticsCatalog);
+    return {
+      curve: [...curve].sort(([a], [b]) => a - b)
+        .flatMap(([cost, slices]) => [...slices].sort(([a], [b]) => (a < b ? -1 : 1)).map(([type, count]) => [cost, type, count])),
+      types, average: rounded(averageCost), elements: elements.map((e) => [byElement[e].cards, byElement[e].highest, byElement[e].sites]),
+      courts: courts ? { ...courts, tax: rounded(courts.tax), verdict: courtLabels[courts.verdict] } : null,
+      spellbook: spellbookCards(deck, analyticsCatalog).map((card) => card.slug), textSites: textSites(deck, analyticsCatalog).map((card) => card.slug),
+    };
+  },
+  odds: ({ deck, threshold, cost, sites, mulligan }) => {
+    const requirement = { threshold: elements.map((e) => threshold[e]), cost };
+    const values = probabilities(requirement, sites, atlasProfile(deckFrom(deck), analyticsCatalog), mulligan);
+    return { label: requirementLabel(requirement), values: values.map(rounded) };
+  },
+  thresholdTables: ({ deck, mulligan }) => {
+    const { sites, rows } = thresholdTable(deckFrom(deck), analyticsCatalog, mulligan);
+    return {
+      sites, rows: rows.map(({ kind, requirement, values }) => ({
+        kind, label: requirementLabel(requirement), values: values.map((value) => value && rounded(value)),
+        weakness: values.map((value) => value && rounded(weakness(value))),
+      })),
+    };
+  },
+  merlin: ({ deck, share, sites }) => {
+    const index = merlinIndex(deckFrom(deck), analyticsCatalog, share, sites);
+    return index ? {
+      ...index, access: rounded(index.access), share: rounded(index.share), verdict: merlinLabels[index.verdict],
+      accessVerdict: merlinLabels[index.accessVerdict], shareVerdict: merlinLabels[index.shareVerdict],
+    } : null;
+  },
 };
 
 test("ogni sezione dei casi condivisi è provata", () => {
-  assert.deepEqual(Object.keys(sections).sort(), ["catalog", "library", ...Object.keys(answers)].sort());
+  assert.deepEqual(Object.keys(sections).sort(), ["catalog", "library", "analyticsCatalog", ...Object.keys(answers)].sort());
 });
 
 for (const [section, answer] of Object.entries(answers)) {

@@ -1,6 +1,7 @@
 // La schermata.
 
 import { AddPane } from "./add-pane.js";
+import { AnalyticsPane } from "./analytics-pane.js";
 import { ComparePane } from "./compare-pane.js";
 import type { Comparison } from "./comparison.js";
 import { details, picture, symbols } from "./card-parts.js";
@@ -17,6 +18,7 @@ import {
 } from "./grouping.js";
 import type { Library } from "./library.js";
 import { issues, moveTargets } from "./rules.js";
+import { openSampleHand } from "./sample-hand.js";
 import { stepEntry } from "./search.js";
 import { extended, nothing, only, pruned, toggled, type Selection } from "./selection.js";
 import { askText, below, confirmation, dateAndTime, dialog, divider, h, openMenu, pressable, toast, type Child, type MenuItem } from "./ui.js";
@@ -50,10 +52,11 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
   let choosing = false;
   let zone: Zone = "spellbook";
   let previewOpen = false;
-  /** La ricerca al posto dell'elenco, con il mazzo a lato. */
-  let adding = false;
-  /** Il confronto al posto dell'elenco, con la carta indicata a lato. */
-  let comparing = false;
+  /**
+   * Ciò che c'è al posto dell'elenco: la ricerca, con il mazzo a lato; il confronto, con la carta indicata a lato; le
+   * statistiche.
+   */
+  let mode: "deck" | "adding" | "comparing" | "analytics" = "deck";
   let compared: string | undefined;
   let updateVersions = () => {};
   /** Gruppi della barra in uno stato diverso da quello di partenza, e il mazzo per cui si sono aperti. */
@@ -137,7 +140,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
   }
 
   function closePreview() {
-    if (comparing) {
+    if (mode === "comparing") {
       previewOpen = false;
       preview.classList.remove("open");
       return main.querySelector<HTMLElement>(`.row[data-focus$="/${CSS.escape(compared ?? "")}"]`)?.focus();
@@ -199,7 +202,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     hovered = undefined;
     choosing = false;
     previewOpen = false;
-    adding = comparing = false;
+    mode = "deck";
     draw();
     scrollTo(0, 0);
   }
@@ -339,35 +342,41 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
 
   function startAdding() {
     if (!deck) return;
-    if (!adding) pane.reset();
-    adding = true;
-    comparing = false;
+    if (mode !== "adding") pane.reset();
+    mode = "adding";
     previewOpen = false;
     draw();
     scrollTo(0, 0);
     pane.focus();
   }
-  function stopAdding() {
-    adding = false;
+  /** Torna al mazzo, sul comando `focus`. */
+  function back(focus: string) {
+    mode = "deck";
+    previewOpen = false;
     draw();
     scrollTo(0, 0);
-    root.querySelector<HTMLElement>('[data-focus="add"]')?.focus();
+    root.querySelector<HTMLElement>(`[data-focus="${focus}"]`)?.focus();
   }
+  const stopAdding = () => back("add");
+  const stopOther = () => back("more");
 
   function startComparing(id: string | undefined, start?: Pick<Comparison, "from" | "to">) {
     comparePane.begin(id, start);
-    comparing = true;
-    adding = previewOpen = false;
+    mode = "comparing";
+    previewOpen = false;
     compared = undefined;
     draw();
     scrollTo(0, 0);
     comparePane.focus();
   }
-  function stopComparing() {
-    comparing = previewOpen = false;
+
+  function startAnalytics(id: string | undefined) {
+    deckID = id;
+    mode = "analytics";
+    previewOpen = false;
     draw();
     scrollTo(0, 0);
-    root.querySelector<HTMLElement>('[data-focus="more"]')?.focus();
+    analyticsPane.focus();
   }
 
   const showVersions = (current: Deck) => { updateVersions = openVersions(current.id, { library, attempt, compare: startComparing }); };
@@ -473,6 +482,8 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
       { label: "Copia lista", run: () => copyList(current) },
       { label: "Versioni…", run: () => showVersions(current) },
       { label: "Confronta…", run: () => startComparing(current.id) },
+      { label: "Analytics", run: () => startAnalytics(current.id) },
+      { label: "Mano di prova…", run: () => openSampleHand(current, catalog) },
       { label: "Duplica", run: () => opening(() => library.duplicate(current)) },
       { label: "Cartella…", run: () => folderMenu(current, at) },
       { label: current.shared ? "Rendi personale (sparisce agli altri)" : "Condividi",
@@ -547,7 +558,8 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     return h("nav", { class: "sidebar", "aria-label": "Mazzi" },
       h("button", { class: "primary", "data-focus": "new", click: create }, "Nuovo mazzo"),
       h("button", { "data-focus": "import", click: importList }, "Importa lista…"),
-      h("button", { "data-focus": "compare", "aria-pressed": String(comparing), click: () => startComparing(deckID) }, "Confronto"),
+      h("button", { "data-focus": "compare", "aria-pressed": String(mode === "comparing"), click: () => startComparing(deckID) }, "Confronto"),
+      h("button", { "data-focus": "analytics", "aria-pressed": String(mode === "analytics"), click: () => startAnalytics(deckID) }, "Analytics"),
       ...avatarGroups(library.decks, catalog).map(({ id, title, folders }) => h("section", {},
         // Rilasciare sull'Avatar toglie il mazzo dalla cartella.
         dropFolder(h("h2", {}, toggle(id, title)), id, undefined),
@@ -571,6 +583,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
       h("button", {
         "data-focus": "menu", "aria-haspopup": "menu", click: (event: Event) => openMenu("Menu", below(event), [
           { label: "Nuovo mazzo", run: create }, { label: "Importa lista…", run: importList }, { label: "Confronto", run: () => startComparing(deckID) },
+          { label: "Analytics", run: () => startAnalytics(deckID) },
           { label: "Recupera mazzo…", run: recover },
           { label: "Esci", separated: true, run: leave },
         ]),
@@ -591,8 +604,12 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     dropZone,
   });
 
+  const statistics = { library, catalog, preferences: prefs, changed: () => { remember(); draw(); }, close: stopOther };
+  const analyticsPane = new AnalyticsPane({
+    ...statistics, choose: (id) => { deckID = id; selection = nothing; hovered = undefined; draw(); },
+  });
   const comparePane = new ComparePane({
-    library, catalog, close: stopComparing, redraw: () => draw(),
+    ...statistics, redraw: () => draw(),
     show: (card, opened) => {
       compared = card;
       if (opened && isNarrow()) previewOpen = true;
@@ -751,9 +768,9 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     const { unreadable } = library;
     layout.querySelector(".sidebar")?.remove();
     layout.prepend(sidebar());
-    layout.classList.toggle("adding", adding && deck !== undefined);
-    layout.classList.toggle("no-side", !prefs.preview && !adding && !comparing);
-    if (adding && deck) {
+    if (!deck && mode === "adding") mode = "deck";
+    layout.classList.toggle("adding", mode === "adding");
+    if (mode === "adding" && deck) {
       // Il campo di ricerca non si stacca mai dalla pagina, o chi scrive perderebbe il cursore.
       if (pane.node.parentElement !== main) main.replaceChildren(pane.node);
       pane.update(deck);
@@ -763,13 +780,15 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
       preview.replaceChildren(...pane.deckList(deck));
       preview.scrollTop = top;
       pane.reveal(preview);
-    } else if (comparing) {
+    } else if (mode === "analytics") {
+      if (analyticsPane.node.parentElement !== main) main.replaceChildren(analyticsPane.node);
+      analyticsPane.update(deckID);
+    } else if (mode === "comparing") {
       if (comparePane.node.parentElement !== main) main.replaceChildren(comparePane.node);
       comparePane.update();
       preview.setAttribute("aria-label", "Carta");
       drawCompared();
     } else {
-      adding = false;
       main.replaceChildren(...[picker(),
         unreadable ? h("p", { class: "warning" }, unreadable === 1
           ? "Un mazzo non si legge: forse è stato salvato da una versione più recente."
@@ -783,6 +802,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
       drawPreview();
       drawBar();
     }
+    layout.classList.toggle("no-side", mode === "deck" ? !prefs.preview : mode === "analytics" || (mode === "comparing" && comparePane.wide));
     layout.querySelector(".sidebar")!.scrollTop = scroll;
     if (focus !== undefined && !(document.activeElement as HTMLElement | null)?.dataset.focus) refocus(focus, place);
   }
@@ -792,7 +812,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     const find = (name: string) => root.querySelector<HTMLButtonElement>(`[data-focus="${CSS.escape(name)}"]`);
     const same = find(key) ?? (key.startsWith("less ") ? find(key.replace("less", "more")) : undefined)
       ?? (place >= 0 ? find(`card ${items[Math.min(place, items.length - 1)]?.id}`) : undefined)
-      ?? (adding ? find("search") : undefined);
+      ?? (mode === "adding" ? find("search") : undefined);
     if (same?.disabled) same.parentElement?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
     else same?.focus();
   }
@@ -816,11 +836,11 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
   /** Esc: chiude la ricerca, oppure toglie la scelta. Finestre, menu e campo di ricerca pieno pensano a sé. */
   function escape(event: KeyboardEvent) {
     if (event.defaultPrevented || document.querySelector("dialog[open], .menu")) return;
-    if (adding) {
+    if (mode === "adding") {
       if ((event.target as HTMLInputElement).type !== "search" || !(event.target as HTMLInputElement).value) stopAdding();
     } else if (previewOpen) closePreview();
-    else if (comparing) {
-      if (!(event.target as Element).matches("textarea, select")) stopComparing();
+    else if (mode !== "deck") {
+      if (!(event.target as Element).matches("textarea, select")) stopOther();
     }
     else if (selection.ids.size) choose(nothing);
   }

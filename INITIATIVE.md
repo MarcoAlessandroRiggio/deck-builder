@@ -109,7 +109,7 @@ partite raggruppate per mazzo.
 
 ## Web app per chi non ha un Mac
 
-**Stato:** In corso (dal 28/12/2026 il sito è online e gestisce i mazzi; tappe A, B, C, D ed E pubblicate; della E manca la prova sul sito vero). **Perché:** c'è un possibile
+**Stato:** In corso (dal 28/12/2026 il sito è online e gestisce i mazzi; tappe A, B, C, D, E ed F pubblicate; della F manca la prova sul sito vero). **Perché:** c'è un possibile
 utente Windows. Un sito vale anche per Linux e Android, senza installer, firma né aggiornamenti da distribuire.
 
 ### Verifiche (28/12/2026, richieste con un'origine di prova, senza accedere)
@@ -203,7 +203,7 @@ contatore di vita sono solo su iPhone: fuori dal piano.
       *Fatta quando*: si costruisce un mazzo da zero e la lista esportata è identica a quella del Mac.
       Ricerca e liste confrontate con `DeckCore` anche sul catalogo vero (1169 carte): nessuna differenza.
       - [x] Pubblicazione, con l'ok del proprietario (28/12/2026); provata da lui sul sito vero: funziona.
-      - [ ] Correzione dell'orologio nelle app: la corsa 74 è fallita (nessun runner da GitHub), esce con la 0.1.75.
+      - [x] Correzione dell'orologio nelle app: la corsa 74 è fallita (nessun runner da GitHub), è uscita con la 0.1.75 (28/12/2026).
 - [x] **D. Organizzazione.** (28/12/2026) Gruppi e cartelle che si chiudono, sei raggruppamenti, tag, selezione multipla, menu contestuali, trascinamento fra zone, tag e
       cartelle, tre colonne ridimensionabili, anteprima bloccabile. *Fatta quando*: la prova a mano del trascinamento riesce.
       Codice scritto il 28/12/2026. Raggruppamenti confrontati con `DeckCore` anche sul catalogo vero (1169 carte): nessuna
@@ -211,13 +211,19 @@ contatore di vita sono solo su iPhone: fuori dal piano.
       Differenza voluta dal Mac: lo Spellbook non prosegue nella seconda colonna, la pagina scorre.
       - [x] Pubblicazione, con l'ok del proprietario (28/12/2026, release 0.1.75).
       - [x] Provata dal proprietario sul sito vero, trascinamento compreso: funziona (28/12/2026).
-- [ ] **E. Versioni e Confronto.** Salva, ripristina, elimina, sincronizza; differenze zona per zona. L'Analytics affiancata arriva con F.
+- [x] **E. Versioni e Confronto.** (28/12/2026) Salva, ripristina, elimina, sincronizza; differenze zona per zona. L'Analytics affiancata arriva con F.
       Codice scritto il 28/12/2026 e provato nel browser su mazzi inventati; confronti e versioni rispondono come `DeckCore`
       sui casi condivisi. Il ripristino salva la lista di prima nella stessa scrittura, così non può restare a metà.
       - [x] Pubblicazione, con l'ok del proprietario (28/12/2026, release 0.1.76).
-      - [ ] Prova sul sito vero: una versione salvata sul sito si vede sul Mac o sull'iPhone, e viceversa.
-- [ ] **F. Analytics e mano di prova.** Statistiche, probabilità di soglia (in un Web Worker, con grafici SVG propri), Merlino, corti,
+      - [x] Provata dal proprietario sul sito vero, versioni fra dispositivi comprese: funziona (28/12/2026).
+- [ ] **F. Analytics e mano di prova.** Statistiche, probabilità di soglia (in un Web Worker, con grafici propri), Merlino, corti,
       mano di prova. *Fatta quando*: i numeri coincidono con quelli di `DeckCore` sui casi condivisi.
+      Codice scritto il 28/12/2026: i numeri coincidono sui casi condivisi e su 30 mazzi a caso di carte vere (10430 valori).
+      Provata nel browser su mazzi inventati. I grafici sono fatti di HTML e CSS, non SVG: i testi restano leggibili a ogni larghezza.
+      Differenze volute dal Mac: colori dei tipi scelti per chi non distingue bene i colori, curva anche come tabella, stessa
+      scala per le due curve del Confronto, «<0,1%» nella tabella al posto dei valori minuscoli.
+      - [x] Pubblicazione, con l'ok del proprietario (28/12/2026, release 0.1.77).
+      - [ ] Prova del proprietario sul sito vero.
 - [ ] **G. Play Sorcery Online.** Prima il caricamento manuale con etichette. Poi l'infrastruttura: percorso `/pso/*` su
       CloudFront verso `PsoBroker` e ritorno al sito dopo l'autorizzazione (oggi rimanda sempre a `deckbuilder-pso:`), senza cambiare
       il comportamento per il Mac né il redirect registrato su PSO; l'indirizzo del sito è un valore fisso in configurazione,

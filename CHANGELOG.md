@@ -11,6 +11,16 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ## Non rilasciato
 
+## 0.1.77 — 2026-12-28
+
+Nessuna novità nelle app per Mac e iPhone: la release esce perché cambiano i test condivisi con il sito.
+
+### Aggiunto
+- Web app: *Analytics* del mazzo, con gli stessi numeri del Mac: controlli, curva di mana, probabilità di soglia con
+  calcolatore, grafico e mulligan, indice di Merlino e indice delle corti.
+- Web app: nel *Confronto* le Analytics delle due liste affiancate, con la stessa scala per le due curve di mana.
+- Web app: *Mano di prova…* nel menu del mazzo.
+
 ## 0.1.76 — 2026-12-28
 
 ### Aggiunto

@@ -11,8 +11,13 @@ import { attributes, healed, ownerToConfirm, records } from "../src/sync.js";
 import { newestFirst, preserving, saving } from "../src/versions.js";
 import { extended, nothing, only, pruned, toggled } from "../src/selection.js";
 import {
-  avatarGroups, canFile, defaultColumns, flip, folderID, folderMates, folderNames, isClosed, preferences, resized, reveal,
+  avatarGroups, canFile, chartTypes, defaultColumns, flip, folderID, folderMates, folderNames, isClosed, percent, preferences, resized,
+  reveal, tablePercent, ticks,
 } from "../src/view-logic.js";
+import { answer, material } from "../src/analysis.js";
+import { merlinIndex } from "../src/merlin.js";
+import { thresholdTable } from "../src/odds.js";
+import { SampleHand } from "../src/stats.js";
 
 const card = (slug: string, engine: Partial<Card["engine"]> = {}, printings: Card["printings"] = []): Card => ({
   name: slug.toUpperCase(), slug, printings,
@@ -291,11 +296,66 @@ test("ridimensionando le colonne nessuna sparisce e il totale resta", () => {
 });
 
 test("le preferenze illeggibili tornano di serie", () => {
-  const standard = { grouping: "type", gallery: false, preview: true, columns: defaultColumns, side: 280 };
+  const standard = { grouping: "type", gallery: false, preview: true, columns: defaultColumns, side: 280, merlinSites: 5, merlinShare: 35 };
   for (const json of [null, "", "{", "7", '{"grouping":"toString","columns":[1,0,1],"side":"x"}']) {
     assert.deepEqual(preferences(json), standard);
   }
-  const saved = { grouping: "tag", gallery: true, preview: false, columns: [1, 2, 3], side: 300 };
+  const saved = { grouping: "tag", gallery: true, preview: false, columns: [1, 2, 3], side: 300, merlinSites: 7, merlinShare: 40 };
   assert.deepEqual(preferences(JSON.stringify(saved)), saved);
   assert.equal(preferences('{"side":9000}').side, 520);
+});
+
+test("la mano di prova pesca tre siti e tre incantesimi, senza doppioni né carte di altre zone", () => {
+  const entries = [
+    { card: "sito", zone: "atlas" as const, count: 5 }, { card: "magia", zone: "spellbook" as const, count: 2 },
+    { card: "altra", zone: "spellbook" as const, count: 2 }, { card: "riserva", zone: "collection" as const, count: 9 },
+  ];
+  const sample = new SampleHand(entries);
+  assert.equal(sample.hand.length, 6);
+  assert.deepEqual([sample.remaining("atlas"), sample.remaining("spellbook")], [2, 1]);
+  for (let i = 0; i < 5; i += 1) { sample.draw("atlas"); sample.draw("spellbook"); }
+  assert.deepEqual([...sample.hand].sort(), ["altra", "altra", "magia", "magia", "sito", "sito", "sito", "sito", "sito"]);
+  assert.deepEqual(new SampleHand([]).hand, []);
+  // Ogni ordine può uscire: con numeri diversi la mano cambia.
+  const hand = (random: number) => new SampleHand(entries, () => random).hand.slice(3).join();
+  assert.notEqual(hand(0), hand(0.99));
+});
+
+test("l'asse del grafico contiene il valore più alto con pochi numeri tondi", () => {
+  assert.deepEqual(ticks(17), [0, 5, 10, 15, 20]);
+  assert.deepEqual(ticks(0), [0, 1]);
+  for (let most = 1; most < 3000; most += 1) assert.ok(ticks(most).at(-1)! >= most && ticks(most).length <= 5, String(most));
+});
+
+test("il colore di un tipo non dipende dagli altri", () => {
+  assert.deepEqual(chartTypes(["Aura", "Minion", "Relic"]).map(({ type, color }) => `${type} ${color}`),
+    ["Minion minion", "Aura aura", "Relic other-type"]);
+});
+
+test("le percentuali hanno una o due cifre, o quante se ne chiedono", () => {
+  assert.deepEqual([0, 0.004, 0.0751, 0.426, 0.999, 1].map((value) => percent(value)), ["0%", "0,4%", "7,5%", "43%", "100%", "100%"]);
+  assert.equal(percent(0.4236, 1), "42,4%");
+  assert.deepEqual([0, 0.0002, 0.0022, 0.042, 1].map(tablePercent), ["0%", "<0,1%", "0,2%", "4,2%", "100%"]);
+});
+
+test("i numeri scelti per Merlino tornano fra quelli permessi", () => {
+  const saved = (merlinSites: unknown, merlinShare: unknown) => {
+    const read = preferences(JSON.stringify({ merlinSites, merlinShare }));
+    return [read.merlinSites, read.merlinShare];
+  };
+  assert.deepEqual(saved(undefined, "x"), [5, 35]);
+  assert.deepEqual(saved(99, 0), [10, 5]);
+  assert.deepEqual(saved(1, 42), [3, 40]);
+});
+
+test("il worker riceve solo le carte del mazzo e Merlin, e risponde come il calcolo diretto", () => {
+  const cards = catalog(card("merlin", { air: 1 }), card("altrove"), card("spire", { type: "Site", air: 1 }), card("spark", { type: "Magic", air: 1 }));
+  const deck = material([{ card: "spire", zone: "atlas", count: 2 }, { card: "spark", zone: "spellbook", count: 4 }], cards);
+  assert.deepEqual(deck.cards.map(({ slug }) => slug).sort(), ["merlin", "spark", "spire"]);
+  const sent = structuredClone(deck);
+  assert.deepEqual(answer(sent, { kind: "table", mulligan: 1 }), thresholdTable(deck, cards, 1));
+  assert.deepEqual(answer(sent, { kind: "merlin", share: 35, sites: 5 }), merlinIndex(deck, cards, 35, 5));
+  const requirement = { threshold: [1, 0, 0, 0], cost: 2 };
+  // I siti chiesti sono più di quelli dell'Atlas.
+  assert.deepEqual(answer(sent, { kind: "odds", requirement, sites: 9, mulligan: 0 }), { sites: 2, byMulligan: [1, 1, 1, 1], chart: [0, 1] });
 });

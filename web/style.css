@@ -296,3 +296,125 @@ a { color: var(--accent); }
 }
 .details { display: grid; gap: 12px; }
 .details .picture { max-width: 260px; margin: 0 auto; }
+
+.analytics { display: grid; gap: 20px; max-width: 760px; width: 100%; margin: 0 auto; }
+.analytics header select {
+  min-height: 38px; max-width: 260px; padding: 0 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+}
+.compare-analytics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 28px 24px; align-items: start; }
+.compare-analytics[hidden], .compare-result[hidden], .compare .segments[hidden] { display: none; }
+.compare-analytics > section { min-width: 0; }
+.compare-analytics > section > h2 { font-size: 17px; overflow-wrap: anywhere; }
+.compare-analytics > section > p { margin-bottom: 14px; }
+.stats { display: grid; gap: 20px; min-width: 0; container-type: inline-size; }
+.stats[hidden] { display: none; }
+.stats > section { min-width: 0; }
+.stats > section > h2 { margin: 0 0 6px 14px; }
+.stats [aria-busy="true"] { opacity: 0.55; }
+.box { display: grid; gap: 12px; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.box > * { min-width: 0; }
+.box .segments { justify-self: start; max-width: 100%; }
+.box .fold { justify-self: start; width: auto; font-weight: 650; }
+.box table { border-collapse: collapse; }
+.box thead th { color: var(--soft); font-weight: 400; }
+.box td, .box th { padding: 4px 8px; text-align: right; font-weight: 400; }
+.box th:first-child { text-align: left; }
+.calculator th svg, .need svg { width: 14px; height: 13px; margin-right: 8px; vertical-align: -1px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.box summary { cursor: pointer; color: var(--soft); }
+.box details table { margin-top: 8px; }
+.box details { overflow-x: auto; }
+
+/* I colori dei tipi si distinguono anche con le forme più comuni di daltonismo, se restano in questo ordine. */
+.stats { --minion: #257de0; --magic: #ee7fac; --artifact: #f2a600; --aura: #00b894; --other-type: #7b7f8c; --weak: #f08a24; }
+@media (prefers-color-scheme: dark) {
+  .stats { --minion: #338ced; --magic: #e24d8b; --artifact: #d28e05; --aura: #00a888; --other-type: #8a8e9b; --weak: #f08a24; }
+}
+.minion { background: var(--minion); } .magic { background: var(--magic); } .artifact { background: var(--artifact); }
+.aura { background: var(--aura); } .other-type { background: var(--other-type); }
+.current { background: var(--accent); } .other { background: color-mix(in srgb, var(--accent) 45%, var(--panel)); }
+.chart { font-size: 12px; }
+.chart > p { text-align: center; }
+.plot { position: relative; height: 180px; margin: 20px 0 22px 40px; display: flex; }
+.tick { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+.tick span { position: absolute; right: 100%; top: -9px; padding-right: 8px; color: var(--soft); }
+.chart-column { position: relative; flex: 1 1 0; display: flex; align-items: flex-end; justify-content: center; }
+.stack { position: relative; width: min(24px, 60%); display: flex; flex-direction: column; gap: 2px; }
+.part { flex: 1 1 0; min-height: 1px; }
+.stack .part:first-child, .cap + .part { border-radius: 4px 4px 0 0; }
+.cap { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); padding-bottom: 2px; color: var(--ink); }
+.name { flex: none; }
+.chart-column .name { position: absolute; top: 100%; left: 0; right: 0; padding-top: 4px; text-align: center; color: var(--soft); }
+.chart-column:hover .part { filter: brightness(1.12); }
+.tip {
+  display: none; position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, 14px); z-index: 1; padding: 6px 10px; white-space: nowrap;
+  color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgb(0 0 0 / 24%); pointer-events: none;
+}
+.tip > :first-child { color: var(--soft); }
+.chart-column:hover .tip { display: grid; }
+.legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 22px; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.swatch { width: 10px; height: 10px; border-radius: 3px; }
+
+.mark {
+  flex: none; width: 18px; height: 18px; display: inline-grid; place-items: center; border-radius: 50%; font-size: 11px; font-weight: 700; line-height: 1;
+  color: var(--panel); background: var(--soft);
+}
+.verdict { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
+.verdict.good { color: var(--good); } .verdict.borderline { color: var(--warning); } .verdict.bad { color: var(--danger); }
+.mark.good, .verdict.good .mark, .bar.good > span { background: var(--good); }
+.mark.borderline, .verdict.borderline .mark, .bar.borderline > span { background: var(--warning); }
+.mark.bad, .verdict.bad .mark, .bar.bad > span { background: var(--danger); }
+.index { grid-template-columns: 96px minmax(0, 1fr); gap: 16px; }
+.index > svg { width: 96px; max-height: 118px; color: var(--accent); }
+.index > div { display: grid; gap: 8px; align-content: start; }
+.score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.score > strong { font-size: 28px; line-height: 1; }
+.score .verdict { margin-left: auto; }
+.bar { height: 8px; border-radius: 4px; overflow: hidden; background: var(--line); }
+.bar span { display: block; height: 100%; border-radius: 4px; }
+.index-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) 48px 92px; align-items: center; gap: 4px 8px; min-height: 30px; }
+.index-row > strong { text-align: right; }
+.index-row .stepper { grid-column: 2 / -1; justify-content: flex-start; }
+.stats .stepper button { width: 32px; min-height: 30px; }
+.stats .stepper strong { min-width: 26px; }
+
+.odds-table { overflow-x: auto; }
+.odds-table table { width: 100%; min-width: 690px; table-layout: fixed; }
+.odds-table thead th:not(:first-child) { width: 48px; }
+.odds-table caption { caption-side: bottom; padding-top: 8px; text-align: left; }
+.odds-table th, .odds-table td { padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.odds-table td { font-size: 13px; text-align: center; background: color-mix(in srgb, var(--accent) var(--tint), transparent); }
+.odds-table thead th:not(:first-child) { text-align: center; }
+.odds-table td.weak { background: color-mix(in srgb, var(--weak) var(--tint), transparent); }
+.odds-table td.none { color: var(--soft); }
+.odds-table th button { min-height: 28px; width: 100%; padding: 2px 6px; border: 0; background: none; text-align: left; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.odds-table th button:hover { background: var(--hover); }
+.odds-table th button.allThresholds { display: grid; gap: 0; }
+.odds-table .castAtCost th { padding-left: 10px; }
+.odds-table .castAtCost th span { display: block; }
+.odds-table .symbols { flex-wrap: wrap; min-width: 0; }
+.odds-table .soft .symbols { display: inline-flex; vertical-align: -2px; }
+.calculator { display: grid; gap: 14px; }
+.calculator[hidden] { display: none; }
+.calculator > table { justify-self: start; }
+.calculation { display: grid; gap: 20px; }
+@container (min-width: 620px) { .calculation { grid-template-columns: 250px minmax(0, 1fr); } }
+.editor { display: grid; gap: 6px; align-content: start; }
+.editor select { min-height: 38px; flex: 1 1 0; min-width: 0; max-width: 170px; padding: 0 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.need { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.result-odds { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.odds-value strong { display: block; font-size: 34px; line-height: 1.1; font-variant-numeric: normal; }
+
+.hand-dialog { width: min(760px, calc(100vw - 32px)); }
+.hand { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.hand-dialog .actions { position: sticky; bottom: -20px; margin: 16px -20px -20px; padding: 12px 20px; background: var(--panel); }
+.hand-dialog .actions button:first-child { margin-right: auto; }
+@media (max-width: 820px) {
+  .stats .stepper button { width: 44px; min-height: 44px; }
+  .index { grid-template-columns: minmax(0, 1fr); }
+  .index > svg { width: 72px; }
+  .index-row { grid-template-columns: 18px minmax(0, 1fr) 44px 80px; }
+  .box .segments { flex-wrap: wrap; }
+  .hand { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+}
+@container (max-width: 600px) { .odds-table table { min-width: 630px; } }

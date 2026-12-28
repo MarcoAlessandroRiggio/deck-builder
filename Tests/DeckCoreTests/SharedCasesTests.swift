@@ -17,6 +17,7 @@ import Testing
         var sections = try JSONDecoder().decode(Object.self, from: data)
         let catalog = CardCatalog(cards: try sections["catalog"].read([Card].self))
         let library = CardCatalog(cards: try sections["library"].read([Card].self))
+        let analyticsCatalog = CardCatalog(cards: try sections["analyticsCatalog"].read([Card].self))
         let answers: [String: (Object) throws -> JSONValue] = [
             "formats": format, "versionFormats": versionFormat, "restoring": restoring, "sync": sync,
             "versionSync": versionSync, "applying": applying,
@@ -35,8 +36,12 @@ import Testing
                 .of(Zone.moveTargets(for: catalog[try $0["card"].read()], from: try $0["from"].read()))
             },
             "hashes": { .string(Decklist.hash(try $0["text"].read())) },
+            "analytics": { try self.analytics($0, catalog: analyticsCatalog) },
+            "odds": { try self.odds($0, catalog: analyticsCatalog) },
+            "thresholdTables": { try self.thresholdTable($0, catalog: analyticsCatalog) },
+            "merlin": { try self.merlin($0, catalog: analyticsCatalog) },
         ]
-        #expect(Set(sections.keys) == Set(answers.keys).union(["catalog", "library"]))
+        #expect(Set(sections.keys) == Set(answers.keys).union(["catalog", "library", "analyticsCatalog"]))
         let writing = ProcessInfo.processInfo.environment["SHARED_CASES_WRITE"] != nil
         for (section, answer) in answers {
             guard case .array(var cases) = sections[section] else {
@@ -247,6 +252,72 @@ import Testing
     private func restoring(_ input: Object) throws -> JSONValue {
         .of(Deck.restoring(
             try input["before"].read(), undoing: try input["after"].read(), from: try input["current"].read()))
+    }
+
+    // MARK: Analytics
+
+    /// L'ordine delle somme cambia le ultime cifre: si confrontano le prime nove dopo la virgola.
+    private func rounded(_ value: Double) -> Double { (value * 1e9).rounded() / 1e9 }
+
+    private func analytics(_ input: Object, catalog: CardCatalog) throws -> JSONValue {
+        let deck: Deck = try input["deck"].read()
+        let stats = DeckStats(deck: deck, catalog: catalog)
+        let courts = CourtIndex(deck: deck, catalog: catalog)
+        return .object([
+            "curve": .array(stats.curveSlices.map { .array([.of($0.cost), .string($0.type), .of($0.count)]) }),
+            "types": .array(stats.typeCounts.map { .array([.string($0.type), .of($0.count)]) }),
+            "average": .number(rounded(stats.averageCost)),
+            "elements": .array(Element.allCases.map {
+                .of([stats.elementCards[$0] ?? 0, stats.maxThreshold[$0] ?? 0, stats.siteThreshold[$0] ?? 0])
+            }),
+            "courts": courts.map {
+                .object([
+                    "elites": .of($0.elites), "uniques": .of($0.uniques), "spells": .of($0.spells),
+                    "tax": .number(rounded($0.tax)), "score": .of($0.score), "verdict": .string($0.verdict.label),
+                ])
+            } ?? .null,
+            "spellbook": .of(ThresholdOdds.spellbookCards(in: deck, catalog: catalog).map(\.slug)),
+            "textSites": .of(ThresholdOdds.textSites(in: deck, catalog: catalog).map(\.slug)),
+        ])
+    }
+
+    private func odds(_ input: Object, catalog: CardCatalog) throws -> JSONValue {
+        let threshold = try input["threshold"].read([String: Int].self)
+        var requirement = ThresholdRequirement(cost: try input["cost"].read())
+        for element in Element.allCases { requirement[element] = threshold[element.rawValue] ?? 0 }
+        let values = ThresholdOdds.probabilities(
+            of: requirement, sites: try input["sites"].read(),
+            in: AtlasProfile(deck: try input["deck"].read(), catalog: catalog), mulligan: try input["mulligan"].read())
+        return .object(["label": .string(requirement.label), "values": .of(values.map(rounded))])
+    }
+
+    private func thresholdTable(_ input: Object, catalog: CardCatalog) throws -> JSONValue {
+        let table = ThresholdTable(
+            deck: try input["deck"].read(), catalog: catalog, mulligan: try input["mulligan"].read())
+        return .object([
+            "sites": .of(table.sites),
+            "rows": .array(table.rows.map { row in
+                .object([
+                    "kind": .string("\(row.kind)"), "label": .string(row.requirement.label),
+                    "values": .of(row.values.map { $0.map(rounded) }),
+                    "weakness": .of(row.values.map { $0.map { rounded(ThresholdTable.weakness($0)) } }),
+                ])
+            }),
+        ])
+    }
+
+    private func merlin(_ input: Object, catalog: CardCatalog) throws -> JSONValue {
+        let index = MerlinIndex(
+            deck: try input["deck"].read(), catalog: catalog, sharePercent: try input["share"].read(),
+            sites: try input["sites"].read())
+        guard let index else { return .null }
+        return .object([
+            "sites": .of(index.sites), "access": .number(rounded(index.access)),
+            "accessVerdict": .string(index.accessVerdict.label), "share": .number(rounded(index.share)),
+            "goodShare": .number(index.goodShare), "shareVerdict": .string(index.shareVerdict.label),
+            "magics": .of(index.magics), "spells": .of(index.spells), "inDeck": .of(index.inDeck),
+            "score": .of(index.score), "verdict": .string(index.verdict.label),
+        ])
     }
 
     // MARK: Sincronizzazione

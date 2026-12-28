@@ -3,6 +3,7 @@
 import type { Catalog } from "./catalog.js";
 import type { Deck } from "./deck.js";
 import { isGrouping, type Grouping } from "./grouping.js";
+import { merlinShare, merlinSites, within } from "./merlin.js";
 
 const compare = (a: string, b: string) => a.localeCompare(b, "it", { numeric: true, sensitivity: "base" });
 
@@ -86,6 +87,31 @@ export function resized(columns: readonly number[], index: number, change: numbe
 export const sideWidth = { least: 230, standard: 280, most: 520 };
 export const sideWidthWithin = (width: number) => Math.min(Math.max(Math.round(width), sideWidth.least), sideWidth.most);
 
+// MARK: Numeri e grafici
+
+/** Una percentuale con `digits` cifre dopo la virgola, o senza dirlo con una o due cifre in tutto («7,5%», «42%»). */
+export const percent = (value: number, digits?: number) => value.toLocaleString("it", {
+  style: "percent", ...(digits === undefined ? { maximumSignificantDigits: 2 } : { minimumFractionDigits: digits, maximumFractionDigits: digits }),
+});
+/** Per le celle strette: sotto l'1% una cifra sola, sotto lo 0,1% si dice soltanto che non è zero. */
+export const tablePercent = (value: number) =>
+  value > 0 && value < 0.001 ? "<0,1%" : value < 0.01 ? percent(value, value === 0 ? 0 : 1) : percent(value);
+export const decimal = (value: number, digits: number) =>
+  value.toLocaleString("it", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+/** I valori dell'asse: da zero al primo numero tondo che contiene `most`, in quattro passi al più. */
+export function ticks(most: number): number[] {
+  const step = [1, 2, 5].flatMap((n) => [n, n * 10, n * 100]).sort((a, b) => a - b).find((n) => n * 4 >= most) ?? most;
+  return Array.from({ length: Math.max(1, Math.ceil(most / step)) + 1 }, (_, index) => index * step);
+}
+
+const typeOrder = ["Minion", "Magic", "Artifact", "Aura"];
+/** I tipi nell'ordine in cui si impilano. Il colore è del tipo, non del posto: due vicini si distinguono sempre. */
+export const chartTypes = (types: readonly string[]): { type: string; color: string }[] => [
+  ...typeOrder.filter((type) => types.includes(type)).map((type) => ({ type, color: type.toLowerCase() })),
+  ...types.filter((type) => !typeOrder.includes(type)).map((type) => ({ type, color: "other-type" })),
+];
+
 // MARK: Preferenze
 
 export interface Preferences {
@@ -94,6 +120,9 @@ export interface Preferences {
   preview: boolean;
   columns: readonly number[];
   side: number;
+  /** I siti in gioco e la quota di magic, in percentuale, dell'indice di Merlino. */
+  merlinSites: number;
+  merlinShare: number;
 }
 
 /** Ciò che il browser ricorda della schermata; quello che non si legge torna com'è di serie. */
@@ -108,5 +137,6 @@ export function preferences(json: string | null): Preferences {
     columns: Array.isArray(columns) && columns.length === 3 && columns.every((width) => Number.isFinite(width) && width > 0)
       ? columns : defaultColumns,
     side: Number.isFinite(saved?.side) ? sideWidthWithin(saved.side) : sideWidth.standard,
+    merlinSites: within(merlinSites, saved?.merlinSites), merlinShare: within(merlinShare, saved?.merlinShare),
   };
 }

@@ -2,7 +2,7 @@
 
 import { elements, imageURLs, thresholdText, typeline, type Card, type Element } from "./catalog.js";
 import { copyLimit } from "./rules.js";
-import { h, type Child } from "./ui.js";
+import { h, svg, type Child } from "./ui.js";
 
 const paths = {
   fire: "M1 12 L13 12 L7 1 Z",
@@ -11,15 +11,8 @@ const paths = {
   earth: "M1 1 L13 1 L7 12 Z M2.5 6.8 L11.5 6.8",
 };
 
-export function elementIcon(element: Element): SVGElement {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 14 13");
-  svg.setAttribute("aria-hidden", "true");
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", paths[element]);
-  svg.append(path);
-  return svg;
-}
+export const elementIcon = (element: Element) =>
+  svg("svg", { viewBox: "0 0 14 13", "aria-hidden": "true" }, svg("path", { d: paths[element] }));
 
 export function symbols(card: Card): HTMLElement {
   const box = h("span", { class: "symbols" });

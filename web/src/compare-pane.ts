@@ -1,16 +1,16 @@
 // La schermata Confronto (vedi `CompareView.swift`). I campi restano sempre gli stessi elementi: un ridisegno (per
 // esempio dopo una sincronizzazione) non chiude una scelta aperta e non sposta il cursore.
 
-import type { Catalog } from "./catalog.js";
 import { candidates, changes, delta, diff, lists, unknownLines, visibleSections, type Comparison } from "./comparison.js";
 import { zoneLabels } from "./deck.js";
 import { isCuriosaLink } from "./decklist.js";
 import type { Library } from "./library.js";
+import { curveTop, deckStats } from "./stats.js";
+import { StatsView, type StatsHost } from "./stats-view.js";
 import { h, versionTitle } from "./ui.js";
 
-interface Host {
+interface Host extends StatsHost {
   library: Library;
-  catalog: Catalog;
   /** Una carta indicata col mouse o con la tastiera; `open` se l'ha scelta apposta. */
   show: (card: string, open: boolean) => void;
   /** Le scelte sono cambiate. */
@@ -44,8 +44,21 @@ export class ComparePane {
   private readonly summary = h("p", { class: "compare-summary", role: "status" });
   private readonly equalLabel = h("label", { class: "check" }, this.equal, "Mostra le carte uguali");
   private readonly result = h("div", { class: "compare-result" });
+  /** Le carte, o le statistiche delle due liste affiancate. */
+  private page: "cards" | "analytics" = "cards";
+  private readonly pages = ([["cards", "Carte"], ["analytics", "Analytics"]] as const).map(([page, label]) => ({
+    page, button: h("button", {
+      class: "segment", "data-focus": `compare ${page}`, click: () => { this.page = page; this.host.redraw(); },
+    }, label),
+  }));
+  private readonly pageChoice = h("div", { class: "segments", role: "group", "aria-label": "Mostra" }, ...this.pages.map(({ button }) => button));
+  private readonly columns: { title: HTMLElement; side: HTMLElement; stats: StatsView }[];
+  private readonly analytics: HTMLElement;
 
   constructor(private readonly host: Host) {
+    this.columns = ["left", "right"].map((id) => ({ title: h("h2"), side: h("p", { class: "soft" }), stats: new StatsView(host, id) }));
+    this.analytics = h("div", { class: "compare-analytics" },
+      ...this.columns.map(({ title, side, stats }) => h("section", {}, title, side, stats.node)));
     this.node = h("div", { class: "compare" },
       h("header", {}, h("div", { class: "title" }, h("h1", {}, "Confronto")),
         h("div", { class: "commands" }, h("button", { class: "primary", "data-focus": "compare done", click: host.close }, "Fatto"))),
@@ -54,7 +67,7 @@ export class ComparePane {
         h("div", {}, h("h2", {}, "L’altra lista"),
           h("div", { class: "segments", role: "group", "aria-label": "L’altra lista" }, ...this.sources.map(({ button }) => button)),
           this.other.label, this.paste, this.from.label, this.to.label, this.problem)),
-      h("div", { class: "compare-head" }, this.summary, this.equalLabel), this.result);
+      h("div", { class: "compare-head" }, this.pageChoice, this.summary, this.equalLabel), this.result, this.analytics);
   }
 
   /** Senza `start` si confronta il mazzo `deckID` con un altro; con `start` due sue liste. */
@@ -65,6 +78,9 @@ export class ComparePane {
       source: start ? "version" : single ? "text" : "deck",
     };
   }
+
+  /** Le statistiche sono in mostra: servono tutto lo spazio. */
+  get wide() { return this.page === "analytics" && !this.analytics.hidden; }
 
   focus() { this.mine.select.focus(); }
 
@@ -113,10 +129,34 @@ export class ComparePane {
       : unknown.length ? `Non riconosciuto, quindi escluso dal confronto: ${unknown.join(" · ")}` : "";
 
     const { base, other } = lists(comparison, decks, versions, catalog);
-    this.equalLabel.hidden = !base || !other;
+    const analysing = base !== undefined && other !== undefined && this.page === "analytics";
+    this.pageChoice.hidden = !base || !other;
+    for (const { page, button } of this.pages) button.setAttribute("aria-pressed", String(page === this.page));
+    this.equalLabel.hidden = !base || !other || analysing;
+    this.result.hidden = analysing;
+    this.analytics.hidden = !analysing;
     if (!base || !other) {
       this.summary.textContent = "Scegli le due liste da confrontare.";
       this.result.replaceChildren();
+      return;
+    }
+    if (analysing) {
+      const named = (id: string | undefined) => {
+        const version = versions.find((v) => v.id === id);
+        return version ? versionTitle(version) : "Lista attuale";
+      };
+      const mine = decks.find(({ id }) => id === deckID)!.name;
+      const shown = source === "version" ? [[named(comparison.from), `Da, ${mine}`, base], [named(comparison.to), `A, ${mine}`, other]] as const
+        : [[mine, "Il mio mazzo", base],
+          [source === "text" ? "Lista incollata" : decks.find(({ id }) => id === comparison.otherID)!.name, "L’altra lista", other]] as const;
+      const top = Math.max(...[base, other].map((entries) => curveTop(deckStats({ entries: [...entries] }, catalog))));
+      this.summary.textContent = "";
+      this.columns.forEach(({ title, side, stats }, index) => {
+        const [name, where, entries] = shown[index]!;
+        title.textContent = name;
+        side.textContent = where;
+        stats.update(entries, top);
+      });
       return;
     }
     const sections = diff(base, other, catalog);

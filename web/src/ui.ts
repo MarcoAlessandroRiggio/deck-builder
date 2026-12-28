@@ -17,6 +17,24 @@ export function h(tag: string, props: Props = {}, ...children: Child[]): HTMLEle
   return node;
 }
 
+/** Come `h`, per i disegni. */
+export function svg(tag: string, attributes: Record<string, string | number> = {}, ...children: Node[]): SVGElement {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
+  node.append(...children);
+  return node;
+}
+
+/** Ridisegna una parte di pagina: chi la usa con la tastiera si ritrova sullo stesso comando, o accanto se è spento. */
+export function keepingFocus(node: HTMLElement, work: () => void) {
+  const key = node.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.focus : undefined;
+  work();
+  if (key === undefined) return;
+  const same = node.querySelector<HTMLButtonElement>(`[data-focus="${CSS.escape(key)}"]`);
+  if (same?.disabled) same.parentElement?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+  else same?.focus();
+}
+
 export function showMessage(root: HTMLElement, title: string, text: string, ...actions: [string, () => void][]) {
   root.replaceChildren(
     h("main", { class: "message" }, h("h1", {}, title), h("p", {}, text),

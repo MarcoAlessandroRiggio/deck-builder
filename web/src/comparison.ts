@@ -66,7 +66,7 @@ export interface Comparison {
   text: string;
 }
 
-const alphabetical = new Intl.Collator("it", { numeric: true });
+export const alphabetical = new Intl.Collator("it", { numeric: true });
 /** I mazzi scelti come altra lista: tutti tranne quello di partenza. */
 export const candidates = ({ deckID }: Comparison, decks: readonly Deck[]) =>
   decks.filter((deck) => deck.id !== deckID).sort((a, b) => alphabetical.compare(a.name, b.name));
