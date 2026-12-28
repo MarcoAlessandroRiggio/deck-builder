@@ -1,7 +1,7 @@
 // Le regole del Constructed (vedi `DeckRules` in `Stats.swift` e `Zone` in `Deck.swift`).
 
 import type { Card, Catalog } from "./catalog.js";
-import { total, type Deck, type Zone } from "./deck.js";
+import { total, zones, type Deck, type Zone } from "./deck.js";
 
 const copyLimits: Record<string, number> = { Ordinary: 4, Exceptional: 3, Elite: 2, Unique: 1 };
 
@@ -17,6 +17,11 @@ export function naturalZone(card: Card): Zone {
   if (card.engine.category === "Avatar") return "avatar";
   return card.engine.category === "Site" ? "atlas" : "spellbook";
 }
+
+/** Zone di «Sposta in»: dove la carta può stare, tranne dov'è e l'Avatar (si cambia aggiungendone un altro). */
+export const moveTargets = (card: Card | undefined, from: Zone): Zone[] =>
+  zones.filter((zone) => card !== undefined && zone !== from && zone !== "avatar"
+    && [naturalZone(card), "collection", "maybeboard"].includes(zone));
 
 /** Gli stessi avvisi di `DeckRules.issues`. */
 export function issues(deck: Deck, catalog: Catalog): string[] {

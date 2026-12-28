@@ -16,15 +16,22 @@ import Testing
         let data = try Data(contentsOf: Self.file)
         var sections = try JSONDecoder().decode(Object.self, from: data)
         let catalog = CardCatalog(cards: try sections["catalog"].read([Card].self))
+        let library = CardCatalog(cards: try sections["library"].read([Card].self))
         let answers: [String: (Object) throws -> JSONValue] = [
             "formats": format, "versionFormats": versionFormat, "restoring": restoring, "sync": sync,
             "versionSync": versionSync, "applying": applying,
             "operations": { try self.operations($0, catalog: catalog) },
             "rules": { try self.rules($0, catalog: catalog) },
             "fingerprints": { .string(DeckVersion.fingerprint(try $0["entries"].read())) },
+            "searches": { try self.search($0, catalog: library) },
+            "exports": { .string(Decklist.export(try $0["deck"].read(), catalog: library)) },
+            "imports": { try self.importing($0, catalog: library) },
+            "moveTargets": {
+                .of(Zone.moveTargets(for: catalog[try $0["card"].read()], from: try $0["from"].read()))
+            },
             "hashes": { .string(Decklist.hash(try $0["text"].read())) },
         ]
-        #expect(Set(sections.keys) == Set(answers.keys).union(["catalog"]))
+        #expect(Set(sections.keys) == Set(answers.keys).union(["catalog", "library"]))
         let writing = ProcessInfo.processInfo.environment["SHARED_CASES_WRITE"] != nil
         for (section, answer) in answers {
             guard case .array(var cases) = sections[section] else {
@@ -99,6 +106,9 @@ import Testing
             case "drag":
                 let zone = try need(step.to.flatMap(Zone.init))
                 deck.drag(try need(step.entry), to: zone, catalog: catalog, copies: step.copies)
+            case "searchAdjust":
+                deck.searchAdjust(try need(catalog[try need(step.card)]), in: try need(step.zone), by: try need(step.by))
+            case "remove": deck.removeEntries(Set(try need(step.cards)))
             case "setFolder": deck.setFolder(step.name)
             case "addTag": deck.addTag(try need(step.tag))
             case "setTag":
@@ -115,6 +125,29 @@ import Testing
             }
         }
         return .of(deck)
+    }
+
+    /// Le carte trovate, in ordine, e quella che Invio aggiunge.
+    private func search(_ input: Object, catalog: CardCatalog) throws -> JSONValue {
+        struct Input: Decodable {
+            var text, type, rarity, set: String?
+            var elements: Set<Element>?
+            var cost, power: Int?
+        }
+        let input = try input["filter"].read(Input.self)
+        var filter = CardFilter()
+        filter.text = input.text ?? ""
+        (filter.type, filter.rarity, filter.set) = (input.type, input.rarity, input.set)
+        (filter.elements, filter.cost, filter.power) = (input.elements ?? [], input.cost, input.power)
+        let results = catalog.search(filter)
+        return .object([
+            "cards": .of(results.map(\.slug)), "best": .of(CardCatalog.best(in: results, for: filter.text)?.slug),
+        ])
+    }
+
+    private func importing(_ input: Object, catalog: CardCatalog) throws -> JSONValue {
+        let result = Decklist.parse(try input["text"].read(), name: "Lista", catalog: catalog)
+        return .object(["entries": .of(result.deck.entries), "unknown": .of(result.unknown)])
     }
 
     private func rules(_ input: Object, catalog: CardCatalog) throws -> JSONValue {

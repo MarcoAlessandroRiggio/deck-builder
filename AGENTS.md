@@ -175,8 +175,8 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
 
 ## Web app (`web/`)
 
-Sito statico in TypeScript per chi non ha un Mac: per ora i mazzi si gestiscono (crea, rinomina, cartelle, note, condividi,
-elimina, annulla) ma le carte dentro non si modificano. Nessuna dipendenza nel sito: solo
+Sito statico in TypeScript per chi non ha un Mac: si gestiscono i mazzi e si modificano le carte
+(ricerca, copie, spostamenti, liste); mancano le funzioni delle tappe D–H di `INITIATIVE.md`. Nessuna dipendenza nel sito: solo
 `typescript` e i tipi di Node per compilare e provare. L'infrastruttura (S3, CloudFront, `/broker`) è in
 `deck-builder-infra`; stato e passi in `INITIATIVE.md`.
 
@@ -190,13 +190,14 @@ npm run publish-site        # carica il sito a mano: di norma lo fa la CI. Solo 
 - `src/`: `deck.ts` (formato di mazzi e versioni), `deck-edit.ts` (modifiche, tag, annulla), `rules.ts` (limiti e avvisi),
   `versions.ts`, `sync.ts` (piano di sincronizzazione: decide soltanto), `aws.ts` (firma, lettura e scrittura della tabella),
   `library.ts` (mazzi nel browser: modifiche, annulla, copie di riserva, sincronizzazione), `idb.ts` (IndexedDB), `cloud.ts`
-  (quando sincronizzare), `catalog.ts`, `view-logic.ts` (decisioni senza DOM), `discord.ts` (accesso, rinnovo),
-  `cards-cache.ts`, `ui.ts` (finestre e menu), `app.ts` (schermata), `session.ts` (dopo l'accesso), `main.ts` (avvio). `dev/`
+  (quando sincronizzare), `catalog.ts`, `search.ts` (filtri e ricerca), `decklist.ts` (liste testuali), `view-logic.ts` (decisioni senza DOM), `discord.ts` (accesso, rinnovo),
+  `cards-cache.ts`, `ui.ts` (finestre e menu), `card-parts.ts` (immagine e testo di una carta), `add-pane.ts` (aggiunta di
+  carte), `app.ts` (schermata), `session.ts` (dopo l'accesso), `main.ts` (avvio). `dev/`
   non si pubblica.
 - **Ogni modifica passa da `Library`** (`edit`, `insert`, `trash`…): rilegge l'archivio sotto un blocco comune a tutte le
   schede e scrive in una sola transazione. Mai scrivere in IndexedDB o in tabella da altre parti. Le scritture in tabella sono vere e
   arrivano a Mac e iPhone: si prova con `/demo`, non con l'account di qualcuno.
-- **Casi condivisi con Swift** (`Tests/Shared/cases.json`): formato, modifiche, limiti, annulla e sincronizzazione si provano
+- **Casi condivisi con Swift** (`Tests/Shared/cases.json`): formato, modifiche, limiti, ricerca, liste, annulla e sincronizzazione si provano
   sugli stessi casi in `SharedCasesTests.swift` e `web/test/shared.test.ts`. Il riferimento è `DeckCore`: se cambia una regola,
   o si aggiunge un caso, `SHARED_CASES_WRITE=1 swift test --filter SharedCases` riscrive i risultati (`expected`): rileggi le
   differenze, poi adegua il TypeScript. Mai scriverli a mano. Raggruppamenti, elenco dei mazzi e immagini non sono ancora lì.
@@ -308,7 +309,8 @@ token sia di questa applicazione e di un account in elenco, poi presta un ruolo 
 Tabella DynamoDB definita nel repository `deck-builder-infra` (CDK). Partizioni `USER#<utente>` (mazzi personali) e
 `SHARED`. Vince la modifica più recente; le eliminazioni restano come segnaposto. `DeckLibrary.apply` e
 `SyncPlan.downloadsToApply/removalsToApply` evitano di sovrascrivere mazzi cambiati durante la sincronizzazione.
-- **Orologio**: la versione è la data di modifica del dispositivo. `DeckLibrary.healClock` (all'inizio di ogni
+- **Orologio**: la versione è la data di modifica del dispositivo, sempre successiva a quella precedente del mazzo
+  (`DeckLibrary.next`). `DeckLibrary.healClock` (all'inizio di ogni
   sincronizzazione) riporta a «adesso» le date oltre 5 minuti nel futuro, altrimenti batterebbero per sempre le
   modifiche vere fatte dopo. AWS rifiuta comunque le richieste firmate con un orologio molto sballato.
 - **Proprietario dei mazzi**: `sync-owner.txt` (nella cartella dati) tiene l'utente con cui si è sincronizzato per

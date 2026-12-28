@@ -1,11 +1,15 @@
 // La schermata.
 
-import { elements, imageURLs, thresholdText, typeline, type Card, type Catalog } from "./catalog.js";
+import { AddPane } from "./add-pane.js";
+import { details, picture, symbols } from "./card-parts.js";
+import type { Catalog } from "./catalog.js";
 import type { Cloud } from "./cloud.js";
-import { setFolder } from "./deck-edit.js";
-import { total, zoneLabels, zones, type Deck, type Zone } from "./deck.js";
+import { move, removeEntries, room, setFolder } from "./deck-edit.js";
+import { exportList, isCuriosaLink, parseList } from "./decklist.js";
+import { entryID, total, zoneLabels, zones, type Deck, type Zone } from "./deck.js";
 import type { Library } from "./library.js";
-import { copyLimit, issues } from "./rules.js";
+import { issues, moveTargets } from "./rules.js";
+import { stepEntry } from "./search.js";
 import { askText, below, confirmation, dialog, h, openMenu, toast, type Child, type MenuItem } from "./ui.js";
 import { avatarGroups, deckGroups, folderMates, folderNames, type Item } from "./view-logic.js";
 
@@ -18,47 +22,6 @@ export interface Services {
   signIn: () => void;
 }
 
-const paths = {
-  fire: "M1 12 L13 12 L7 1 Z",
-  air: "M1 12 L13 12 L7 1 Z M2.5 6.2 L11.5 6.2",
-  water: "M1 1 L13 1 L7 12 Z",
-  earth: "M1 1 L13 1 L7 12 Z M2.5 6.8 L11.5 6.8",
-};
-
-function symbols(card: Card): HTMLElement {
-  const box = h("span", { class: "symbols" });
-  const label = thresholdText(card);
-  if (!label) return box;
-  box.setAttribute("role", "img");
-  box.setAttribute("aria-label", label);
-  for (const element of elements) {
-    for (let i = 0; i < card.engine[element]; i += 1) {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("viewBox", "0 0 14 13");
-      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      path.setAttribute("d", paths[element]);
-      svg.append(path);
-      box.append(svg);
-    }
-  }
-  return box;
-}
-
-/** L'immagine della carta; se una stampa manca prova le altre, e senza immagini resta il nome. */
-function picture(card: Card | undefined, name: string, lazy: boolean): HTMLElement {
-  const box = h("span", { class: "picture" }, h("span", { class: "missing" }, name));
-  const urls = card ? imageURLs(card) : [];
-  const next = () => {
-    const url = urls.shift();
-    if (!url) return;
-    const image = h("img", { alt: "", src: url, ...(lazy ? { loading: "lazy" } : {}) });
-    image.addEventListener("error", () => { image.remove(); next(); });
-    box.append(image);
-  };
-  next();
-  return box;
-}
-
 const time = new Intl.DateTimeFormat("it", { hour: "2-digit", minute: "2-digit" });
 const dateAndTime = new Intl.DateTimeFormat("it", { dateStyle: "medium", timeStyle: "short" });
 
@@ -67,35 +30,40 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
   let deckID: string | undefined;
   let deck: Deck | undefined;
   let selected: Item | undefined;
+  let position = 0;
   let gallery = false;
   let zone: Zone = "spellbook";
   let previewOpen = false;
+  /** La ricerca al posto dell'elenco, con il mazzo a lato. */
+  let adding = false;
 
   const preview = h("aside", { class: "preview", "aria-label": "Carta" });
+  const main = h("main");
+  const layout = h("div", { class: "layout" }, main, preview);
 
   function drawPreview(item: Item | undefined) {
-    const { card, name } = item ?? {};
-    const limit = card && copyLimit(card);
-    const facts = card && [card.engine.type, card.engine.rarity, card.engine.cost !== null && `costo ${card.engine.cost}`];
     const warnings = deck ? issues(deck, catalog) : [];
     preview.classList.toggle("open", previewOpen);
     preview.replaceChildren(
       h("button", { class: "narrow", click: closePreview }, "Torna al mazzo"),
-      ...(item && name
-        ? [
-            picture(card, name, false),
-            h("div", {},
-              h("h2", { class: "card-name" }, name),
-              card && h("p", { class: "soft" }, typeline(card)),
-              h("p", {}, card ? facts!.filter(Boolean).join(", ") : "Carta non presente nel catalogo."),
-              card && thresholdText(card) ? h("p", {}, thresholdText(card)) : undefined),
-            card?.engine.rules ? h("p", { class: "rules" }, card.engine.rules) : undefined,
-            limit !== undefined ? h("p", { class: "soft" }, `Massimo ${limit} nel mazzo.`) : undefined,
-          ]
-        : []).filter((node) => node !== undefined),
+      ...(item ? [...details(item.card, item.name), entryTools(item)] : []).filter((node) => node !== undefined),
       h("section", { class: "checks" }, h("h3", {}, "Controllo del mazzo"),
         ...(warnings.length ? warnings.map((w) => h("p", { class: "warning" }, w)) : [h("p", {}, "Nessun problema.")])),
     );
+  }
+
+  /** Copie, spostamenti e rimozione della carta nell'anteprima. */
+  function entryTools(item: Item) {
+    const { entry } = item;
+    const step = (delta: number, label: string, focus: string, disabled = false) => h("button", {
+      "aria-label": `${label} di ${item.name}`, "data-focus": focus, disabled, click: () => stepCopies(item, delta),
+    }, delta > 0 ? "+" : "−");
+    return h("div", { class: "entry-tools", role: "group", "aria-label": `${item.name}, ${zoneLabels[entry.zone]}` },
+      entry.zone === "avatar" ? undefined : h("div", { class: "stepper" },
+        step(-1, "Togli una copia", "tool less"), h("strong", {}, String(entry.count)),
+        step(1, "Aggiungi una copia", "tool more", full(item)), h("span", { class: "soft" }, zoneLabels[entry.zone])),
+      ...moveItems(item).map(({ label, run }) => h("button", { "data-focus": `tool ${label}`, click: run }, label)),
+      h("button", { "data-focus": "tool remove", click: () => removeCard(item) }, "Rimuovi dal mazzo"));
   }
 
   function closePreview() {
@@ -110,6 +78,8 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
       class: `card ${className}`,
       "data-focus": `card ${item.entry.zone}/${item.entry.card}`,
       "aria-current": same ? "true" : "false",
+      contextmenu: context((at) => openMenu(item.name, at, entryItems(item))),
+      keydown: (event: KeyboardEvent) => { if (event.key === "Delete") removeCard(item); },
       mouseenter: () => { if (!previewOpen) drawPreview(item); },
       mouseleave: () => { if (!previewOpen) drawPreview(selected); },
       click: (event: MouseEvent) => {
@@ -126,7 +96,9 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
   function open(id: string) {
     deckID = id;
     selected = undefined;
+    position = 0;
     previewOpen = false;
+    adding = false;
     draw();
     scrollTo(0, 0);
   }
@@ -143,14 +115,111 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
   }
   const edit = (decks: readonly Deck[], change: (deck: Deck) => Deck) =>
     attempt(() => library.edit(decks.map((d) => d.id), change));
-  const adding = (work: () => Promise<Deck>) => attempt(async () => open((await work()).id));
+  const opening = (work: () => Promise<Deck>) => attempt(async () => open((await work()).id));
 
-  const create = () => adding(() => library.create());
+  const create = () => opening(() => library.create());
   const revert = (work: () => Promise<boolean>) => attempt(async () => {
     if (!await work()) toast("Il mazzo è cambiato altrove: non c’è nulla da annullare senza rovinarlo.");
   });
   const undo = () => { if (library.canUndo) void revert(() => library.undo()); };
   const redo = () => { if (library.canRedo) void revert(() => library.redo()); };
+
+  /** Cambia il mazzo aperto; se la regola non lascia fare nulla lo dice. */
+  const change = (work: (deck: Deck) => Deck, refused: string) => attempt(async () => {
+    if (deckID !== undefined && !await library.edit([deckID], work)) toast(refused);
+  });
+  const full = ({ card, entry }: Item) => deck !== undefined && card !== undefined && room(deck, card, entry.zone) === 0;
+  const limitReached = "Limite di copie raggiunto.";
+  const stepCopies = (item: Item, delta: number) => change((d) => stepEntry(d, item.entry, delta, catalog), limitReached);
+  function removeCard(item: Item) {
+    const id = entryID(item.entry);
+    // Dopo si passa alla carta che prende il suo posto, anche se quella scelta era un'altra.
+    selected = item;
+    if (deck) position = deckGroups(deck, catalog).flatMap((group) => group.items).findIndex((other) => entryID(other.entry) === id);
+    return change((d) => removeEntries(d, [id]), "La carta non è più nel mazzo.");
+  }
+  const moveItems = ({ card, entry }: Item): MenuItem[] => moveTargets(card, entry.zone).map((to) => ({
+    label: `Sposta in ${zoneLabels[to]}`,
+    run: () => change((d) => move(d, entryID(entry), to, catalog), `Non si può spostare in ${zoneLabels[to]}: ${limitReached.toLowerCase()}`),
+  }));
+  function entryItems(item: Item): MenuItem[] {
+    const moves = moveItems(item);
+    return [
+      ...(item.entry.zone === "avatar" ? [] : [
+        ...(full(item) ? [] : [{ label: "Aggiungi una copia", run: () => stepCopies(item, 1) }]),
+        { label: "Togli una copia", run: () => stepCopies(item, -1) },
+      ]),
+      ...moves.map((move, index) => ({ ...move, separated: index === 0 && item.entry.zone !== "avatar" })),
+      { label: "Rimuovi dal mazzo", separated: true, run: () => removeCard(item) },
+    ];
+  }
+
+  function startAdding() {
+    if (!deck) return;
+    if (!adding) pane.reset();
+    adding = true;
+    previewOpen = false;
+    draw();
+    scrollTo(0, 0);
+    pane.focus();
+  }
+  function stopAdding() {
+    adding = false;
+    draw();
+    scrollTo(0, 0);
+    root.querySelector<HTMLElement>('[data-focus="add"]')?.focus();
+  }
+
+  async function copyList(current: Deck) {
+    const list = exportList(current, catalog);
+    if (!list) return toast("Il mazzo non ha carte da copiare.");
+    try {
+      await navigator.clipboard.writeText(list);
+      toast("Lista copiata.");
+    } catch {
+      // Il browser può negare gli appunti: la lista si copia a mano.
+      dialog("Copia lista", (close) => {
+        const field = h("textarea", { rows: "12", readonly: true, "aria-label": "Lista" }) as HTMLTextAreaElement;
+        field.value = list;
+        queueMicrotask(() => field.select());
+        return [field, h("div", { class: "actions" }, h("button", { click: close }, "Chiudi"))];
+      });
+    }
+  }
+
+  function importList() {
+    dialog("Importa lista", (close) => {
+      const name = h("input", { autocomplete: "off" }) as HTMLInputElement;
+      const text = h("textarea", { rows: "12", autofocus: true, spellcheck: "false" }) as HTMLTextAreaElement;
+      const found = h("p", { class: "soft", role: "status" });
+      const problem = h("p", { class: "warning unknown" });
+      const action = h("button", { class: "primary" }, "Importa") as HTMLButtonElement;
+      name.value = "Mazzo importato";
+      let list = parseList("", "", catalog);
+      const read = () => {
+        list = parseList(text.value, "", catalog);
+        const count = list.deck.entries.reduce((sum, entry) => sum + entry.count, 0);
+        found.textContent = count === 1 ? "1 carta riconosciuta" : `${count} carte riconosciute`;
+        problem.textContent = isCuriosaLink(text.value)
+          ? "Il sito non legge i link di Curiosa: incolla qui la lista del mazzo."
+          : list.unknown.length ? `Non riconosciuto: ${list.unknown.join(" · ")}` : "";
+        action.disabled = list.deck.entries.length === 0;
+      };
+      text.addEventListener("input", read);
+      read();
+      const submit = (event: Event) => {
+        event.preventDefault();
+        if (action.disabled) return;
+        close();
+        const deck = { ...list.deck, name: name.value.trim() || "Mazzo importato" };
+        void opening(() => library.insert(deck));
+      };
+      return [h("form", { class: "import", submit },
+        h("p", { class: "soft" }, "Una carta per riga, per esempio «4 Blaze». «Sideboard» apre la Collection."),
+        h("label", {}, "Nome del mazzo", name), h("label", {}, "Lista", text), found, problem,
+        h("div", { class: "actions" }, h("button", { type: "button", click: close }, "Annulla"), action))];
+    });
+  }
 
   function rename(current: Deck) {
     askText("Rinomina mazzo", { label: "Nome", value: current.name, action: "Rinomina" },
@@ -199,7 +268,8 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
   function deckMenu(current: Deck, at: { x: number; y: number }) {
     openMenu(current.name, at, [
       { label: "Rinomina…", run: () => rename(current) },
-      { label: "Duplica", run: () => adding(() => library.duplicate(current)) },
+      { label: "Copia lista", run: () => copyList(current) },
+      { label: "Duplica", run: () => opening(() => library.duplicate(current)) },
       { label: "Cartella…", run: () => folderMenu(current, at) },
       { label: current.shared ? "Rendi personale (sparisce agli altri)" : "Condividi",
         run: () => edit([current], (d) => ({ ...d, shared: !current.shared })) },
@@ -227,7 +297,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
             + `${backup.deck.entries.reduce((sum, entry) => sum + entry.count, 0)} carte`)),
         h("button", {
           "aria-label": `Recupera ${backup.deck.name}`,
-          click: () => { close(); void adding(() => library.recover(backup)); },
+          click: () => { close(); void opening(() => library.recover(backup)); },
         }, "Recupera")))),
       h("div", { class: "actions" }, h("button", { autofocus: true, click: close }, "Chiudi")),
     ]);
@@ -265,6 +335,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
       }, d.name, d.shared ? h("span", { class: "soft" }, "Condiviso") : undefined);
     return h("nav", { class: "sidebar", "aria-label": "Mazzi" },
       h("button", { class: "primary", "data-focus": "new", click: create }, "Nuovo mazzo"),
+      h("button", { "data-focus": "import", click: importList }, "Importa lista…"),
       ...avatarGroups(library.decks, catalog).map((group) => h("section", {}, h("h2", {}, group.title),
         ...group.folders.flatMap((folder) => [
           ...(folder.name === undefined ? [] : [h("h3", {
@@ -285,11 +356,23 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     return h("div", { class: "narrow picker" }, h("label", {}, "Mazzo", select),
       h("button", {
         "data-focus": "menu", "aria-haspopup": "menu", click: (event: Event) => openMenu("Menu", below(event), [
-          { label: "Nuovo mazzo", run: create }, { label: "Recupera mazzo…", run: recover },
+          { label: "Nuovo mazzo", run: create }, { label: "Importa lista…", run: importList }, { label: "Recupera mazzo…", run: recover },
           { label: "Esci", separated: true, run: leave },
         ]),
       }, "Menu"), status());
   }
+
+  const history = () => [
+    h("button", { "data-focus": "undo", disabled: !library.canUndo, click: undo }, "Annulla"),
+    h("button", { "data-focus": "redo", disabled: !library.canRedo, click: redo }, "Ripeti"),
+  ];
+
+  const pane = new AddPane({
+    catalog, history, change: (work) => change(work, limitReached), close: stopAdding,
+    menu: (item, at) => openMenu(item.name, at, [
+      { label: "Mostra la carta", run: () => pane.show(item.card, item.name) }, ...entryItems(item),
+    ]),
+  });
 
   function body(current: Deck) {
     const groups = deckGroups(current, catalog);
@@ -306,8 +389,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
           tab("Elenco", !gallery, () => { gallery = false; draw(); }),
           tab("Galleria", gallery, () => { gallery = true; draw(); })),
         h("div", { class: "commands" },
-          h("button", { "data-focus": "undo", disabled: !library.canUndo, click: undo }, "Annulla"),
-          h("button", { "data-focus": "redo", disabled: !library.canRedo, click: redo }, "Ripeti"),
+          h("button", { class: "primary", "data-focus": "add", click: startAdding }, "Aggiungi carte"), ...history(),
           h("button", { "data-focus": "notes", click: () => editNotes(current) }, "Note"),
           h("button", {
             "data-focus": "more", "aria-haspopup": "menu", click: (event: Event) => deckMenu(current, below(event)),
@@ -336,29 +418,65 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     deckID = deck?.id;
     const items = deck ? deckGroups(deck, catalog).flatMap((group) => group.items) : [];
     const { card, zone: from } = selected?.entry ?? {};
-    selected = items.find(({ entry }) => entry.card === card && entry.zone === from) ?? items[0];
+    const found = items.findIndex(({ entry }) => entry.card === card && entry.zone === from);
+    if (found < 0) previewOpen = false;
+    // Tolta una carta si passa a quella che ne ha preso il posto.
+    position = found < 0 ? Math.max(0, Math.min(position, items.length - 1)) : found;
+    selected = items[position];
 
+    if (!layout.isConnected) root.replaceChildren(layout);
     const { unreadable } = library;
-    root.replaceChildren(h("div", { class: "layout" }, sidebar(),
-      h("main", {}, picker(),
+    layout.querySelector(".sidebar")?.remove();
+    layout.prepend(sidebar());
+    layout.classList.toggle("adding", adding && deck !== undefined);
+    if (adding && deck) {
+      // Il campo di ricerca non si stacca mai dalla pagina, o chi scrive perderebbe il cursore.
+      if (pane.node.parentElement !== main) main.replaceChildren(pane.node);
+      pane.update(deck);
+      const top = preview.scrollTop;
+      preview.classList.remove("open");
+      preview.setAttribute("aria-label", "Carte del mazzo");
+      preview.replaceChildren(...pane.deckList(deck));
+      preview.scrollTop = top;
+      pane.reveal(preview);
+    } else {
+      adding = false;
+      main.replaceChildren(...[picker(),
         unreadable ? h("p", { class: "warning" }, unreadable === 1
           ? "Un mazzo non si legge: forse è stato salvato da una versione più recente."
           : `${unreadable} mazzi non si leggono: forse sono stati salvati da una versione più recente.`) : undefined,
         ...(deck ? body(deck) : [
           h("p", {}, "Non ci sono ancora mazzi."),
-          h("div", {}, h("button", { class: "primary", click: create }, "Nuovo mazzo")),
-        ])),
-      preview));
-    drawPreview(selected);
-    root.querySelector(".sidebar")!.scrollTop = scroll;
-    if (focus !== undefined) root.querySelector<HTMLElement>(`[data-focus="${CSS.escape(focus)}"]`)?.focus();
+          h("div", { class: "commands" }, h("button", { class: "primary", click: create }, "Nuovo mazzo"),
+            h("button", { click: importList }, "Importa lista…")),
+        ])].filter((node) => node !== undefined));
+      preview.setAttribute("aria-label", "Carta");
+      drawPreview(selected);
+    }
+    layout.querySelector(".sidebar")!.scrollTop = scroll;
+    if (focus !== undefined && !(document.activeElement as HTMLElement | null)?.dataset.focus) refocus(focus);
+  }
+
+  /** Ritrova il pulsante di prima; se non c'è più o è spento, quello accanto. */
+  function refocus(key: string) {
+    const find = (name: string) => root.querySelector<HTMLButtonElement>(`[data-focus="${CSS.escape(name)}"]`);
+    const same = find(key) ?? (key.startsWith("less ") ? find(key.replace("less", "more")) : undefined)
+      ?? (key.startsWith("card ") ? root.querySelector<HTMLButtonElement>('.card[aria-current="true"]') : undefined)
+      ?? (adding ? find("search") : undefined);
+    if (same?.disabled) same.parentElement?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+    else same?.focus();
   }
 
   // Nei campi di testo Ctrl+Z annulla ciò che si scrive, non le modifiche al mazzo.
   function shortcut(event: KeyboardEvent) {
     const key = event.key.toLowerCase();
-    if (!(event.ctrlKey || event.metaKey) || event.altKey || (key !== "z" && key !== "y")) return;
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || !["z", "y", "f"].includes(key)) return;
     if (document.querySelector("dialog[open]") || (event.target as Element).matches("input, textarea")) return;
+    if (key === "f") {
+      if (!deck || event.shiftKey) return;
+      event.preventDefault();
+      return startAdding();
+    }
     event.preventDefault();
     if (key === "y" || event.shiftKey) redo();
     else undo();

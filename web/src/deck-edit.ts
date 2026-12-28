@@ -83,6 +83,12 @@ export function mainZone(deck: Deck, id: string, catalog: Catalog): Zone | undef
   return zone === "avatar" ? undefined : zone;
 }
 
+/** Toglie del tutto alcune voci. */
+export function removeEntries(deck: Deck, ids: readonly string[]): Deck {
+  const entries = deck.entries.filter((entry) => !ids.includes(entryID(entry)));
+  return entries.length === deck.entries.length ? deck : { ...deck, entries };
+}
+
 /** Riporta la lista a quella della versione; Maybeboard e il resto non cambiano. */
 export function restoreList(deck: Deck, version: Pick<DeckVersion, "entries">): Deck {
   return { ...deck, entries: [...version.entries, ...deck.entries.filter((entry) => entry.zone === "maybeboard")] };

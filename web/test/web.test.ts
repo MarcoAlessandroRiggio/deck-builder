@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { isCuriosaLink } from "../src/decklist.js";
+import { stepEntry } from "../src/search.js";
 import { test } from "node:test";
 import { putItem, queryPartition, sign } from "../src/aws.js";
 import { imageURLs, parseCatalog, type Card } from "../src/catalog.js";
@@ -12,6 +14,7 @@ import { avatarGroups, deckGroups, folderMates, folderNames } from "../src/view-
 const card = (slug: string, engine: Partial<Card["engine"]> = {}, printings: Card["printings"] = []): Card => ({
   name: slug.toUpperCase(), slug, printings,
   engine: {
+    elements: [], subtypes: [], keywords: [],
     type: "Minion", category: "Spell", rarity: "Ordinary", rules: null, cost: 1, air: 0, earth: 0, fire: 0, water: 0,
     ...engine,
   },
@@ -159,7 +162,7 @@ test("il catalogo salta le carte illeggibili; le immagini partono dalla stampa p
   assert.equal(parseCatalog(JSON.stringify([card("a"), { name: "rotta" }])).size, 1);
   assert.throws(() => parseCatalog("[{}]"));
   const printing = (code: string, end: string, finish: string) =>
-    ({ slug: `${code}-abundance-${end}`, set: { code }, meta: { finish, product: "Booster" } });
+    ({ slug: `${code}-abundance-${end}`, set: { code, name: code }, meta: { finish, product: "Booster" } });
   const urls = imageURLs(card("abundance", {}, [
     printing("002", "b-f", "Foil"), printing("777", "b-s", "Standard"), printing("002", "b-s", "Standard"),
   ]));
@@ -241,4 +244,20 @@ test("un account non abilitato vede il motivo e la sessione resta", async () => 
   const account = new Account(env);
   await assert.rejects(account.credentials(), /non è abilitato/);
   assert.ok(account.session);
+});
+
+test("copie di una voce: il limite vale, una carta fuori dal catalogo non ne ha", () => {
+  const cards = catalog(card("u", { rarity: "Unique" }));
+  const [known, lost]: DeckEntry[] = [{ card: "u", zone: "spellbook", count: 1 }, { card: "persa", zone: "spellbook", count: 1 }];
+  const start = deck([known!, lost!]);
+  assert.equal(stepEntry(start, known!, 1, cards), start);
+  assert.deepEqual(stepEntry(start, lost!, 1, cards).entries[1]!.count, 2);
+  assert.deepEqual(stepEntry(start, known!, -1, cards).entries, [lost]);
+});
+
+test("un link di Curiosa si riconosce, una lista no", () => {
+  for (const link of ["https://curiosa.io/decks/abc", " curiosa.io/decks/abc\n", "https://www.sorcerytcg.com/decks/a"]) {
+    assert.equal(isCuriosaLink(link), true, link);
+  }
+  for (const text of ["", "4 Blaze", "4 Blaze\nhttps://curiosa.io/decks/abc"]) assert.equal(isCuriosaLink(text), false, text);
 });

@@ -9,7 +9,9 @@ import {
   encodeDeck, encodeVersion, entryID, parseDeck, parseVersion, zones, type Deck, type DeckVersion,
 } from "../src/deck.js";
 import * as edit from "../src/deck-edit.js";
-import { issues } from "../src/rules.js";
+import { exportList, parseList } from "../src/decklist.js";
+import { issues, moveTargets } from "../src/rules.js";
+import { best, noFilter, search, searchAdjust } from "../src/search.js";
 import {
   syncPlan, toApply, versionKey, versionSyncPlan, type RemoteDeck, type RemoteItem, type RemoteVersion,
 } from "../src/sync.js";
@@ -17,7 +19,9 @@ import { fingerprint, hash } from "../src/versions.js";
 
 // Da `web/build/js/test`.
 const sections = JSON.parse(readFileSync(new URL("../../../../Tests/Shared/cases.json", import.meta.url), "utf8"));
-const catalog = new Map<string, Card>(sections.catalog.map((card: Card) => [card.slug, card]));
+const catalogFrom = (cards: Card[]) => new Map(cards.map((card) => [card.slug, card]));
+const catalog = catalogFrom(sections.catalog);
+const library = catalogFrom(sections.library);
 
 const deckFrom = (value: any): Deck => {
   const deck = parseDeck(JSON.stringify(value), value.id, value.shared === true);
@@ -48,6 +52,8 @@ function operate(deck: Deck, step: any): Deck {
     case "add": return edit.add(deck, catalog.get(step.card)!, step.zone, step.count);
     case "move": return edit.move(deck, step.entry, step.to, catalog);
     case "drag": return edit.drag(deck, step.entry, step.to, catalog, step.copies);
+    case "searchAdjust": return searchAdjust(deck, catalog.get(step.card)!, step.zone, step.by);
+    case "remove": return edit.removeEntries(deck, step.cards);
     case "setFolder": return edit.setFolder(deck, step.name ?? undefined);
     case "addTag": return edit.addTag(deck, step.tag);
     case "setTag": return edit.setTag(deck, step.tag, step.cards, step.on);
@@ -99,11 +105,21 @@ const answers: Record<string, (input: any) => unknown> = {
     return { downloads: result.downloads.map((deck) => deck.id), removals: result.removals };
   },
   fingerprints: ({ entries }) => fingerprint(entries),
+  searches: ({ filter }) => {
+    const results = search(library, { ...noFilter, ...filter });
+    return { cards: results.map((card) => card.slug), best: best(results, filter.text ?? "")?.slug ?? null };
+  },
+  exports: ({ deck }) => exportList(deckFrom(deck), library),
+  imports: ({ text }) => {
+    const { deck, unknown } = parseList(text, "Lista", library);
+    return { entries: deck.entries, unknown };
+  },
+  moveTargets: ({ card, from }) => moveTargets(catalog.get(card), from),
   hashes: ({ text }) => hash(text),
 };
 
 test("ogni sezione dei casi condivisi è provata", () => {
-  assert.deepEqual(Object.keys(sections).sort(), ["catalog", ...Object.keys(answers)].sort());
+  assert.deepEqual(Object.keys(sections).sort(), ["catalog", "library", ...Object.keys(answers)].sort());
 });
 
 for (const [section, answer] of Object.entries(answers)) {

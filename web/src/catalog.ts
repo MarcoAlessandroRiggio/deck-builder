@@ -6,7 +6,7 @@ export const elementLabels: Record<Element, string> = { air: "aria", earth: "ter
 
 export interface Printing {
   slug: string;
-  set: { code: string };
+  set: { code: string; name: string };
   meta: { finish: string; product: string; typeline?: string | null };
 }
 
@@ -19,19 +19,27 @@ export interface Card {
     rarity: string | null;
     rules: string | null;
     cost: number | null;
+    attack?: number | null;
+    defense?: number | null;
+    elements: string[];
+    subtypes: string[];
+    keywords: string[];
   } & Record<Element, number>;
   printings: Printing[];
 }
 
 export type Catalog = Map<string, Card>;
 
+const areTexts = (value: unknown) => Array.isArray(value) && value.every((text) => typeof text === "string");
+
 const isCard = (value: any): value is Card =>
   typeof value?.name === "string" &&
   typeof value.slug === "string" &&
   typeof value.engine?.type === "string" &&
   elements.every((element) => typeof value.engine[element] === "number") &&
+  areTexts(value.engine.elements) && areTexts(value.engine.subtypes) && areTexts(value.engine.keywords) &&
   Array.isArray(value.printings) &&
-  value.printings.every((p: any) => typeof p?.slug === "string" && typeof p.set?.code === "string" && p.meta);
+  value.printings.every((p: any) => typeof p?.slug === "string" && typeof p.set?.code === "string" && typeof p.set.name === "string" && p.meta);
 
 /** Una carta che non si legge si salta; se non se ne legge nessuna, il formato è cambiato ed è un errore. */
 export function parseCatalog(json: string): Catalog {
@@ -74,6 +82,10 @@ export function imageURLs(card: Card): string[] {
 export function typeline(card: Card): string {
   return card.printings.find((p) => p.meta.typeline)?.meta.typeline ?? card.engine.type;
 }
+
+/** Gli elementi della carta, anche di quelle senza soglia. */
+export const cardElements = (card: Card): Element[] =>
+  elements.filter((element) => card.engine.elements.some((name) => name.toLowerCase() === element));
 
 /** «Soglia 2 fuoco, 1 aria», oppure ciò che un sito fornisce. */
 export function thresholdText(card: Card): string {

@@ -109,7 +109,7 @@ partite raggruppate per mazzo.
 
 ## Web app per chi non ha un Mac
 
-**Stato:** In corso (dal 28/12/2026 il sito è online in sola lettura; tappa A fatta, tappa B scritta e provata su una tabella finta: manca la prova con un mazzo vero). **Perché:** c'è un possibile
+**Stato:** In corso (dal 28/12/2026 il sito è online e gestisce i mazzi; tappe A, B e C fatte e pubblicate; prossima la D). **Perché:** c'è un possibile
 utente Windows. Un sito vale anche per Linux e Android, senza installer, firma né aggiornamenti da distribuire.
 
 ### Verifiche (28/12/2026, richieste con un'origine di prova, senza accedere)
@@ -193,14 +193,16 @@ contatore di vita sono solo su iPhone: fuori dal piano.
 - [x] **A. Fondamenta dei dati.** (28/12/2026) Casi condivisi; formato completo di mazzi e versioni; limiti, spostamenti e `restoring`;
       piano di sincronizzazione, scrittura condizionata, `healClock`, segnaposto delle eliminazioni, cambio di utente.
       *Fatta quando*: gli stessi casi passano in Swift e TypeScript e un mazzo letto e riscritto non perde campi. Il sito resta in sola lettura.
-- [ ] **B. Gestione dei mazzi.** IndexedDB, stato della sincronizzazione, copie di riserva e recupero; nuovo, rinomina, duplica,
+- [x] **B. Gestione dei mazzi.** (28/12/2026) IndexedDB, stato della sincronizzazione, copie di riserva e recupero; nuovo, rinomina, duplica,
       note, cartelle, condividi, elimina, annulla e ripeti. *Fatta quando*: su un mazzo di prova le modifiche vanno e tornano fra
       sito, Mac e iPhone, compresi un conflitto e un'eliminazione. Prima scrittura vera: solo con l'ok del proprietario.
       Codice scritto il 28/12/2026 e provato su una tabella finta (due dispositivi, due schede, rete che cade, cambio di utente).
       - [x] Pubblicazione, con l'ok del proprietario (28/12/2026, release 0.1.73).
-      - [ ] Prima scrittura vera, fatta dal proprietario: un mazzo di prova fra sito, Mac e iPhone.
-- [ ] **C. Carte e liste.** Ricerca con tutti i filtri e mazzo a lato, copie, sposta, rimuovi, copia lista, importa testo.
+      - [x] Prima scrittura vera: il proprietario ha provato un mazzo di prova fra sito, Mac e iPhone, e funziona (28/12/2026).
+- [x] **C. Carte e liste.** (28/12/2026, provata su mazzi inventati) Ricerca con tutti i filtri e mazzo a lato, copie, sposta, rimuovi, copia lista, importa testo.
       *Fatta quando*: si costruisce un mazzo da zero e la lista esportata è identica a quella del Mac.
+      Ricerca e liste confrontate con `DeckCore` anche sul catalogo vero (1169 carte): nessuna differenza.
+      - [x] Pubblicazione, con l'ok del proprietario (28/12/2026, release 0.1.74).
 - [ ] **D. Organizzazione.** Gruppi e cartelle che si chiudono, sei raggruppamenti, tag, selezione multipla, menu contestuali, trascinamento fra zone, tag e
       cartelle, tre colonne ridimensionabili, anteprima bloccabile. *Fatta quando*: la prova a mano del trascinamento riesce.
 - [ ] **E. Versioni e Confronto.** Salva, ripristina, elimina, sincronizza; differenze zona per zona. L'Analytics affiancata arriva con F.
@@ -247,9 +249,6 @@ Dall'assessment di robustezza (dicembre 2026), voci non fatte (le altre sono nel
   scadono dopo molti mesi.
 - `DeckLibrary.sync`: se `put` rifiuta una versione (in tabella ce n'è una più recente) non resta traccia; il mazzo
   torna al giro dopo, senza perdite.
-- App: con l'orologio in ritardo rispetto a un altro dispositivo, una modifica (o un'eliminazione) fatta subito dopo uno
-  scaricamento ha una data più vecchia e perde. Il sito usa sempre una data successiva a quella del mazzo (`Library.after`);
-  `DeckLibrary.update` e `trash` no.
 - CI: le azioni di `ci.yml` non sono fissate a uno SHA (quelle di `web.yml` sì).
 - Il menu «Sposta in» della galleria (Mac) non esclude l'Avatar come gli altri due: da uniformare a
   `Zone.moveTargets`. Lo stato dei caricamenti PSO (`outdated` in `PSOViews`) è deciso nella view.

@@ -13,6 +13,10 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ## 0.1.74 — 2026-12-28
 
+### Aggiunto
+- Web app: *Aggiungi carte* con ricerca, filtri e mazzo a lato (Invio aggiunge il risultato migliore), copie con i limiti di
+  rarità, spostamento fra zone, rimozione, *Copia lista* e *Importa lista…* da testo incollato.
+
 ### Corretto
 - Mac e iPhone: con l'orologio in ritardo rispetto a un altro dispositivo, una modifica o un'eliminazione fatta subito dopo
   aver scaricato il mazzo poteva andare persa alla sincronizzazione.
