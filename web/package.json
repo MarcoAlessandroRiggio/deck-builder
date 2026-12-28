@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc && node dev/assemble.mjs",
-    "test": "tsc && node --test build/js/test/",
+    "test": "tsc && node --test build/js/test/*.test.js",
     "dev": "npm run -s build && node dev/serve.mjs",
     "publish-site": "npm test && npm run -s build && dev/publish.sh"
   },
