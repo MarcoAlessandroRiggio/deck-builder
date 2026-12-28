@@ -1,0 +1,16 @@
+{
+  "name": "deck-builder-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc && node dev/assemble.mjs",
+    "test": "tsc && node --test build/js/test/",
+    "dev": "npm run -s build && node dev/serve.mjs",
+    "publish-site": "npm test && npm run -s build && dev/publish.sh"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3"
+  }
+}
