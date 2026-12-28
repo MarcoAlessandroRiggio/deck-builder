@@ -5,7 +5,7 @@ import { material, type Answers, type Job, type Material, type Odds } from "./an
 import { analyse } from "./analysis-client.js";
 import { elementIcon } from "./card-parts.js";
 import { elementLabels, elements, type Catalog, type Element as SpellElement } from "./catalog.js";
-import type { DeckEntry } from "./deck.js";
+import { total, type DeckEntry } from "./deck.js";
 import { columnChart } from "./chart.js";
 import { courtIcon, merlinIcon } from "./index-icons.js";
 import { goodAccess, merlinLabels, merlinShare, merlinSites, type Choice, type MerlinIndex } from "./merlin.js";
@@ -31,17 +31,18 @@ const mark = (verdict: Verdict, label: string) =>
   h("span", { class: `mark ${verdict}`, role: "img", "aria-label": label }, marks[verdict]);
 const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 const nameOf = (element: SpellElement) => capital(elementLabels[element]);
+const definite = (children: Child[]) => children.filter((child) => child !== undefined);
 const siteCount = (count: number) => (count === 1 ? "1 sito" : `${count} siti`);
 
 export class StatsView {
   readonly node: HTMLElement;
-  private readonly checks = h("div", { class: "box" });
-  private readonly curveTitle = h("h2");
-  private readonly curve = h("div", { class: "box" });
+  private readonly summary = h("section", { class: "box summary" });
+  private readonly curve = h("section", { class: "box curve" });
+  private readonly elements = h("section", { class: "box elements" });
   private readonly calculator = h("div", { class: "calculator" });
   private readonly table = h("div", { class: "odds-table" });
-  private readonly merlin = h("section", { hidden: true });
-  private readonly courts = h("section");
+  private readonly merlin = h("section", { class: "box index", hidden: true });
+  private readonly courts = h("section", { class: "box index" });
   private readonly fold: HTMLElement;
   private readonly mulligans: HTMLElement[];
 
@@ -73,14 +74,11 @@ export class StatsView {
         this.askOdds();
       },
     }, mulliganLabel(count)));
-    const section = (title: Child, ...content: Child[]) => h("section", {}, title, ...content);
-    this.node = h("div", { class: "stats" },
-      section(h("h2", {}, "Controlli Constructed"), this.checks),
-      section(this.curveTitle, this.curve),
-      section(h("h2", {}, "Probabilità di soglia"), h("div", { class: "box" }, this.fold, this.calculator,
+    this.node = h("div", { class: "stats" }, h("div", { class: "stats-grid" }, this.summary, this.curve, this.elements,
+      h("section", { class: "box odds" }, h("div", { class: "box-head" }, h("h2", {}, "Probabilità di soglia"),
         h("div", { class: "segments", role: "group", "aria-label": "Mulligan", title: "Siti della mano iniziale cambiati al più al mulligan: solo quelli che non servono" },
-          ...this.mulligans), this.table)),
-      this.merlin, this.courts);
+          ...this.mulligans)), this.fold, this.calculator, this.table),
+      this.merlin, this.courts));
   }
 
   private key(name: string) { return `stats ${this.id} ${name}`; }
@@ -98,8 +96,9 @@ export class StatsView {
       this.deck = material(entries, catalog);
       this.stats = deckStats({ entries }, catalog);
       this.atlas = entries.reduce((sum, { zone, count }) => (zone === "atlas" ? sum + Math.max(0, count) : sum), 0);
-      this.drawChecks();
+      this.drawSummary();
       this.drawCurve();
+      this.drawElements();
       this.drawCourts();
       this.drawCalculator();
       this.askTable();
@@ -139,47 +138,67 @@ export class StatsView {
 
   // MARK: Controlli, curva e corti
 
-  private drawChecks() {
-    const found = issues({ entries: this.entries } as Parameters<typeof issues>[0], this.host.catalog);
-    this.checks.replaceChildren(...(found.length
-      ? found.map((text) => h("p", { class: "warning" }, text))
-      : [h("p", { class: "verdict good" }, mark("good", ""), "Nessun problema")]));
+  /** I numeri del mazzo e, sotto, ciò che manca per il Constructed. */
+  private drawSummary() {
+    const deck = { entries: [...this.entries] };
+    const found = issues(deck, this.host.catalog);
+    const figure = (name: string, value: Child) => h("div", {}, h("span", { class: "soft" }, name), h("strong", {}, value));
+    const verdict = found.length ? "borderline" : "good";
+    this.summary.replaceChildren(h("div", { class: "figures" },
+      figure("Spellbook", String(total(deck, "spellbook"))), figure("Atlas", String(total(deck, "atlas"))),
+      figure("Costo medio", decimal(this.stats.averageCost, 1)),
+      figure("Constructed", h("span", { class: `verdict ${verdict}` }, mark(verdict, ""),
+        found.length === 0 ? "In regola" : found.length === 1 ? "1 avviso" : `${found.length} avvisi`))),
+    ...(found.length ? [h("ul", { class: "issues" }, ...found.map((text) => h("li", {}, text)))] : []));
+  }
+
+  private drawElements() {
+    this.elements.replaceChildren(h("h2", {}, "Elementi"), h("table", {},
+      h("thead", {}, h("tr", {}, h("th", { scope: "col", "aria-label": "Elemento" }),
+        ...["Carte", "Soglia max", "Dai siti"].map((name) => h("th", { scope: "col" }, name)))),
+      h("tbody", {}, ...elements.map((element) => {
+        const { cards, highest, sites } = this.stats.elements[element];
+        return h("tr", { class: cards || sites ? "" : "none" }, h("th", { scope: "row" }, elementIcon(element), nameOf(element)),
+          ...[cards, highest, sites].map((value) => h("td", {}, String(value))));
+      }))));
   }
 
   private drawCurve() {
-    const { curve, types, averageCost } = this.stats;
-    this.curveTitle.textContent = `Curva di mana (media ${decimal(averageCost, 1)})`;
+    const { curve, types } = this.stats;
+    const title = h("h2", {}, "Curva di mana");
     const shown = chartTypes(types.map(([type]) => type));
     const costs = Array.from({ length: lastCost + 1 }, (_, cost) => cost);
     const label = (cost: number) => (cost === lastCost ? `${cost}+` : String(cost));
     const count = (cost: number, type: string) => curve.get(cost)?.get(type) ?? 0;
-    const total = (cost: number) => shown.reduce((sum, { type }) => sum + count(cost, type), 0);
-    if (shown.length === 0) return this.curve.replaceChildren(h("p", { class: "soft" }, "Lo Spellbook è vuoto."));
+    const all = (cost: number) => shown.reduce((sum, { type }) => sum + count(cost, type), 0);
+    if (shown.length === 0) return this.curve.replaceChildren(title, h("p", { class: "soft" }, "Lo Spellbook è vuoto."));
     const steps = ticks(Math.max(this.top, curveTop(this.stats)));
     this.curve.replaceChildren(
+      h("div", { class: "box-head" }, title,
+        h("ul", { class: "legend" }, ...shown.map(({ type, color }) => h("li", {},
+          h("span", { class: `swatch ${color}` }), type, h("span", { class: "soft" }, String(types.find(([name]) => name === type)![1])))))),
       columnChart({
-        label: "Carte dello Spellbook per costo", axis: "Costo", ticks: steps.map((value) => [value, String(value)]),
+        label: "Carte dello Spellbook per costo", axis: "Costo", ticks: steps.map((value) => [value, ""]),
         columns: costs.map((cost) => ({
-          name: label(cost), cap: total(cost) ? String(total(cost)) : "",
+          name: label(cost), cap: all(cost) ? String(all(cost)) : "",
           parts: shown.map(({ type, color }) => ({ value: count(cost, type), color })),
           tip: [`Costo ${label(cost)}`, ...shown.filter(({ type }) => count(cost, type)).map(({ type }) => `${count(cost, type)} ${type}`)],
         })),
       }),
-      h("ul", { class: "legend" }, ...shown.map(({ type, color }) => h("li", {},
-        h("span", { class: `swatch ${color}` }), type, h("span", { class: "soft" }, String(types.find(([name]) => name === type)![1]))))),
       h("details", {}, h("summary", { "data-focus": this.key("curve table") }, "Mostra come tabella"), h("table", {},
         h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Costo"), ...costs.map((cost) => h("th", { scope: "col" }, label(cost))))),
         h("tbody", {}, ...shown.map(({ type }) =>
           h("tr", {}, h("th", { scope: "row" }, type), ...costs.map((cost) => h("td", {}, String(count(cost, type))))))))));
   }
 
-  private indexCard(icon: Element, score: number, verdict: Verdict, label: string, rows: Child[], note: string) {
+  private indexCard(title: string, icon: Element, score: number, verdict: Verdict, label: string, rows: Child[], note: string): Child[] {
     const bar = h("span", { class: `bar ${verdict}`, "aria-hidden": "true" }, h("span"));
     (bar.firstChild as HTMLElement).style.width = `${score}%`;
-    return h("div", { class: "box index" }, icon, h("div", {},
-      h("p", { class: "score" }, h("strong", {}, String(score)), h("span", { class: "soft" }, "su 100"),
-        h("span", { class: `verdict ${verdict}` }, mark(verdict, ""), label)),
-      bar, ...rows, h("p", { class: "soft" }, note)));
+    return [
+      h("div", { class: "index-head" }, h("span", { class: "emblem" }, icon),
+        h("div", {}, h("h2", {}, title), h("p", { class: "score" }, h("strong", {}, String(score)), h("span", { class: "soft" }, "su 100"))),
+        h("span", { class: `verdict pill ${verdict}` }, mark(verdict, ""), label)),
+      bar, h("div", {}, ...rows), h("p", { class: "soft note" }, note)];
   }
 
   private drawCourts() {
@@ -187,11 +206,11 @@ export class StatsView {
     this.courts.hidden = !index;
     if (!index) return this.courts.replaceChildren();
     const row = (name: string, count: number, tax: number) => h("div", { class: "index-row" },
-      h("span", { class: "mark" }, String(tax)), h("span", {}, name), h("strong", {}, String(count)), h("span", { class: "soft" }, `+${tax} ciascuna`));
-    this.courts.replaceChildren(h("h2", {}, "Indice delle corti"), this.indexCard(courtIcon(), index.score, index.verdict, courtLabels[index.verdict],
+      h("span", {}, name), h("strong", {}, String(count)), h("span", { class: "soft" }, `+${tax} ciascuna`));
+    this.courts.replaceChildren(...definite(this.indexCard("Indice delle corti", courtIcon(), index.score, index.verdict, courtLabels[index.verdict],
       [row("Unique nello Spellbook", index.uniques, 2), row("Elite nello Spellbook", index.elites, 1)],
       `In media ${decimal(index.tax, 2)} in più per magia: mana con Court of Equity, vite con Mobbed Court. `
-        + `Contano le ${index.spells} carte dello Spellbook.`));
+        + `Contano le ${index.spells} carte dello Spellbook.`)));
   }
 
   // MARK: Merlino
@@ -201,21 +220,21 @@ export class StatsView {
     if (!index) return this.merlin.replaceChildren();
     const { preferences, changed } = this.host;
     const row = (
-      text: string, value: number, verdict: Verdict, good: number, field: "merlinSites" | "merlinShare", { least, most, step }: Choice, label: string,
-    ) => h("div", { class: "index-row" }, mark(verdict, merlinLabels[verdict]), h("span", {}, text), h("strong", {}, percent(value, 0)),
-      h("span", { class: "soft" }, `bene da ${percent(good, 0)}`),
+      text: string, value: number, verdict: Verdict, good: number, setting: (good: string) => string, field: "merlinSites" | "merlinShare", { least, most, step }: Choice, label: string,
+    ) => h("div", { class: "index-row" }, h("span", {}, text),
+      h("strong", {}, percent(value, 0), mark(verdict, merlinLabels[verdict])), h("span", { class: "soft" }, setting(percent(good, 0))),
       this.stepper(field, label, preferences[field], [least, most, step], (_, change) => {
         // Con clic veloci il numero scritto può essere ancora quello di prima.
         preferences[field] = Math.min(Math.max(preferences[field] + change, least), most);
         changed();
       }));
-    this.merlin.replaceChildren(h("h2", {}, "Indice di Merlino"), this.indexCard(merlinIcon(), index.score, index.verdict, merlinLabels[index.verdict], [
-      row(`Lanciare Merlin con ${index.sites} siti in gioco`, index.access, index.accessVerdict, goodAccess, "merlinSites", merlinSites, "Siti in gioco"),
-      row("La prossima magia è una magic lanciabile", index.share, index.shareVerdict, index.goodShare, "merlinShare", merlinShare,
+    this.merlin.replaceChildren(...definite(this.indexCard("Indice di Merlino", merlinIcon(), index.score, index.verdict, merlinLabels[index.verdict], [
+      row("Lanciare Merlin", index.access, index.accessVerdict, goodAccess, (good) => `Siti in gioco; bene da ${good}`, "merlinSites", merlinSites, "Siti in gioco"),
+      row("La prossima magia è una magic lanciabile", index.share, index.shareVerdict, index.goodShare, () => "Quota che va bene, in %", "merlinShare", merlinShare,
         "Soglia delle magic per «Giocabile», in percentuale"),
     ], `Magic nello Spellbook: ${index.magics} su ${index.spells}`
       + `${index.inDeck ? " (Merlin escluso). " : ". Merlin non è nel mazzo: la stima è per se lo aggiungi. "}`
-      + "Vale la condizione più debole. Senza mulligan."));
+      + "Vale la condizione più debole. Senza mulligan.")));
   }
 
   // MARK: Soglie
@@ -248,11 +267,11 @@ export class StatsView {
       const node = h("td", { class: value ? "" : "none" }, value === null ? "—" : tablePercent(value));
       const weak = value ? weakness(value) : 0;
       if (weak > 0) node.classList.add("weak");
-      node.style.setProperty("--tint", value ? `${weak > 0 ? 14 + 44 * weak : 12}%` : "0%");
+      node.style.setProperty("--tint", `${8 + 30 * weak}%`);
       return node;
     };
     this.table.replaceChildren(h("table", {},
-      h("caption", { class: "soft" }, "Risaltano le probabilità sotto il 75%. Un clic su una soglia la porta nel calcolatore."),
+      h("caption", { class: "soft" }, "In arancio le probabilità sotto il 75%, più intenso dove sono più basse. Un clic su una soglia la porta nel calcolatore."),
       h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Siti in gioco"),
         ...sites.map((count) => h("th", { scope: "col", "aria-label": siteCount(count) }, String(count))))),
       h("tbody", {}, ...rows.map((row, index) =>
@@ -296,16 +315,8 @@ export class StatsView {
             this.sites = value;
             this.drawCalculator();
           })));
-      const { elements: byElement } = this.stats;
       this.calculator.replaceChildren(
         h("p", { class: "soft" }, modelSummary(textSites(deck, catalog).map((card) => card.name))),
-        h("table", {}, h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Elemento"),
-          ...["Carte", "Soglia max", "Dai siti"].map((name) => h("th", { scope: "col" }, name)))),
-        h("tbody", {}, ...elements.map((element) => {
-          const { cards, highest, sites } = byElement[element];
-          return h("tr", {}, h("th", { scope: "row" }, elementIcon(element), nameOf(element)),
-            ...[cards, highest, sites].map((value) => h("td", {}, String(value))));
-        }))),
         h("div", { class: "calculation" }, this.editor, this.result));
     });
     this.askOdds();

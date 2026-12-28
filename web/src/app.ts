@@ -557,9 +557,9 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     }, label);
     return h("nav", { class: "sidebar", "aria-label": "Mazzi" },
       h("button", { class: "primary", "data-focus": "new", click: create }, "Nuovo mazzo"),
-      h("button", { "data-focus": "import", click: importList }, "Importa lista…"),
+      h("div", { class: "tools" }, h("button", { "data-focus": "import", click: importList }, "Importa lista…"),
       h("button", { "data-focus": "compare", "aria-pressed": String(mode === "comparing"), click: () => startComparing(deckID) }, "Confronto"),
-      h("button", { "data-focus": "analytics", "aria-pressed": String(mode === "analytics"), click: () => startAnalytics(deckID) }, "Analytics"),
+      h("button", { "data-focus": "analytics", "aria-pressed": String(mode === "analytics"), click: () => startAnalytics(deckID) }, "Analytics")),
       ...avatarGroups(library.decks, catalog).map(({ id, title, folders }) => h("section", {},
         // Rilasciare sull'Avatar toglie il mazzo dalla cartella.
         dropFolder(h("h2", {}, toggle(id, title)), id, undefined),

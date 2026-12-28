@@ -11,6 +11,13 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ## Non rilasciato
 
+### Cambiato
+- Web app: *Analytics* più ordinata, con i numeri del mazzo in alto, curva ed elementi affiancati, indici in due riquadri e
+  colore nella tabella solo dove la probabilità è bassa. Barra laterale e scelte (*Elenco*/*Galleria* e simili) più leggere.
+
+### Corretto
+- Web app: con l'elenco a due colonne non resta più uno spazio vuoto fra Atlas e Collection.
+
 ## 0.1.77 — 2026-12-28
 
 Nessuna novità nelle app per Mac e iPhone: la release esce perché cambiano i test condivisi con il sito.

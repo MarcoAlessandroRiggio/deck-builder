@@ -24,7 +24,7 @@ export const moveTargets = (card: Card | undefined, from: Zone): Zone[] =>
     && [naturalZone(card), "collection", "maybeboard"].includes(zone));
 
 /** Gli stessi avvisi di `DeckRules.issues`. */
-export function issues(deck: Deck, catalog: Catalog): string[] {
+export function issues(deck: Pick<Deck, "entries">, catalog: Catalog): string[] {
   const found: string[] = [];
   if (total(deck, "avatar") !== 1) found.push("Serve un Avatar.");
   const spells = total(deck, "spellbook");

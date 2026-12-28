@@ -17,11 +17,13 @@ export function columnChart({ label, axis, ticks, columns }: { label: string; ax
   const top = ticks.at(-1)![0];
   const share = (value: number) => `${(100 * value) / top}%`;
   const grid = ticks.map(([value, text]) => {
-    const line = h("span", { class: "tick" }, h("span", {}, text));
+    const line = h("span", { class: "tick" }, text ? h("span", {}, text) : undefined);
     line.style.bottom = share(value);
     return line;
   });
-  return h("div", { class: "chart", role: "img", "aria-label": `${label}. ${columns.map(({ tip }) => tip.join(", ")).join("; ")}.` },
+  // Con il valore scritto su ogni colonna l'asse non serve: resta la linea di base.
+  const bare = ticks.every(([, text]) => text === "");
+  return h("div", { class: bare ? "chart bare" : "chart", role: "img", "aria-label": `${label}. ${columns.map(({ tip }) => tip.join(", ")).join("; ")}.` },
     h("div", { class: "plot" }, ...grid, ...columns.map(({ name, cap, parts, tip }) => {
       const visible = parts.filter(({ value }) => value > 0);
       const total = visible.reduce((sum, { value }) => sum + value, 0);
