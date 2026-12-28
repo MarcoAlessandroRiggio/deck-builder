@@ -11,6 +11,16 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ## Non rilasciato
 
+## 0.1.73 — 2026-12-28
+
+Nessuna novità nelle app per Mac e iPhone: la release esce perché cambiano i test condivisi con il sito.
+
+### Aggiunto
+- Web app per chi non ha un Mac: accesso con Discord, elenco dei mazzi, galleria, anteprima e controlli del mazzo. I mazzi
+  si creano, rinominano, duplicano, mettono in cartelle, condividono ed eliminano, con note, annulla e *Recupera mazzo*, e
+  si sincronizzano con Mac e iPhone; le carte dentro per ora non si modificano. Si pubblica da sola con la sua CI, senza una
+  release delle app.
+
 ## 0.1.71 — 2026-12-27
 
 ### Cambiato

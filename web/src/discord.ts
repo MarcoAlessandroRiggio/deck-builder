@@ -106,9 +106,10 @@ export class Account {
 
   /** Credenziali AWS valide, tenute solo in memoria. */
   async credentials(): Promise<Lease> {
-    if (this.lease && Date.parse(this.lease.expiration) > this.env.now() + 5 * 60_000) return this.lease;
+    // Prima la sessione: se un'altra scheda è uscita dall'account, le credenziali di questa non valgono più.
     const session = this.session;
     if (!session) throw new LoginAgain();
+    if (this.lease && Date.parse(this.lease.expiration) > this.env.now() + 5 * 60_000) return this.lease;
     let current = session.expiresAt <= this.env.now() + 60 * 60_000 ? await this.refresh(session) : session;
     let response = await this.borrow(current);
     if (response.status === 401 && current === session) {

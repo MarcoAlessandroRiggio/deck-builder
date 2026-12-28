@@ -1,0 +1,117 @@
+// I casi di `Tests/Shared/cases.json`: `expected` è ciò che risponde `DeckCore` (vedi `SharedCasesTests.swift`).
+// Se cambia una regola là, i risultati si riscrivono da Swift, mai a mano, e qui si adegua il codice.
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import type { Card } from "../src/catalog.js";
+import {
+  encodeDeck, encodeVersion, entryID, parseDeck, parseVersion, zones, type Deck, type DeckVersion,
+} from "../src/deck.js";
+import * as edit from "../src/deck-edit.js";
+import { issues } from "../src/rules.js";
+import {
+  syncPlan, toApply, versionKey, versionSyncPlan, type RemoteDeck, type RemoteItem, type RemoteVersion,
+} from "../src/sync.js";
+import { fingerprint, hash } from "../src/versions.js";
+
+// Da `web/build/js/test`.
+const sections = JSON.parse(readFileSync(new URL("../../../../Tests/Shared/cases.json", import.meta.url), "utf8"));
+const catalog = new Map<string, Card>(sections.catalog.map((card: Card) => [card.slug, card]));
+
+const deckFrom = (value: any): Deck => {
+  const deck = parseDeck(JSON.stringify(value), value.id, value.shared === true);
+  assert.ok(deck, "Il mazzo del caso non si legge");
+  return deck;
+};
+const versionFrom = (value: any): DeckVersion => {
+  const version = parseVersion(JSON.stringify(value), value.id, value.deckID);
+  assert.ok(version, "La versione del caso non si legge");
+  return version;
+};
+const plain = (deck: Deck | undefined) => (deck ? JSON.parse(encodeDeck(deck)) : null);
+const plainVersion = (version: DeckVersion | undefined) => (version ? JSON.parse(encodeVersion(version)) : null);
+const body = (value: unknown) =>
+  value === null ? {} : { body: typeof value === "string" ? value : JSON.stringify(value) };
+const upload = (item: RemoteItem) =>
+  ({ pk: item.partition, sk: item.key, version: item.version, body: item.body ? JSON.parse(item.body) : null });
+const dates = (value: Record<string, number>) => new Map(Object.entries(value));
+
+function freeze<T>(value: T): T {
+  if (typeof value === "object" && value !== null) Object.values(Object.freeze(value)).forEach(freeze);
+  return value;
+}
+
+function operate(deck: Deck, step: any): Deck {
+  switch (step.op) {
+    case "adjust": return edit.adjust(deck, step.card, step.zone, step.by);
+    case "add": return edit.add(deck, catalog.get(step.card)!, step.zone, step.count);
+    case "move": return edit.move(deck, step.entry, step.to, catalog);
+    case "drag": return edit.drag(deck, step.entry, step.to, catalog, step.copies);
+    case "setFolder": return edit.setFolder(deck, step.name ?? undefined);
+    case "addTag": return edit.addTag(deck, step.tag);
+    case "setTag": return edit.setTag(deck, step.tag, step.cards, step.on);
+    case "retag": return edit.retag(deck, step.cards, step.from ?? undefined, step.to ?? undefined, step.keep);
+    case "renameTag": return edit.renameTag(deck, step.tag, step.to);
+    case "deleteTag": return edit.deleteTag(deck, step.tag);
+    case "restoreList": return edit.restoreList(deck, step);
+    default: throw new Error(`Operazione sconosciuta: ${step.op}`);
+  }
+}
+
+const answers: Record<string, (input: any) => unknown> = {
+  formats: ({ body, id, shared }) => plain(parseDeck(body, id, shared)),
+  versionFormats: ({ body, id, deckID }) => plainVersion(parseVersion(body, id, deckID)),
+  // Congelato: una modifica sul posto rovinerebbe l'annullamento.
+  operations: ({ deck, ops }) => plain(ops.reduce((d: Deck, step: any) => freeze(operate(d, step)), freeze(deckFrom(deck)))),
+  rules: (input) => {
+    const deck = deckFrom(input.deck);
+    const room = (card: Card) => Object.fromEntries(zones.map((zone) => [zone, edit.room(deck, card, zone) ?? null]));
+    return {
+      issues: issues(deck, catalog),
+      room: Object.fromEntries([...catalog.values()].map((card) => [card.slug, room(card)])),
+      drags: deck.entries.map(entryID).flatMap((id) =>
+        zones.filter((zone) => edit.canDrag(deck, id, zone, catalog)).map((zone) => `${id} ${zone}`)),
+      mainZones: deck.entries.map((entry) => edit.mainZone(deck, entryID(entry), catalog) ?? null),
+    };
+  },
+  restoring: ({ before, after, current }) => plain(edit.restoring(deckFrom(before), deckFrom(after), deckFrom(current))),
+  sync: ({ local, deletions, remote, ignored, user }) => {
+    const plan = syncPlan({
+      local: local.map(deckFrom), deletions: dates(deletions), ignored: new Set(ignored), user,
+      remote: remote.map((item: any): RemoteDeck => ({ ...item, key: item.id, body: undefined, ...body(item.body) })),
+    });
+    return { uploads: plan.uploads.map(upload), downloads: plan.downloads.map(plain), removals: plan.removals };
+  },
+  versionSync: ({ local, decks, deletions, remote, ignored, user }) => {
+    const plan = versionSyncPlan({
+      local: local.map(versionFrom), decks: decks.map(deckFrom), deletions: dates(deletions), ignored: new Set(ignored),
+      user, remote: remote.map((item: any): RemoteVersion =>
+        ({ ...item, key: versionKey(item.deckID, item.id), body: undefined, ...body(item.body) })),
+    });
+    return {
+      uploads: plan.uploads.map(upload), downloads: plan.downloads.map(plainVersion),
+      removals: plan.removals.map(plainVersion),
+    };
+  },
+  applying: ({ downloads, removals, local, snapshot, deletions }) => {
+    const result = toApply({ downloads: downloads.map(deckFrom), removals }, dates(local), dates(snapshot), dates(deletions));
+    return { downloads: result.downloads.map((deck) => deck.id), removals: result.removals };
+  },
+  fingerprints: ({ entries }) => fingerprint(entries),
+  hashes: ({ text }) => hash(text),
+};
+
+test("ogni sezione dei casi condivisi è provata", () => {
+  assert.deepEqual(Object.keys(sections).sort(), ["catalog", ...Object.keys(answers)].sort());
+});
+
+for (const [section, answer] of Object.entries(answers)) {
+  test(`come DeckCore: ${section}`, () => {
+    assert.ok(sections[section].length > 0);
+    for (const [index, input] of sections[section].entries()) {
+      assert.ok("expected" in input, `${section} ${index}: manca il risultato di Swift`);
+      assert.deepEqual(answer(input), input.expected, `${section}: ${input.name ?? index}`);
+    }
+  });
+}

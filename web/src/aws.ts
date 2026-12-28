@@ -1,6 +1,7 @@
-// Firma SigV4 e lettura della tabella dei mazzi, senza SDK (vedi `AWS.swift` e `DeckSync.swift`).
+// Firma SigV4 e tabella dei mazzi, senza SDK (vedi `AWS.swift`).
 
-import { parseDeck, type Deck } from "./deck.js";
+import type { Table } from "./library.js";
+import { attributes, type Item, type RemoteItem } from "./sync.js";
 
 export interface Credentials {
   accessKeyID: string;
@@ -53,12 +54,30 @@ export async function sign(
   return headers;
 }
 
-type Attribute = { S?: string; N?: string };
-type Item = Record<string, Attribute>;
-
 const region = "eu-central-1";
 const endpoint = `https://dynamodb.${region}.amazonaws.com/`;
-export const sharedPartition = "SHARED";
+const table = "deckbuilder-decks";
+
+/** Un rifiuto di DynamoDB, con il suo codice. */
+class Refused extends Error {
+  constructor(readonly code: string) {
+    super(`La tabella dei mazzi ha rifiutato la richiesta (${code}).`);
+  }
+}
+
+async function dynamo(action: string, content: object, credentials: Credentials, transport: typeof fetch): Promise<any> {
+  const body = JSON.stringify({ TableName: table, ...content });
+  const headers = { "Content-Type": "application/x-amz-json-1.0", "X-Amz-Target": `DynamoDB_20120810.${action}` };
+  const response = await transport(endpoint, {
+    method: "POST",
+    headers: await sign({ method: "POST", url: endpoint, headers, body }, credentials, region, "dynamodb"),
+    body,
+    signal: AbortSignal.timeout(20_000),
+  });
+  const answer: any = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Refused(String(answer.__type ?? `HTTP ${response.status}`).split("#").at(-1)!);
+  return answer;
+}
 
 /** Tutti gli elementi di una partizione, pagina dopo pagina. */
 export async function queryPartition(
@@ -67,63 +86,38 @@ export async function queryPartition(
   const items: Item[] = [];
   let next: Item | undefined;
   do {
-    const body = JSON.stringify({
-      TableName: "deckbuilder-decks",
+    const page = await dynamo("Query", {
       KeyConditionExpression: "pk = :pk",
       ExpressionAttributeValues: { ":pk": { S: partition } },
       ConsistentRead: true,
       ...(next ? { ExclusiveStartKey: next } : {}),
-    });
-    const request = {
-      method: "POST",
-      url: endpoint,
-      headers: { "Content-Type": "application/x-amz-json-1.0", "X-Amz-Target": "DynamoDB_20120810.Query" },
-      body,
-    };
-    const response = await transport(endpoint, {
-      method: "POST",
-      headers: await sign(request, credentials, region, "dynamodb"),
-      body,
-      signal: AbortSignal.timeout(20_000),
-    });
-    const page: any = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const code = String(page.__type ?? `HTTP ${response.status}`).split("#").at(-1);
-      throw new Error(`I mazzi non si leggono (${code}).`);
-    }
+    }, credentials, transport);
     items.push(...(page.Items ?? []));
     next = page.LastEvaluatedKey;
   } while (next);
   return items;
 }
 
-const uuid = /^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$/i;
-
-/**
- * I mazzi da mostrare: per ognuno vale l'elemento più recente fra le due partizioni, come in `SyncPlan`; a parità,
- * quello non eliminato. `unreadable` conta quelli che questa versione non sa leggere.
- */
-export function currentDecks(items: Item[]): { decks: Deck[]; unreadable: number } {
-  const latest = new Map<string, { version: number; body?: string; shared: boolean }>();
-  for (const { pk, sk, ver, body } of items) {
-    // Le versioni salvate a mano hanno una chiave più lunga e qui non servono.
-    if (!pk?.S || !sk?.S || !uuid.test(sk.S) || !ver?.N) continue;
-    const id = sk.S.toUpperCase();
-    const item = {
-      version: Number(ver.N), shared: pk.S === sharedPartition, ...(body?.S === undefined ? {} : { body: body.S }),
-    };
-    const other = latest.get(id);
-    const wins = !other || item.version > other.version
-      || (item.version === other.version && other.body === undefined && item.body !== undefined);
-    if (wins) latest.set(id, item);
+/** Scrive un elemento, solo se in tabella non ce n'è uno più recente: in quel caso restituisce `false`. */
+export async function putItem(
+  item: RemoteItem, credentials: Credentials, transport: typeof fetch = (...args) => fetch(...args),
+): Promise<boolean> {
+  try {
+    await dynamo("PutItem", {
+      Item: attributes(item),
+      ConditionExpression: "attribute_not_exists(pk) OR #v <= :v",
+      ExpressionAttributeNames: { "#v": "ver" },
+      ExpressionAttributeValues: { ":v": { N: String(item.version) } },
+    }, credentials, transport);
+    return true;
+  } catch (error) {
+    if (error instanceof Refused && error.code === "ConditionalCheckFailedException") return false;
+    throw error;
   }
-  const decks: Deck[] = [];
-  let unreadable = 0;
-  for (const [id, { body, shared }] of latest) {
-    if (body === undefined) continue;
-    const deck = parseDeck(body, id, shared);
-    if (deck) decks.push(deck);
-    else unreadable += 1;
-  }
-  return { decks, unreadable };
 }
+
+/** La tabella con le credenziali di chi è entrato. */
+export const tableWith = (credentials: Credentials): Table => ({
+  query: (partition) => queryPartition(partition, credentials),
+  put: (item) => putItem(item, credentials),
+});

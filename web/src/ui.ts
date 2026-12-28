@@ -1,0 +1,111 @@
+// I pezzi della schermata. Il testo entra sempre come testo (mai HTML): nomi e note dei mazzi li scrivono le persone.
+
+export type Child = Node | string | undefined;
+export type Props = { [attribute: string]: string | boolean | ((event: any) => void) | undefined };
+
+/** Crea un elemento: le funzioni diventano gestori (`click`), il resto attributi. */
+export function h(tag: string, props: Props = {}, ...children: Child[]): HTMLElement {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(props)) {
+    if (typeof value === "function") node.addEventListener(name, value);
+    else if (value === true) node.setAttribute(name, "");
+    else if (typeof value === "string") node.setAttribute(name, value);
+  }
+  node.append(...children.filter((child) => child !== undefined));
+  return node;
+}
+
+export function showMessage(root: HTMLElement, title: string, text: string, ...actions: [string, () => void][]) {
+  root.replaceChildren(
+    h("main", { class: "message" }, h("h1", {}, title), h("p", {}, text),
+      ...actions.map(([label, click], index) => h("button", { class: index === 0 ? "primary" : "", click }, label))),
+  );
+}
+
+/** Un avviso che sparisce da solo e che gli screen reader leggono. */
+export function toast(text: string) {
+  let box = document.querySelector<HTMLElement>(".toast");
+  if (!box) document.body.append(box = h("p", { class: "toast", role: "status" }));
+  box.textContent = text;
+  clearTimeout(Number(box.dataset.timer));
+  box.dataset.timer = String(setTimeout(() => { box.textContent = ""; }, 6000));
+}
+
+/** Una finestra; si chiude con Esc. `fill` riceve la funzione che la chiude. */
+export function dialog(title: string, fill: (close: () => void) => Child[]) {
+  const box = h("dialog", { "aria-label": title, close: () => box.remove() }) as HTMLDialogElement;
+  box.append(h("h2", {}, title), ...fill(() => box.close()).filter((child) => child !== undefined));
+  document.body.append(box);
+  box.showModal();
+}
+
+/** Chiede un testo. Se è vuoto il pulsante non fa nulla, tranne che per i testi lunghi (le note). */
+export function askText(
+  title: string, { label, value, action, long = false }: { label: string; value: string; action: string; long?: boolean },
+  done: (text: string) => void,
+) {
+  dialog(title, (close) => {
+    const field = h(long ? "textarea" : "input", { ...(long ? { rows: "12" } : { autocomplete: "off" }) }) as
+      HTMLInputElement | HTMLTextAreaElement;
+    field.value = value;
+    const submit = (event: Event) => {
+      event.preventDefault();
+      if (!long && field.value.trim() === "") return field.focus();
+      close();
+      done(long ? field.value : field.value.trim());
+    };
+    if (!long) queueMicrotask(() => field.select());
+    return [h("form", { submit }, h("label", {}, label, field), h("div", { class: "actions" },
+      h("button", { type: "button", click: close }, "Annulla"), h("button", { class: "primary" }, action)))];
+  });
+}
+
+export function confirmation(title: string, text: string, action: string, done: () => void) {
+  dialog(title, (close) => [h("p", {}, text), h("div", { class: "actions" },
+    h("button", { autofocus: true, click: close }, "Annulla"),
+    h("button", { class: "danger", click: () => { close(); done(); } }, action))]);
+}
+
+/** Una voce di menu; `checked` per quelle che si scelgono, `separated` per staccarla da quelle sopra. */
+export interface MenuItem {
+  label: string;
+  run: () => void;
+  checked?: boolean;
+  separated?: boolean;
+}
+
+/** Apre un menu in un punto della finestra; frecce, Inizio, Fine, Invio ed Esc come nei menu di sistema. */
+export function openMenu(label: string, at: { x: number; y: number }, items: MenuItem[]) {
+  const back = document.activeElement as HTMLElement | null;
+  const buttons = items.map(({ label, run, checked, separated }) => h("button", {
+    role: checked === undefined ? "menuitem" : "menuitemradio", class: separated ? "separated" : "", tabindex: "-1",
+    ...(checked === undefined ? {} : { "aria-checked": String(checked) }),
+    click: () => { menu.hidePopover(); run(); },
+  }, label));
+  const menu = h("div", {
+    class: "menu", role: "menu", "aria-label": label, popover: "auto",
+    toggle: (event: ToggleEvent) => { if (event.newState === "closed") menu.remove(); },
+    keydown: (event: KeyboardEvent) => {
+      const index = buttons.indexOf(document.activeElement as HTMLElement);
+      const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: -1 }[event.key];
+      if (event.key === "Tab") menu.hidePopover();
+      if (next === undefined) return;
+      event.preventDefault();
+      buttons.at(next % buttons.length)?.focus();
+    },
+  }, ...buttons);
+  document.body.append(menu);
+  menu.showPopover();
+  const { width, height } = menu.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(at.x, innerWidth - width - 8))}px`;
+  menu.style.top = `${Math.max(8, Math.min(at.y, innerHeight - height - 8))}px`;
+  buttons[0]?.focus();
+  // Chiuso il menu, la tastiera torna da dove era partita, se c'è ancora.
+  menu.addEventListener("beforetoggle", () => { if (menu.contains(document.activeElement)) back?.focus(); });
+}
+
+/** Sotto un pulsante. */
+export const below = (event: Event) => {
+  const { left, bottom } = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  return { x: left, y: bottom + 4 };
+};

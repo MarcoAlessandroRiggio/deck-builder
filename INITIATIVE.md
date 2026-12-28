@@ -109,7 +109,7 @@ partite raggruppate per mazzo.
 
 ## Web app per chi non ha un Mac
 
-**Stato:** In corso (infrastruttura in linea e sola lettura scritta il 28/12/2026, da provare con un accesso vero). **Perché:** c'è un possibile
+**Stato:** In corso (dal 28/12/2026 il sito è online in sola lettura; tappa A fatta, tappa B scritta e provata su una tabella finta: manca la prova con un mazzo vero). **Perché:** c'è un possibile
 utente Windows. Un sito vale anche per Linux e Android, senza installer, firma né aggiornamenti da distribuire.
 
 ### Verifiche (28/12/2026, richieste con un'origine di prova, senza accedere)
@@ -122,7 +122,7 @@ utente Windows. Un sito vale anche per Linux e Android, senza installer, firma n
 | API delle carte | sì | niente; 222 kB compressi (1,7 MB), ma `no-store`: la copia locale va tenuta dal sito |
 | Immagini (`raw.githubusercontent.com`) | sì | niente |
 
-Non provato: un accesso completo da una pagina web (serve prima il redirect) e una lettura firmata dal browser.
+Accesso completo e lettura firmata dal browser: provati sul sito vero il 28/12/2026.
 
 ### Progetto
 
@@ -131,7 +131,7 @@ Non provato: un accesso completo da una pagina web (serve prima il redirect) e u
   (usata da Mac e iPhone) non cambia.
 - Stile e struttura: quelli della bozza approvata dall'utente il 28/12/2026 (grigi neutri, un accento indaco, carattere
   di sistema, tre colonne; una sola nelle finestre strette; tema secondo il sistema).
-- Prima versione: accesso, elenco dei mazzi, ricerca, modifica con i limiti di copie e annulla, import/export testuale.
+- Obiettivo (chiesto dall'utente il 28/12/2026): le stesse funzioni dell'app Mac. Vedi *Piano di adeguamento*.
 - Le regole duplicate (formato dei mazzi, campi sconosciuti, limiti, sincronizzazione) si provano sugli stessi file
   JSON in Swift e in TypeScript: è il rischio principale, un errore può rovinare mazzi veri.
 - Sessione: il token Discord sta nella memoria del browser, meno protetta del Portachiavi. Quindi nessuno script di
@@ -144,19 +144,95 @@ Non provato: un accesso completo da una pagina web (serve prima il redirect) e u
 - [x] 0. Verifiche tecniche e bozza grafica.
 - [x] 1. `deck-builder-infra`: S3, CloudFront con CSP e `/broker`, con i test.
 - [x] 1a. Deploy fatto; `/broker` inoltra `Authorization` (con un token finto risponde Discord, non «manca il token»).
-- [ ] 2. Redirect del sito (`SiteUrl`, con la `/` finale) nell'applicazione Discord (utente).
+- [x] 2. Redirect del sito (`SiteUrl`, con la `/` finale) nell'applicazione Discord (utente).
 - [x] 3. Accesso e lettura dei mazzi, in sola lettura (`web/`), con test e prova della schermata su mazzi inventati.
 - [x] 3a. CI del sito (`web.yml`): test, poi caricamento da `main` con un ruolo OIDC, senza chiavi AWS su GitHub.
 - [x] 3b. Deploy del ruolo e secret `SITE_ROLE_ARN`, `SITE_BUCKET`, `SITE_URL`; primo push.
-- [ ] 3c. Provare un accesso vero dal browser.
-- [ ] 4. File JSON di prova condivisi; formato, limiti e sincronizzazione in TypeScript.
-- [ ] 5. Modifica, ricerca, annulla, import/export; prova su una partizione di prova prima dei mazzi veri.
-- [ ] 6. Prova su Windows (Edge, Chrome, Firefox), README, AGENTS, CHANGELOG.
+- [x] 3c. Accesso vero provato dall'utente il 28/12/2026: i mazzi si vedono.
+- [ ] 4. Piano di adeguamento all'app Mac, qui sotto (tappe A–H).
+
+### Piano di adeguamento all'app Mac
+
+Scritto il 28/12/2026 leggendo menu, schermate e `DeckCore`. **L'utente Windows si abilita solo dopo**: il suo ID Discord non
+va aggiunto a `discordUsers` finché il proprietario non lo dice.
+
+| Funzione del Mac | Sul sito oggi | Tappa |
+| --- | --- | --- |
+| Mazzi per Avatar e cartelle, elenco, immagini, anteprima, controlli, note in lettura | c'è | – |
+| Salvataggio locale, sincronizzazione, copie di riserva, *Recupera mazzo* | manca | A, B |
+| Nuovo, rinomina, duplica, condividi, elimina, cartelle, note, annulla e ripeti | manca | B |
+| Ricerca con filtri, aggiunta, copie con i limiti, sposta, rimuovi, copia e importa lista | manca | C |
+| Raggruppamenti (sei), tag, selezione multipla, trascinamento, anteprima bloccata, link alle FAQ, tre colonne | in parte | D |
+| Versioni e Confronto (mazzo, lista incollata, versioni, Analytics affiancate) | manca | E |
+| Analytics (curva, elementi, soglie, Merlino, corti) e mano di prova | manca | F |
+| Play Sorcery Online: account, carica, aggiorna, porta qui, importa; caricamento manuale con etichette | manca | G |
+| Uso senza connessione | manca | H |
+
+**Non si portano**, perché sul web non hanno senso: aggiornamento automatico e token GitHub (il sito è sempre l'ultimo;
+serve solo un avviso alle schede rimaste aperte su una versione vecchia) e cartella locale delle immagini. Prezzi e
+contatore di vita sono solo su iPhone: fuori dal piano.
+
+**Decisioni tecniche**
+
+- *Prima in locale*: libreria in IndexedDB con lo stesso piano di sincronizzazione delle app (`DeckLibrary`, `SyncPlan`),
+  non scritture dirette in tabella. Chiudere la scheda non perde modifiche, e la tappa H non impone di rifare tutto.
+- *Swift è il riferimento*: i casi di prova in JSON, con i risultati attesi prodotti da `DeckCore`, stanno in
+  `Tests/Shared` e li leggono entrambi i test; `web.yml` parte anche quando cambiano. Scartato `DeckCore` in
+  WebAssembly: eviterebbe i doppioni, ma usa `CryptoKit`, `Observation` e molta Foundation.
+- *Niente si perde*: tag, `published`, `pso` e campi sconosciuti di primo livello si conservano (tappa A). Dentro le voci no,
+  come nelle app (vedi *Follow-up a sé*).
+- *Trappole del formato*: date in secondi dal 2001 e `ver` in millisecondi dal 1970; id in **maiuscolo**
+  (`crypto.randomUUID` li dà minuscoli e sarebbero un altro elemento); impronte FNV-1a a 64 bit (`BigInt`); ordinamenti di
+  Swift e JavaScript diversi sui caratteri non ASCII.
+- *Più schede*: una sola sincronizza alla volta (Web Locks), le altre si aggiornano con `BroadcastChannel`.
+- *Scorciatoie*: il browser riserva Ctrl+N, Ctrl+Maiusc+I e altre. Restano Ctrl+Z e Ctrl+F; il resto sta nei pulsanti e nei menu.
+- *Accessibilità*: tutto ciò che si trascina si fa anche da menu e tastiera.
+
+**Tappe** (ognuna si pubblica da sola; in ordine, salvo E, F e G che non dipendono fra loro)
+
+- [x] **A. Fondamenta dei dati.** (28/12/2026) Casi condivisi; formato completo di mazzi e versioni; limiti, spostamenti e `restoring`;
+      piano di sincronizzazione, scrittura condizionata, `healClock`, segnaposto delle eliminazioni, cambio di utente.
+      *Fatta quando*: gli stessi casi passano in Swift e TypeScript e un mazzo letto e riscritto non perde campi. Il sito resta in sola lettura.
+- [ ] **B. Gestione dei mazzi.** IndexedDB, stato della sincronizzazione, copie di riserva e recupero; nuovo, rinomina, duplica,
+      note, cartelle, condividi, elimina, annulla e ripeti. *Fatta quando*: su un mazzo di prova le modifiche vanno e tornano fra
+      sito, Mac e iPhone, compresi un conflitto e un'eliminazione. Prima scrittura vera: solo con l'ok del proprietario.
+      Codice scritto il 28/12/2026 e provato su una tabella finta (due dispositivi, due schede, rete che cade, cambio di utente).
+      - [x] Pubblicazione, con l'ok del proprietario (28/12/2026, release 0.1.73).
+      - [ ] Prima scrittura vera, fatta dal proprietario: un mazzo di prova fra sito, Mac e iPhone.
+- [ ] **C. Carte e liste.** Ricerca con tutti i filtri e mazzo a lato, copie, sposta, rimuovi, copia lista, importa testo.
+      *Fatta quando*: si costruisce un mazzo da zero e la lista esportata è identica a quella del Mac.
+- [ ] **D. Organizzazione.** Gruppi e cartelle che si chiudono, sei raggruppamenti, tag, selezione multipla, menu contestuali, trascinamento fra zone, tag e
+      cartelle, tre colonne ridimensionabili, anteprima bloccabile. *Fatta quando*: la prova a mano del trascinamento riesce.
+- [ ] **E. Versioni e Confronto.** Salva, ripristina, elimina, sincronizza; differenze zona per zona. L'Analytics affiancata arriva con F.
+- [ ] **F. Analytics e mano di prova.** Statistiche, probabilità di soglia (in un Web Worker, con grafici SVG propri), Merlino, corti,
+      mano di prova. *Fatta quando*: i numeri coincidono con quelli di `DeckCore` sui casi condivisi.
+- [ ] **G. Play Sorcery Online.** Prima il caricamento manuale con etichette. Poi l'infrastruttura: percorso `/pso/*` su
+      CloudFront verso `PsoBroker` e ritorno al sito dopo l'autorizzazione (oggi rimanda sempre a `deckbuilder-pso:`), senza cambiare
+      il comportamento per il Mac né il redirect registrato su PSO; l'indirizzo del sito è un valore fisso in configurazione,
+      mai preso dalla richiesta. Serve un deploy.
+- [ ] **H. Senza connessione e rifinitura.** Service worker per pagina e catalogo (le immagini solo se già viste), avviso di nuova versione,
+      richiesta di memoria permanente al browser. Prova su Windows con Edge, Chrome e Firefox; README, AGENTS, CHANGELOG.
+- [ ] **Abilitazione dell'utente Windows**: ID in `discordUsers` e deploy, quando lo decide il proprietario.
+
+**Rischi**
+
+- Una scrittura sbagliata si propaga a Mac e iPhone. Difese: tappa A senza scritture, copie di riserva prima di ogni
+  sostituzione, recupero a un istante preciso già attivo sulla tabella.
+- Il ruolo del sito non può scrivere su `USER#integration-test`: le prove automatiche usano una tabella finta, quella vera si
+  fa su un mazzo di prova nello spazio del proprietario.
+- Chi viene abilitato vede, modifica ed elimina i mazzi **condivisi** di tutti, come sulle app.
+- Il browser può cancellare i dati locali: ciò che non è ancora sincronizzato andrebbe perso, quindi lo stato va mostrato sempre.
+- I casi condivisi stanno fuori da `web/`: il push che li contiene pubblica anche una release delle app.
 
 ### Domande aperte
 
-- L'utente Windows deve modificare i mazzi o gli basta consultarli? Ipotesi: modificarli.
-- Gli serve offline? Ipotesi: no.
+- **Link di Curiosa.** Sul Mac legge la pagina il computer della persona; da un sito il browser di norma non può e servirebbe
+  una nostra Lambda, cioè un accesso automatico dal server, oltre il limite concordato. Proposta: sul sito solo lista incollata.
+- **PSO.** Finché PSO non approva l'app per tutti, si collega solo l'account di chi l'ha registrata: l'utente Windows avrebbe
+  solo il caricamento manuale. L'approvazione è arrivata? Da questo dipende se la seconda parte di G serve subito.
+- **Quando abilitare l'utente Windows.** Proposta: dopo la D (costruire e organizzare i mazzi), non alla fine.
+- **Uscita.** Sul Mac i mazzi restano dopo *Scollega*. Sul sito, per ora secondo la proposta, *Esci* cancella la copia locale e le
+  copie di riserva, avvisando se qualcosa non è ancora sincronizzato (il computer può essere condiviso): da confermare.
 - Indirizzo: quello di CloudFront (gratis) o un dominio proprio? Proposta: CloudFront.
 
 ---
@@ -171,6 +247,9 @@ Dall'assessment di robustezza (dicembre 2026), voci non fatte (le altre sono nel
   scadono dopo molti mesi.
 - `DeckLibrary.sync`: se `put` rifiuta una versione (in tabella ce n'è una più recente) non resta traccia; il mazzo
   torna al giro dopo, senza perdite.
+- App: con l'orologio in ritardo rispetto a un altro dispositivo, una modifica (o un'eliminazione) fatta subito dopo uno
+  scaricamento ha una data più vecchia e perde. Il sito usa sempre una data successiva a quella del mazzo (`Library.after`);
+  `DeckLibrary.update` e `trash` no.
 - CI: le azioni di `ci.yml` non sono fissate a uno SHA (quelle di `web.yml` sì).
 - Il menu «Sposta in» della galleria (Mac) non esclude l'Avatar come gli altri due: da uniformare a
   `Zone.moveTargets`. Lo stato dei caricamenti PSO (`outdated` in `PSOViews`) è deciso nella view.

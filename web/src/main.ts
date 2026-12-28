@@ -1,7 +1,7 @@
-import { showMessage, start } from "./app.js";
-import { currentDecks, queryPartition, sharedPartition } from "./aws.js";
-import { loadCatalog } from "./cards-cache.js";
+import { tableWith } from "./aws.js";
 import { Account, LoginAgain } from "./discord.js";
+import { run } from "./session.js";
+import { showMessage } from "./ui.js";
 
 const root = document.getElementById("app")!;
 const account = new Account({
@@ -13,51 +13,34 @@ const account = new Account({
   exclusive: (work) => navigator.locks.request("discord-session", work) as ReturnType<typeof work>,
 });
 
+const signIn = async () => location.assign(await account.authorizationURL());
+
 function askToSignIn(text = "Accedi con l’account Discord abilitato per vedere i tuoi mazzi.") {
-  showMessage(root, "Deck Builder", text, ["Accedi con Discord", async () => {
-    location.assign(await account.authorizationURL());
-  }]);
+  showMessage(root, "Deck Builder", text, ["Accedi con Discord", signIn]);
 }
 
+/** Non si è riusciti nemmeno a cominciare. */
 function fail(error: unknown) {
   const text = error instanceof Error ? error.message : "Qualcosa non ha funzionato.";
-  if (error instanceof LoginAgain) {
-    account.signOut();
-    askToSignIn(text);
-  } else if (account.session) {
-    showMessage(root, "Non riesco a caricare i mazzi", text, ["Riprova", run]);
-  } else {
-    askToSignIn(text);
-  }
+  if (error instanceof LoginAgain || !account.session) askToSignIn(text);
+  else showMessage(root, "Non riesco a caricare i mazzi", text, ["Riprova", () => location.reload()]);
 }
 
-async function run() {
-  try {
-    showMessage(root, "Deck Builder", "Carico i mazzi…");
-    const { user } = await account.credentials();
-    await start(root, {
-      user,
-      load: async () => {
-        const lease = await account.credentials();
-        const [mine, shared, catalog] = await Promise.all([
-          queryPartition(`USER#${lease.user}`, lease), queryPartition(sharedPartition, lease), loadCatalog(),
-        ]);
-        return { ...currentDecks([...mine, ...shared]), catalog };
-      },
-      signOut: () => { account.signOut(); askToSignIn(); },
-    }, fail);
-  } catch (error) {
-    fail(error);
-  }
-}
+const enter = (entered: boolean) => run({
+  root, name: "deck-builder", signIn, askToSignIn, fail, forget: () => account.signOut(),
+  open: async () => {
+    const lease = await account.credentials();
+    return { user: lease.user, table: tableWith(lease) };
+  },
+}, entered).catch(fail);
 
 const query = new URLSearchParams(location.search);
 if (query.has("state")) {
   // Il codice di accesso non deve restare nell'indirizzo né nella cronologia.
   history.replaceState(null, "", "/");
-  account.finish(query).then(run, fail);
+  account.finish(query).then(() => enter(true), fail);
 } else if (account.session) {
-  run();
+  void enter(false);
 } else {
   askToSignIn();
 }

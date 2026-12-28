@@ -1,7 +1,7 @@
-// Le decisioni della schermata, senza DOM: raggruppamenti, elenco dei mazzi e controlli.
+// Le decisioni della schermata, senza DOM: raggruppamenti, elenco dei mazzi.
 
 import type { Card, Catalog } from "./catalog.js";
-import { total, zoneLabels, zones, type Deck, type DeckEntry, type Zone } from "./deck.js";
+import { zoneLabels, zones, type Deck, type DeckEntry, type Zone } from "./deck.js";
 
 export interface Item {
   entry: DeckEntry;
@@ -65,39 +65,10 @@ export function avatarGroups(decks: Deck[], catalog: Catalog): AvatarGroup[] {
 
 const avatarOf = (deck: Deck) => deck.entries.find((entry) => entry.zone === "avatar")?.card ?? "";
 
-const copyLimits: Record<string, number> = { Ordinary: 4, Exceptional: 3, Elite: 2, Unique: 1 };
+/** I mazzi nella stessa cartella: stesso Avatar e stesso nome. Vuoto se il mazzo è fuori dalle cartelle. */
+export const folderMates = (deck: Deck, decks: readonly Deck[]) =>
+  deck.folder === undefined ? [] : decks.filter((d) => avatarOf(d) === avatarOf(deck) && d.folder === deck.folder);
 
-/** Copie consentite fuori dal Maybeboard; `undefined` se non c'è limite (alcune carte lo tolgono nel testo). */
-export function copyLimit(card: Card): number | undefined {
-  if (card.engine.rules?.toLowerCase().includes("may include any number of")) return undefined;
-  return card.engine.rarity ? copyLimits[card.engine.rarity] : undefined;
-}
-
-/** Gli stessi avvisi di `DeckRules.issues`. */
-export function issues(deck: Deck, catalog: Catalog): string[] {
-  const found: string[] = [];
-  if (total(deck, "avatar") !== 1) found.push("Serve un Avatar.");
-  const spells = total(deck, "spellbook");
-  if (spells < 60) found.push(`Spellbook: ${spells} carte, minimo 60.`);
-  const sites = total(deck, "atlas");
-  if (sites < 30) found.push(`Atlas: ${sites} siti, minimo 30.`);
-  const collection = total(deck, "collection");
-  if (collection > 10) found.push(`Collection: ${collection} carte, massimo 10.`);
-
-  const copies = new Map<string, number>();
-  for (const { card, zone, count } of deck.entries) {
-    if (zone !== "maybeboard") copies.set(card, (copies.get(card) ?? 0) + count);
-  }
-  for (const [slug, count] of [...copies].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const card = catalog.get(slug);
-    if (!card) {
-      found.push(`Carta non presente nel catalogo: ${slug}.`);
-      continue;
-    }
-    const limit = copyLimit(card);
-    if (limit !== undefined && count > limit) {
-      found.push(`${card.name}: ${count} copie, massimo ${limit} (${card.engine.rarity}).`);
-    }
-  }
-  return found;
-}
+/** Le cartelle già usate per i mazzi con lo stesso Avatar. */
+export const folderNames = (deck: Deck, decks: readonly Deck[]) =>
+  [...new Set(decks.filter((d) => avatarOf(d) === avatarOf(deck)).flatMap((d) => d.folder ?? []))].sort(compare);

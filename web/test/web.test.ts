@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { currentDecks, queryPartition, sign } from "../src/aws.js";
+import { putItem, queryPartition, sign } from "../src/aws.js";
 import { imageURLs, parseCatalog, type Card } from "../src/catalog.js";
-import type { Deck, DeckEntry } from "../src/deck.js";
+import { newDeck, swiftDate, versionOf, type Deck, type DeckEntry } from "../src/deck.js";
 import { Account, challenge, LoginAgain, type Environment } from "../src/discord.js";
-import { avatarGroups, deckGroups, issues } from "../src/view-logic.js";
+import { issues } from "../src/rules.js";
+import { attributes, healed, ownerToConfirm, records } from "../src/sync.js";
+import { newestFirst, preserving, saving } from "../src/versions.js";
+import { avatarGroups, deckGroups, folderMates, folderNames } from "../src/view-logic.js";
 
 const card = (slug: string, engine: Partial<Card["engine"]> = {}, printings: Card["printings"] = []): Card => ({
   name: slug.toUpperCase(), slug, printings,
@@ -15,7 +18,7 @@ const card = (slug: string, engine: Partial<Card["engine"]> = {}, printings: Car
 });
 const catalog = (...cards: Card[]) => new Map(cards.map((c) => [c.slug, c]));
 const deck = (entries: DeckEntry[], more: Partial<Deck> = {}): Deck =>
-  ({ id: "x", name: "Mazzo", notes: "", entries, shared: false, ...more });
+  newDeck("Mazzo", { entries, ...more });
 
 const id = "0F8FAD5B-D9CB-469F-A165-70867728950E";
 const body = (name: string, more = {}) => JSON.stringify({
@@ -51,21 +54,62 @@ test("la partizione si legge tutta, pagina dopo pagina, e gli errori hanno il co
     /AccessDenied/);
 });
 
-test("di ogni mazzo vale l'elemento più recente fra le due partizioni", () => {
-  const names = (...items: any[]) => currentDecks(items).decks.map((d) => [d.name, d.shared]);
-  assert.deepEqual(names(item("USER#a", 1, body("Vecchio")), item("SHARED", 2, body("Nuovo"))), [["Nuovo", true]]);
-  assert.deepEqual(names(item("USER#a", 1, body("Eliminato")), item("SHARED", 2)), []);
-  // A parità di versione è un cambio di condivisione: resta quello con il contenuto, in qualunque ordine.
-  assert.deepEqual(names(item("USER#a", 2), item("SHARED", 2, body("Spostato"))), [["Spostato", true]]);
-  assert.deepEqual(names(item("USER#a", 2, body("Spostato")), item("SHARED", 2)), [["Spostato", false]]);
+test("si scrive solo se in tabella non c'è una versione più recente", async () => {
+  const credentials = { accessKeyID: "a", secretAccessKey: "b" };
+  const remote = { partition: "USER#a", key: id, version: 5, body: body("x") };
+  let sent: any;
+  assert.equal(await putItem(remote, credentials, async (_, init) => {
+    assert.equal(new Headers(init!.headers).get("x-amz-target"), "DynamoDB_20120810.PutItem");
+    sent = JSON.parse(init!.body as string);
+    return Response.json({});
+  }), true);
+  assert.equal(sent.ConditionExpression, "attribute_not_exists(pk) OR #v <= :v");
+  assert.deepEqual(sent.ExpressionAttributeValues, { ":v": { N: "5" } });
+  assert.deepEqual(sent.Item, item("USER#a", 5, body("x")));
+  const refuse = (type: string) => async () => Response.json({ __type: `x#${type}` }, { status: 400 });
+  assert.equal(await putItem(remote, credentials, refuse("ConditionalCheckFailedException")), false);
+  await assert.rejects(putItem(remote, credentials, refuse("AccessDeniedException")), /AccessDenied/);
 });
 
-test("le versioni salvate si ignorano e i mazzi illeggibili si contano", () => {
-  assert.deepEqual(currentDecks([item("USER#a", 1, body("x"), `${id}#v#1`)]), { decks: [], unreadable: 0 });
-  assert.equal(currentDecks([item("USER#a", 1, "{}")]).unreadable, 1);
-  const future = body("x", { entries: [{ card: "a", zone: "zona-nuova", count: 1 }] });
-  assert.equal(currentDecks([item("USER#a", 1, future)]).unreadable, 1);
-  assert.equal(currentDecks([item("USER#a", 1, body("x", { campoNuovo: [1] }))]).decks.length, 1);
+test("gli elementi della tabella si distinguono dalla chiave; un segnaposto non ha contenuto", () => {
+  const version = "1B4E28BA-2FA1-11D2-883F-0016D3CCA427";
+  const { decks, versions } = records([
+    item("P", 1, "{}"), item("P", 2, undefined, `${id}#v#${version}`), item("P", 1, "{}", `${id}#r#${version}`),
+    item("P", 1, "{}", "altro"), { pk: { S: "P" }, sk: { S: id }, ver: { N: "1.5" } },
+  ]);
+  assert.deepEqual(decks.map(attributes), [item("P", 1, "{}")]);
+  assert.deepEqual(versions.map(attributes), [item("P", 2, undefined, `${id}#v#${version}`)]);
+  assert.equal(versions[0]!.deckID, id);
+});
+
+test("le date sono quelle di Swift e un orologio avanti si corregge", () => {
+  const now = Date.UTC(2026, 11, 28);
+  assert.equal(versionOf(swiftDate(now)), now);
+  assert.equal(swiftDate(Date.UTC(2001, 0, 1)), 0);
+  assert.equal(healed(1000 + 300, 1000), 1300);
+  assert.equal(healed(1000 + 301, 1000), 1000);
+  assert.match(newDeck("x").id, /^[0-9A-F-]{36}$/);
+});
+
+test("cambiando utente si conferma, ma solo se ci sono mazzi di un altro", () => {
+  assert.equal(ownerToConfirm(undefined, "ada", true), undefined);
+  assert.equal(ownerToConfirm("ada", "ada", true), undefined);
+  assert.equal(ownerToConfirm("ada", "bea", false), undefined);
+  assert.equal(ownerToConfirm("ada", "bea", true), "ada");
+});
+
+test("una versione si salva solo se la lista è cambiata", () => {
+  const list = (count: number) => deck([{ card: "a", zone: "atlas", count }, { card: "b", zone: "maybeboard", count }]);
+  const first = saving([], list(1), 10)!;
+  assert.deepEqual(first.entries, [{ card: "a", zone: "atlas", count: 1 }]);
+  assert.equal(saving([first], list(1), 20), undefined);
+  const second = saving([first], list(2), 20)!;
+  assert.deepEqual(newestFirst([first, second]), [second, first]);
+  // Tornare a una lista vecchia è un cambiamento, ma prima di un ripristino è già al sicuro.
+  assert.ok(saving([first, second], list(1), 30));
+  assert.equal(preserving([first, second], list(1), 30), undefined);
+  assert.ok(preserving([first, second], list(3), 30));
+  assert.equal(preserving([], deck([]), 30), undefined);
 });
 
 test("il mazzo si divide per zona, con lo Spellbook per tipo", () => {
@@ -88,6 +132,15 @@ test("i mazzi stanno sotto il loro Avatar, prima quelli nelle cartelle", () => {
   ], catalog(card("z")));
   assert.deepEqual(groups.map((g) => g.title), ["Z", "Senza Avatar"]);
   assert.deepEqual(groups[0]!.folders.map((f) => [f.name, f.decks[0]!.name]), [["Torneo", "Dentro"], [undefined, "Fuori"]]);
+});
+
+test("le cartelle sono di un Avatar", () => {
+  const avatar = (card: string): DeckEntry[] => [{ card, zone: "avatar", count: 1 }];
+  const [a, b, c] = [deck(avatar("z"), { folder: "T" }), deck(avatar("z"), { folder: "A" }), deck(avatar("y"), { folder: "T" })];
+  const mate = deck(avatar("z"), { folder: "T" });
+  assert.deepEqual(folderMates(a!, [a!, b!, c!, mate]), [a, mate]);
+  assert.deepEqual(folderMates(deck([]), [deck([])]), []);
+  assert.deepEqual(folderNames(a!, [a!, b!, c!, mate]), ["A", "T"]);
 });
 
 test("gli avvisi contano le copie insieme, senza il Maybeboard", () => {
@@ -150,6 +203,14 @@ test("l'accesso usa PKCE, senza segreti, e vale solo per il tentativo di questa 
   await account.authorizationURL();
   await assert.rejects(account.finish(new URLSearchParams({ code: "c", state: "altro" })), /non riconosciuta/);
   await assert.rejects(account.finish(new URLSearchParams({ code: "c", state: "null" })), /non riconosciuta/);
+});
+
+test("uscendo da un'altra scheda, le credenziali già avute non valgono più", async () => {
+  const { env } = environment({ accessToken: "a", refreshToken: "r", expiresAt: 100 * hour }, lease);
+  const account = new Account(env);
+  await account.credentials();
+  new Account(env).signOut();
+  await assert.rejects(account.credentials(), LoginAgain);
 });
 
 test("due schede con la stessa sessione in scadenza la rinnovano una volta sola", async () => {

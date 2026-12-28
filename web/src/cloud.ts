@@ -1,0 +1,51 @@
+// Quando sincronizzare, e com'è andata (vedi `CloudSync.swift`).
+
+import { LoginAgain } from "./discord.js";
+
+export type CloudState = "idle" | "syncing" | "error" | "login";
+
+export class Cloud {
+  state: CloudState = "idle";
+  message = "";
+  /** Millisecondi dell'ultima sincronizzazione riuscita. */
+  lastSync: number | undefined;
+  onChange: () => void = () => {};
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private running: Promise<void> | undefined;
+  private again = false;
+
+  /** Dopo una modifica si aspetta un momento, per non scrivere a ogni clic. */
+  constructor(private readonly work: () => Promise<void>, private readonly delay = 3000) {}
+
+  schedule() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.sync(), this.delay);
+  }
+
+  /** Non fallisce mai: l'esito è in `state`. Chiamata mentre lavora, fa un altro giro alla fine. */
+  sync(): Promise<void> {
+    clearTimeout(this.timer);
+    if (this.running) this.again = true;
+    return this.running ??= this.run().finally(() => { this.running = undefined; });
+  }
+
+  private async run() {
+    do {
+      this.again = false;
+      this.set("syncing");
+      try {
+        await this.work();
+        this.lastSync = Date.now();
+        this.set("idle");
+      } catch (error) {
+        this.set(error instanceof LoginAgain ? "login" : "error", error instanceof Error ? error.message : String(error));
+        return;
+      }
+    } while (this.again);
+  }
+
+  private set(state: CloudState, message = "") {
+    [this.state, this.message] = [state, message];
+    this.onChange();
+  }
+}

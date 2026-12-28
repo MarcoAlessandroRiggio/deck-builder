@@ -4,9 +4,9 @@ name: Sito
 on:
   push:
     branches: [main]
-    paths: ["web/**", ".github/workflows/web.yml"]
+    paths: ["web/**", "Tests/Shared/**", ".github/workflows/web.yml"]
   pull_request:
-    paths: ["web/**", ".github/workflows/web.yml"]
+    paths: ["web/**", "Tests/Shared/**", ".github/workflows/web.yml"]
   workflow_dispatch:
 
 permissions:

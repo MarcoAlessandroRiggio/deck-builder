@@ -89,7 +89,7 @@ Due target più i test (`Package.swift`, macOS 15+ e iOS 18 per `DeckCore`), e i
 
 - `Sources/DeckCore`: libreria senza interfaccia. **Qui va ogni decisione** che si può esprimere senza SwiftUI.
 - `Sources/DeckBuilder`: SwiftUI e tutto ciò che tocca AppKit, Portachiavi, rete e file di sistema.
-- `Tests/DeckCoreTests`: testano solo `DeckCore`.
+- `Tests/DeckCoreTests`: testano solo `DeckCore`; `Tests/Shared` ha i casi provati anche dal sito (vedi *Web app*).
 - `iPhone/`: app iPhone (vedi sotto), un progetto Xcode a parte che usa `DeckCore`.
 
 **`DeckCore` deve restare compilabile anche per iPhone** (iOS 18): niente AppKit, `Process` o altre API solo-macOS;
@@ -175,26 +175,37 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
 
 ## Web app (`web/`)
 
-Sito statico in TypeScript per chi non ha un Mac; per ora in **sola lettura**. Nessuna dipendenza nel sito: solo
+Sito statico in TypeScript per chi non ha un Mac: per ora i mazzi si gestiscono (crea, rinomina, cartelle, note, condividi,
+elimina, annulla) ma le carte dentro non si modificano. Nessuna dipendenza nel sito: solo
 `typescript` e i tipi di Node per compilare e provare. L'infrastruttura (S3, CloudFront, `/broker`) è in
 `deck-builder-infra`; stato e passi in `INITIATIVE.md`.
 
 ```bash
 cd web && npm ci
 npm test                    # compila ed esegue i test (Node)
-npm run dev                 # http://localhost:5180/demo: schermata con carte vere e mazzi inventati, senza accesso
+npm run dev                 # http://localhost:5180/demo: carte vere, mazzi inventati, tabella finta, senza accesso (vedi dev/demo.ts)
 npm run publish-site        # carica il sito a mano: di norma lo fa la CI. Solo se l'utente lo chiede
 ```
 
-- `src/`: `deck.ts`, `catalog.ts`, `view-logic.ts` (decisioni senza DOM), `aws.ts` (firma e lettura della tabella),
-  `discord.ts` (accesso, rinnovo), `cards-cache.ts`, `app.ts` (schermata), `main.ts` (avvio). `dev/` non si pubblica.
-- Ripete regole di `DeckCore` (formato, versione più recente, limiti, immagini): se cambiano là, cambiale anche qui.
+- `src/`: `deck.ts` (formato di mazzi e versioni), `deck-edit.ts` (modifiche, tag, annulla), `rules.ts` (limiti e avvisi),
+  `versions.ts`, `sync.ts` (piano di sincronizzazione: decide soltanto), `aws.ts` (firma, lettura e scrittura della tabella),
+  `library.ts` (mazzi nel browser: modifiche, annulla, copie di riserva, sincronizzazione), `idb.ts` (IndexedDB), `cloud.ts`
+  (quando sincronizzare), `catalog.ts`, `view-logic.ts` (decisioni senza DOM), `discord.ts` (accesso, rinnovo),
+  `cards-cache.ts`, `ui.ts` (finestre e menu), `app.ts` (schermata), `session.ts` (dopo l'accesso), `main.ts` (avvio). `dev/`
+  non si pubblica.
+- **Ogni modifica passa da `Library`** (`edit`, `insert`, `trash`…): rilegge l'archivio sotto un blocco comune a tutte le
+  schede e scrive in una sola transazione. Mai scrivere in IndexedDB o in tabella da altre parti. Le scritture in tabella sono vere e
+  arrivano a Mac e iPhone: si prova con `/demo`, non con l'account di qualcuno.
+- **Casi condivisi con Swift** (`Tests/Shared/cases.json`): formato, modifiche, limiti, annulla e sincronizzazione si provano
+  sugli stessi casi in `SharedCasesTests.swift` e `web/test/shared.test.ts`. Il riferimento è `DeckCore`: se cambia una regola,
+  o si aggiunge un caso, `SHARED_CASES_WRITE=1 swift test --filter SharedCases` riscrive i risultati (`expected`): rileggi le
+  differenze, poi adegua il TypeScript. Mai scriverli a mano. Raggruppamenti, elenco dei mazzi e immagini non sono ancora lì.
 - La pagina custodisce il token Discord: niente script di terzi, niente `innerHTML` (il testo entra come testo) e niente
   stili o script in linea, che la CSP blocca. Un servizio nuovo va aggiunto alla CSP nell'infrastruttura e in
   `dev/serve.mjs`.
 
-- **CI** (`.github/workflows/web.yml`): test a ogni pull request che tocca `web/`; un push su `main` che la tocca
-  **carica il sito**. Entra in AWS con OIDC (ruolo `SitePublisher`, solo dal ramo `main`), senza chiavi; il job che
+- **CI** (`.github/workflows/web.yml`): test a ogni pull request che tocca `web/` o `Tests/Shared/`; un push su `main` che li tocca
+  **carica il sito** (`Tests/Shared/` pubblica anche una release delle app). Entra in AWS con OIDC (ruolo `SitePublisher`, solo dal ramo `main`), senza chiavi; il job che
   carica non installa pacchetti e le azioni sono fissate a un commit. Secret: `SITE_ROLE_ARN`, `SITE_BUCKET`,
   `SITE_URL`.
 
