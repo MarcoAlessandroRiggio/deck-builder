@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+    # Ciò che non entra nelle app non pubblica una release. Il sito ha la sua CI (web.yml).
+    paths-ignore: ["web/**", ".github/workflows/web.yml", "*.md", ".gitignore", ".claude/**"]
   pull_request:
   workflow_dispatch:
 

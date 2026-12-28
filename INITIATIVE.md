@@ -107,6 +107,60 @@ partite raggruppate per mazzo.
 
 ---
 
+## Web app per chi non ha un Mac
+
+**Stato:** In corso (infrastruttura in linea e sola lettura scritta il 28/12/2026, da provare con un accesso vero). **Perché:** c'è un possibile
+utente Windows. Un sito vale anche per Linux e Android, senza installer, firma né aggiornamenti da distribuire.
+
+### Verifiche (28/12/2026, richieste con un'origine di prova, senza accedere)
+
+| Servizio | Dal browser | Cosa serve |
+| --- | --- | --- |
+| Discord, scambio e rinnovo del token | sì: accetta qualunque origine | registrare il redirect `https` del sito nell'applicazione Discord |
+| Lambda `Broker` (credenziali temporanee) | **no**: risponde 405 alla richiesta preliminare, senza intestazioni CORS | passare dal sito: CloudFront inoltra `/broker` alla Lambda, stesso indirizzo e quindi niente CORS |
+| DynamoDB | sì: accetta le intestazioni della firma SigV4 | niente |
+| API delle carte | sì | niente; 222 kB compressi (1,7 MB), ma `no-store`: la copia locale va tenuta dal sito |
+| Immagini (`raw.githubusercontent.com`) | sì | niente |
+
+Non provato: un accesso completo da una pagina web (serve prima il redirect) e una lettura firmata dal browser.
+
+### Progetto
+
+- Sito statico in TypeScript, che parla direttamente con Discord, `Broker` e DynamoDB come le app: nessun server nuovo.
+  Ospitato con S3 e CloudFront da `deck-builder-infra`; la Lambda si chiama con `/broker`, così la sua configurazione
+  (usata da Mac e iPhone) non cambia.
+- Stile e struttura: quelli della bozza approvata dall'utente il 28/12/2026 (grigi neutri, un accento indaco, carattere
+  di sistema, tre colonne; una sola nelle finestre strette; tema secondo il sistema).
+- Prima versione: accesso, elenco dei mazzi, ricerca, modifica con i limiti di copie e annulla, import/export testuale.
+- Le regole duplicate (formato dei mazzi, campi sconosciuti, limiti, sincronizzazione) si provano sugli stessi file
+  JSON in Swift e in TypeScript: è il rischio principale, un errore può rovinare mazzi veri.
+- Sessione: il token Discord sta nella memoria del browser, meno protetta del Portachiavi. Quindi nessuno script di
+  terzi e una CSP stretta; le credenziali AWS restano solo in memoria. Il token di rinnovo si usa una volta sola: con
+  più schede aperte il rinnovo va fatto da una alla volta (Web Locks).
+- Accesso solo per gli account Discord in elenco; niente promozione del sito (vedi il vincolo sulle immagini).
+
+### Passi
+
+- [x] 0. Verifiche tecniche e bozza grafica.
+- [x] 1. `deck-builder-infra`: S3, CloudFront con CSP e `/broker`, con i test.
+- [x] 1a. Deploy fatto; `/broker` inoltra `Authorization` (con un token finto risponde Discord, non «manca il token»).
+- [ ] 2. Redirect del sito (`SiteUrl`, con la `/` finale) nell'applicazione Discord (utente).
+- [x] 3. Accesso e lettura dei mazzi, in sola lettura (`web/`), con test e prova della schermata su mazzi inventati.
+- [x] 3a. CI del sito (`web.yml`): test, poi caricamento da `main` con un ruolo OIDC, senza chiavi AWS su GitHub.
+- [x] 3b. Deploy del ruolo e secret `SITE_ROLE_ARN`, `SITE_BUCKET`, `SITE_URL`; primo push.
+- [ ] 3c. Provare un accesso vero dal browser.
+- [ ] 4. File JSON di prova condivisi; formato, limiti e sincronizzazione in TypeScript.
+- [ ] 5. Modifica, ricerca, annulla, import/export; prova su una partizione di prova prima dei mazzi veri.
+- [ ] 6. Prova su Windows (Edge, Chrome, Firefox), README, AGENTS, CHANGELOG.
+
+### Domande aperte
+
+- L'utente Windows deve modificare i mazzi o gli basta consultarli? Ipotesi: modificarli.
+- Gli serve offline? Ipotesi: no.
+- Indirizzo: quello di CloudFront (gratis) o un dominio proprio? Proposta: CloudFront.
+
+---
+
 ## Follow-up a sé
 
 Dall'assessment di robustezza (dicembre 2026), voci non fatte (le altre sono nel changelog):
@@ -117,8 +171,7 @@ Dall'assessment di robustezza (dicembre 2026), voci non fatte (le altre sono nel
   scadono dopo molti mesi.
 - `DeckLibrary.sync`: se `put` rifiuta una versione (in tabella ce n'è una più recente) non resta traccia; il mazzo
   torna al giro dopo, senza perdite.
-- CI: le azioni di GitHub non sono fissate a uno SHA; ogni push su `main` pubblica una release, anche per sola
-  documentazione.
+- CI: le azioni di `ci.yml` non sono fissate a uno SHA (quelle di `web.yml` sì).
 - Il menu «Sposta in» della galleria (Mac) non esclude l'Avatar come gli altri due: da uniformare a
   `Zone.moveTargets`. Lo stato dei caricamenti PSO (`outdated` in `PSOViews`) è deciso nella view.
 

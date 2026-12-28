@@ -1,0 +1,83 @@
+name: Sito
+
+# Prova la web app e, su main, la carica sul sito. Le app Mac e iPhone hanno la loro CI (ci.yml).
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/web.yml"]
+  pull_request:
+    paths: ["web/**", ".github/workflows/web.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Su main una corsa alla volta e mai interrotta: un caricamento a metà lascerebbe il sito incoerente.
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Le azioni sono fissate a un commit: una versione alterata potrebbe cambiare il sito, che custodisce gli accessi.
+jobs:
+  test:
+    name: Test e build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: web/build/site
+          if-no-files-found: error
+          retention-days: 7
+
+  # L'unico job che può entrare in AWS. Non installa pacchetti: carica i file già provati dal job precedente.
+  publish:
+    name: Carica il sito
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: web/build/site
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.SITE_ROLE_ARN }}
+          aws-region: eu-central-1
+      - name: Carica i file
+        run: web/dev/publish.sh
+        env:
+          SITE_BUCKET: ${{ secrets.SITE_BUCKET }}
+      - name: Il sito risponde con la versione caricata
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+        run: |
+          for file in index.html style.css js/main.js; do
+            for attempt in 1 2 3 4 5 6; do
+              curl -fsS --max-time 20 "${SITE_URL%/}/$file" | cmp - "web/build/site/$file" && continue 2
+              sleep 10
+            done
+            echo "::error::$file non corrisponde alla versione appena caricata."
+            exit 1
+          done

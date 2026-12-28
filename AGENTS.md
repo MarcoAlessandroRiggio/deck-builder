@@ -173,6 +173,31 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
   `PHONE_*` e gli screenshot con `xcrun simctl io <UDID> screenshot`.
 - Non verificato a mano: tocchi, swipe e tastiera (gli strumenti non li simulano); i test coprono la logica.
 
+## Web app (`web/`)
+
+Sito statico in TypeScript per chi non ha un Mac; per ora in **sola lettura**. Nessuna dipendenza nel sito: solo
+`typescript` e i tipi di Node per compilare e provare. L'infrastruttura (S3, CloudFront, `/broker`) è in
+`deck-builder-infra`; stato e passi in `INITIATIVE.md`.
+
+```bash
+cd web && npm ci
+npm test                    # compila ed esegue i test (Node)
+npm run dev                 # http://localhost:5180/demo: schermata con carte vere e mazzi inventati, senza accesso
+npm run publish-site        # carica il sito a mano: di norma lo fa la CI. Solo se l'utente lo chiede
+```
+
+- `src/`: `deck.ts`, `catalog.ts`, `view-logic.ts` (decisioni senza DOM), `aws.ts` (firma e lettura della tabella),
+  `discord.ts` (accesso, rinnovo), `cards-cache.ts`, `app.ts` (schermata), `main.ts` (avvio). `dev/` non si pubblica.
+- Ripete regole di `DeckCore` (formato, versione più recente, limiti, immagini): se cambiano là, cambiale anche qui.
+- La pagina custodisce il token Discord: niente script di terzi, niente `innerHTML` (il testo entra come testo) e niente
+  stili o script in linea, che la CSP blocca. Un servizio nuovo va aggiunto alla CSP nell'infrastruttura e in
+  `dev/serve.mjs`.
+
+- **CI** (`.github/workflows/web.yml`): test a ogni pull request che tocca `web/`; un push su `main` che la tocca
+  **carica il sito**. Entra in AWS con OIDC (ruolo `SitePublisher`, solo dal ramo `main`), senza chiavi; il job che
+  carica non installa pacchetti e le azioni sono fissate a un commit. Secret: `SITE_ROLE_ARN`, `SITE_BUCKET`,
+  `SITE_URL`.
+
 ## Regole di dominio
 
 - **Zone**: Avatar, Spellbook, Atlas, Collection, Maybeboard. L'Avatar è uno solo (il nuovo sostituisce il vecchio).
@@ -216,7 +241,8 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
   solo se è https e di `playsorcery.online`.
 - **Segreti**: la sessione Discord e il token di aggiornamento stanno nel Portachiavi (servizi `local.deckbuilder.*`).
   Mai nel codice, nei log, nei test o nei commit.
-- **Il push su `main` pubblica una release** e quindi un aggiornamento per gli utenti installati. Non fare push
+- **Il push su `main` pubblica una release** e quindi un aggiornamento per gli utenti installati (tranne se cambia
+  solo `web/` o la documentazione: vedi `paths-ignore` in `ci.yml`), e carica il sito se cambia `web/`. Non fare push
   né commit senza che l'utente lo chieda.
 
 ## CI e rilasci
