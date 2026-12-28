@@ -19,6 +19,12 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ### Cambiato
 - Web app: con una rete lenta non si aspetta più il catalogo delle carte, se ce n'è già uno nel browser.
+- Web app: titolo e comandi restano in vista mentre si scorre (mazzo, aggiunta di carte, Analytics e Confronto); sugli schermi
+  piccoli scorrono ancora con la pagina.
+- Web app: nell'aggiunta di carte *Mostra altre* sta sempre in fondo allo schermo, e premendolo la pagina non si sposta.
+
+### Corretto
+- Web app: i simboli delle soglie hanno il colore del loro elemento, come nelle app.
 
 ## 0.1.78 — 2026-12-28
 

@@ -2,12 +2,14 @@
   --bg: #f6f6f8; --panel: #fff; --ink: #1b1c21; --soft: #5e616b; --line: #dcdde3;
   --hover: #eeeef3; --selected: #e4e5fa; --accent: #4b4fc4; --on-accent: #fff; --warning: #8f4700;
   --good: #1c6b35; --danger: #b3261e; --on-danger: #fff;
+  --air: #5856d6; --earth: #8a673c; --fire: #c96400; --water: #0a6fd6;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #16171b; --panel: #1f2127; --ink: #ecedf1; --soft: #a0a4b0; --line: #343741;
     --hover: #292c34; --selected: #33365c; --accent: #9da2ff; --on-accent: #16171b; --warning: #ffb266;
     --good: #7fd89a; --danger: #ff8a80; --on-danger: #16171b;
+    --air: #9290ff; --earth: #c9a57a; --fire: #ff9f2e; --water: #45a5ff;
   }
 }
 * { box-sizing: border-box; }
@@ -37,6 +39,8 @@ textarea { resize: vertical; }
 .primary, .primary:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .soft { color: var(--soft); }
 .warning { color: var(--warning); }
+/* Gli stessi colori delle app (`Element.color`). */
+svg.air { color: var(--air); } svg.earth { color: var(--earth); } svg.fire { color: var(--fire); } svg.water { color: var(--water); }
 .narrow { display: none; }
 
 .message { max-width: 440px; margin: 18vh auto 0; padding: 24px; display: grid; gap: 14px; justify-items: start; }
@@ -212,10 +216,9 @@ a { color: var(--accent); }
 .import { display: grid; gap: 12px; }
 
 .search { display: flex; flex-direction: column; gap: 14px; }
-.search-tools {
-  position: sticky; top: 0; z-index: 1; display: grid; gap: 10px; padding: 12px 0; margin-top: -12px; background: var(--bg);
-  border-bottom: 1px solid var(--line);
-}
+.search-top { display: grid; gap: 12px; }
+.search-tools { display: grid; gap: 10px; }
+.search-tools .soft { align-self: center; }
 .search input[type="search"] { background: var(--panel); min-height: 42px; font-size: 16px; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; }
 .filters select {
@@ -224,14 +227,28 @@ a { color: var(--accent); }
 .filters select.on { border-color: var(--accent); background: var(--selected); }
 .element { width: 40px; padding: 0; display: grid; place-items: center; }
 .element svg { width: 17px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
-.element[aria-pressed="true"], .element[aria-pressed="true"]:hover {
-  background: var(--accent); border-color: var(--accent); color: var(--on-accent);
-}
 .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 16px; }
 .result { display: grid; grid-template-rows: auto 1fr; gap: 8px; max-width: 220px; text-align: center; }
 .result .show, .result .show:hover { padding: 0; border: 0; background: none; display: grid; gap: 6px; }
 .result .show span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.more { justify-self: center; align-self: center; }
+.result .show { scroll-margin-bottom: 130px; }
+/* Il margine negativo copre quello di `main`: la striscia sta in fondo allo schermo anche a fine pagina. */
+.more-bar {
+  position: sticky; bottom: 0; z-index: 1; margin: 0 -8px -40px; padding: 10px 8px; background: var(--bg); border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px;
+}
+.more-bar[hidden] { display: none; }
+
+/* Titolo e comandi restano in vista mentre si scorre, se lo schermo ha posto. */
+@media (min-width: 821px) and (min-height: 560px) {
+  html { scroll-padding-top: 160px; }
+  main > header, .search-top, .analytics > header, .compare > header {
+    position: sticky; top: 0; z-index: 2; margin: -12px -8px 0; padding: 12px 8px; background: var(--bg); border-bottom: 1px solid var(--line);
+  }
+  .title h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .search .title h1 { -webkit-line-clamp: 1; }
+  .result .show { scroll-margin-top: 100px; }
+}
 
 .adding .preview { gap: 4px; padding: 20px 12px; }
 .preview .deck-title { padding: 0 8px; margin-bottom: 8px; }
@@ -249,7 +266,8 @@ a { color: var(--accent); }
 .versions li strong { margin-right: 8px; }
 .versions .commands button { min-height: 32px; padding: 0 10px; }
 
-.compare { display: grid; gap: 18px; }
+/* Non griglie: lì dentro la testata non potrebbe restare in vista. */
+.compare { display: flex; flex-direction: column; gap: 18px; }
 .compare-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px 28px; }
 .compare-lists > div { display: grid; gap: 10px; align-content: start; }
 .compare-lists .segments { justify-self: start; }
@@ -290,7 +308,6 @@ a { color: var(--accent); }
   .zones .segment { flex: none; border-radius: 22px; }
   button, .row, .menu button { min-height: 44px; }
   .other-zone { display: none; }
-  .search-tools { position: static; }
   .search .filters select { flex: 1 1 28%; min-height: 44px; font-size: 16px; }
   .stepper button, .element { width: 44px; }
   .results { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
@@ -313,7 +330,7 @@ a { color: var(--accent); }
 .sidebar .tools button:hover, .sidebar .account button:hover { background: var(--hover); }
 .sidebar .tools button[aria-pressed="true"] { background: var(--selected); font-weight: 600; }
 
-.analytics { display: grid; gap: 20px; max-width: 1080px; width: 100%; margin: 0 auto; }
+.analytics { display: flex; flex-direction: column; gap: 20px; max-width: 1080px; width: 100%; margin: 0 auto; }
 .analytics header select {
   min-height: 38px; max-width: 280px; padding: 0 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
 }

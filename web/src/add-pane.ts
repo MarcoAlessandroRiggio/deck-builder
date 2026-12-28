@@ -42,12 +42,16 @@ export class AddPane {
   private readonly head = h("header");
   private readonly tools = h("div", { class: "search-tools" });
   private readonly grid = h("div", { class: "results" });
+  /** Sempre in fondo allo schermo, così «Mostra altre» non cambia posto. */
+  private readonly shownCount = h("span", { class: "soft" });
+  private readonly foot = h("div", { class: "more-bar", hidden: true }, this.shownCount,
+    h("button", { "data-focus": "show more", click: () => this.more() }, "Mostra altre"));
   private readonly info = h("p", { class: "soft", role: "status" });
   private field = h("input") as HTMLInputElement;
   private cells = new Map<string, HTMLElement>();
 
   constructor(private readonly host: Host) {
-    this.node = h("div", { class: "search" }, this.head, this.tools, this.grid);
+    this.node = h("div", { class: "search" }, h("div", { class: "search-top" }, this.head, this.tools), this.grid, this.foot);
   }
 
   /** Si riparte senza filtri. */
@@ -108,14 +112,7 @@ export class AddPane {
           }, elementIcon(element));
         }),
         choice("Tipo", "type", cardTypes(catalog)), choice("Rarità", "rarity", rarities), choice("Costo", "cost", numbers),
-        choice("Forza", "power", numbers), choice("Set", "set", cardSets(catalog)),
-        filtered ? h("button", {
-          click: () => {
-            this.filter = { ...noFilter, text: this.filter.text };
-            this.find();
-            this.redrawTools("search");
-          },
-        }, "Azzera filtri") : undefined),
+        choice("Forza", "power", numbers), choice("Set", "set", cardSets(catalog))),
       h("div", { class: "filters" },
         h("div", { class: "segments", role: "group", "aria-label": "Aggiungi a" },
           ...Object.entries(destinations).map(([key, label]) => h("button", {
@@ -125,8 +122,14 @@ export class AddPane {
               this.drawCells();
               this.redrawTools(`to ${key}`);
             },
-          }, label)))),
-      this.info);
+          }, label))), this.info,
+        filtered ? h("button", {
+          click: () => {
+            this.filter = { ...noFilter, text: this.filter.text };
+            this.find();
+            this.redrawTools("search");
+          },
+        }, "Azzera filtri") : undefined));
   }
 
   private redrawTools(focus: string) {
@@ -143,29 +146,38 @@ export class AddPane {
     this.results = search(this.host.catalog, this.filter);
     this.shown = page;
     this.info.textContent = this.results.length === 1 ? "1 carta" : `${this.results.length} carte`;
-    this.drawResults();
+    this.cells = new Map();
+    this.grid.replaceChildren(...this.cards(0));
+    this.drawFoot();
+    this.drawCells();
   }
 
-  private drawResults() {
-    this.cells = new Map();
-    const cards = this.results.slice(0, this.shown).map((card) => {
+  /** I risultati da `from` in poi, fin dove si è arrivati. */
+  private cards(from: number) {
+    return this.results.slice(from, this.shown).map((card) => {
       const cell = h("div", { class: "copies" });
       this.cells.set(card.slug, cell);
       return h("div", { class: "result" },
         h("button", { class: "show", "aria-label": `Mostra ${card.name}`, click: () => this.show(card, card.name) },
           picture(card, card.name, true), h("span", {}, card.name)), cell);
     });
-    const left = this.results.length - cards.length;
-    this.grid.replaceChildren(...cards, ...(left > 0 ? [h("button", {
-      class: "more",
-      click: () => {
-        const from = this.shown;
-        this.shown += page;
-        this.drawResults();
-        this.grid.querySelectorAll<HTMLElement>(".show")[from]?.focus();
-      },
-    }, `Mostra altre (${left})`)] : []));
+  }
+
+  /** Le carte già in pagina non si toccano, e chi guarda resta dov'è. */
+  private more() {
+    const from = this.shown;
+    this.shown += page;
+    const cards = this.cards(from);
+    this.grid.append(...cards);
+    this.drawFoot();
     this.drawCells();
+    if (this.foot.hidden) cards[0]?.querySelector<HTMLElement>(".show")?.focus({ preventScroll: true });
+  }
+
+  private drawFoot() {
+    const total = this.results.length;
+    this.foot.hidden = this.shown >= total;
+    this.shownCount.textContent = `${this.shown} di ${total}`;
   }
 
   /** Solo le copie: le immagini restano dove sono. */
@@ -219,7 +231,7 @@ export class AddPane {
   update(deck: Deck) {
     this.deck = deck;
     this.head.replaceChildren(
-      h("div", { class: "title" }, h("h1", {}, deck.name), h("p", { class: "soft" }, this.totals(deck))),
+      h("div", { class: "title" }, h("h1", { title: deck.name }, deck.name), h("p", { class: "soft" }, this.totals(deck))),
       h("div", { class: "commands" }, ...this.host.history(),
         h("button", { class: "primary", "data-focus": "done", click: this.host.close }, "Fatto")));
     this.drawCells();

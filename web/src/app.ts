@@ -740,7 +740,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, pso, linking
     const empty = current.entries.length === 0;
     return [
       h("header", {},
-        h("div", { class: "title" }, h("h1", {}, current.name),
+        h("div", { class: "title" }, h("h1", { title: current.name }, current.name),
           h("p", { class: "soft" }, `Spellbook ${total(current, "spellbook")}, Atlas ${total(current, "atlas")}, `
             + `Collection ${total(current, "collection")}`)),
         h("div", { class: "commands" },

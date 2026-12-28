@@ -11,8 +11,9 @@ const paths = {
   earth: "M1 1 L13 1 L7 12 Z M2.5 6.8 L11.5 6.8",
 };
 
+/** Il simbolo, con il colore del suo elemento (la classe). */
 export const elementIcon = (element: Element) =>
-  svg("svg", { viewBox: "0 0 14 13", "aria-hidden": "true" }, svg("path", { d: paths[element] }));
+  svg("svg", { class: element, viewBox: "0 0 14 13", "aria-hidden": "true" }, svg("path", { d: paths[element] }));
 
 export function symbols(card: Card): HTMLElement {
   const box = h("span", { class: "symbols" });
