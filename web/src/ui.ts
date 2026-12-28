@@ -66,19 +66,20 @@ export function confirmation(title: string, text: string, action: string, done: 
     h("button", { class: "danger", click: () => { close(); done(); } }, action))]);
 }
 
-/** Una voce di menu; `checked` per quelle che si scelgono, `separated` per staccarla da quelle sopra. */
+/** Una voce di menu; `checked` per quelle che si scelgono (con `many` anche più d'una), `separated` per staccarla. */
 export interface MenuItem {
   label: string;
   run: () => void;
   checked?: boolean;
+  many?: boolean;
   separated?: boolean;
 }
 
 /** Apre un menu in un punto della finestra; frecce, Inizio, Fine, Invio ed Esc come nei menu di sistema. */
 export function openMenu(label: string, at: { x: number; y: number }, items: MenuItem[]) {
   const back = document.activeElement as HTMLElement | null;
-  const buttons = items.map(({ label, run, checked, separated }) => h("button", {
-    role: checked === undefined ? "menuitem" : "menuitemradio", class: separated ? "separated" : "", tabindex: "-1",
+  const buttons = items.map(({ label, run, checked, many, separated }) => h("button", {
+    role: checked === undefined ? "menuitem" : many ? "menuitemcheckbox" : "menuitemradio", class: separated ? "separated" : "", tabindex: "-1",
     ...(checked === undefined ? {} : { "aria-checked": String(checked) }),
     click: () => { menu.hidePopover(); run(); },
   }, label));
@@ -109,3 +110,43 @@ export const below = (event: Event) => {
   const { left, bottom } = (event.currentTarget as HTMLElement).getBoundingClientRect();
   return { x: left, y: bottom + 4 };
 };
+
+/**
+ * Un pulsante che si può anche trascinare: Firefox non trascina i `<button>`. Invio e Spazio valgono come un clic,
+ * con gli stessi tasti premuti.
+ */
+export function pressable(props: Props, ...children: Child[]): HTMLElement {
+  const node = h("div", { role: "button", tabindex: "0", ...props }, ...children);
+  node.addEventListener("keydown", (event) => {
+    if (event.target !== node || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    const { ctrlKey, metaKey, shiftKey } = event;
+    node.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey, metaKey, shiftKey }));
+  });
+  return node;
+}
+
+/** Una linea che si trascina, o si muove con le frecce; doppio clic o Invio per tornare alla misura di serie. */
+export function divider(label: string, move: (pixels: number) => void, done: () => void, reset: () => void): HTMLElement {
+  const line = h("div", { class: "divider", role: "separator", "aria-orientation": "vertical", "aria-label": label, tabindex: "0" });
+  line.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    line.setPointerCapture(event.pointerId);
+    let from = event.clientX;
+    const follow = ({ clientX }: PointerEvent) => { move(clientX - from); from = clientX; };
+    const stop = () => {
+      line.removeEventListener("pointermove", follow);
+      done();
+    };
+    line.addEventListener("pointermove", follow);
+    line.addEventListener("lostpointercapture", stop, { once: true });
+  });
+  line.addEventListener("dblclick", reset);
+  line.addEventListener("keydown", (event) => {
+    const pixels = { ArrowLeft: -20, ArrowRight: 20 }[event.key];
+    if (pixels !== undefined) { move(pixels); done(); } else if (event.key === "Enter") reset(); else return;
+    event.preventDefault();
+  });
+  return line;
+}

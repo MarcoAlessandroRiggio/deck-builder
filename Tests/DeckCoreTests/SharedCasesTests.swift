@@ -24,6 +24,10 @@ import Testing
             "rules": { try self.rules($0, catalog: catalog) },
             "fingerprints": { .string(DeckVersion.fingerprint(try $0["entries"].read())) },
             "searches": { try self.search($0, catalog: library) },
+            "groupings": { try self.grouping($0, catalog: library) },
+            "tagSuggestions": {
+                .of(try $0["deck"].read(Deck.self).tagSuggestions(among: try $0["decks"].read()))
+            },
             "exports": { .string(Decklist.export(try $0["deck"].read(), catalog: library)) },
             "imports": { try self.importing($0, catalog: library) },
             "moveTargets": {
@@ -142,6 +146,34 @@ import Testing
         let results = catalog.search(filter)
         return .object([
             "cards": .of(results.map(\.slug)), "best": .of(CardCatalog.best(in: results, for: filter.text)?.slug),
+        ])
+    }
+
+    /// Le sezioni dell'elenco, della galleria e del mazzo accanto alla ricerca; dei tag, dove si può rilasciare.
+    private func grouping(_ input: Object, catalog: CardCatalog) throws -> JSONValue {
+        let deck = try input["deck"].read(Deck.self)
+        let grouping = try need(Grouping(rawValue: try input["by"].read()))
+        func plain(_ group: DeckGroup) -> JSONValue {
+            .object(["title": .string(group.title), "count": .of(group.count), "items": .of(group.items.map(\.id))])
+        }
+        let parts = deck.sections(by: grouping, catalog: catalog)
+        return .object([
+            "main": .array(parts.main.map(plain)),
+            "side": .array([Zone.atlas, .collection, .maybeboard].map { zone in
+                let groups = deck.groups(in: [zone], by: grouping == .tag ? .zone : grouping, catalog: catalog)
+                return .array((zone == .maybeboard ? DeckGroup.separatedByKind(groups) : groups).map(plain))
+            }),
+            "types": .array(deck.typeSections(catalog: catalog).map(plain)),
+            "gallery": .array(deck.gallerySections(by: grouping, catalog: catalog).map {
+                .object(["title": .string($0.title), "zone": .of($0.zone), "items": .of($0.group.items.map(\.id))])
+            }),
+            "tags": .array(parts.main.map { group in
+                switch deck.tagDestination(of: group, grouping: grouping) {
+                case nil: .null
+                case .untagged: .object([:])
+                case .tag(let name): .object(["name": .string(name)])
+                }
+            }),
         ])
     }
 

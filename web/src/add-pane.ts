@@ -8,8 +8,8 @@ import {
   best, cardSets, cardTypes, destinations, destinationZone, noFilter, search, searchAdjust, stepEntry,
   type Destination, type Filter,
 } from "./search.js";
-import { dialog, h } from "./ui.js";
-import { deckGroups, type Item } from "./view-logic.js";
+import { count as countOf, groupsIn, typeSections, type Group, type Item } from "./grouping.js";
+import { dialog, h, pressable } from "./ui.js";
 
 interface Host {
   catalog: Catalog;
@@ -17,6 +17,9 @@ interface Host {
   history: () => HTMLElement[];
   change: (work: (deck: Deck) => Deck) => Promise<void>;
   menu: (item: Item, at: { x: number; y: number }) => void;
+  /** Rende la riga trascinabile, e un riquadro capace di ricevere: senza zona, Spellbook o Atlas secondo la carta. */
+  dragCard: (node: HTMLElement, item: Item) => HTMLElement;
+  dropZone: (node: HTMLElement, zone?: Zone) => HTMLElement;
   close: () => void;
 }
 
@@ -226,13 +229,20 @@ export class AddPane {
     (["spellbook", "atlas", "collection"] as const).map((zone) => `${zoneLabels[zone]} ${total(deck, zone)}`).join(", ");
 
   deckList(deck: Deck): HTMLElement[] {
-    const groups = deckGroups(deck, this.host.catalog);
+    const { catalog, dropZone } = this.host;
+    const section = (title: string, total: string, group: Group | undefined) => h("section", { class: "group" },
+      h("h2", {}, title, h("span", { class: "soft" }, total)),
+      ...(group?.items ?? []).map((item) => this.row(item, deck)),
+      group?.items.length ? undefined : h("p", { class: "empty soft" }, "Trascina qui"));
+    const [collection] = groupsIn(deck, ["collection"], "zone", catalog);
+    const [maybeboard] = groupsIn(deck, ["maybeboard"], "zone", catalog);
+    const main = typeSections(deck, catalog);
     return [
       h("p", { class: "deck-title soft" }, this.totals(deck)),
-      ...(groups.length ? [] : [h("p", { class: "deck-title" }, "Le carte aggiunte compaiono qui.")]),
-      ...groups.map((group) => h("section", { class: "group" },
-        h("h2", {}, group.title, h("span", { class: "soft" }, group.zone === "collection" ? `${group.count}/10` : String(group.count))),
-        ...group.items.map((item) => this.row(item, deck)))),
+      dropZone(h("div", {}, ...(main.length ? main.map((group) => section(group.title, String(countOf(group)), group))
+        : [h("p", { class: "deck-title" }, "Le carte aggiunte compaiono qui.")]))),
+      dropZone(section(zoneLabels.collection, `${total(deck, "collection")}/10`, collection), "collection"),
+      dropZone(section(zoneLabels.maybeboard, String(total(deck, "maybeboard")), maybeboard), "maybeboard"),
     ];
   }
 
@@ -249,8 +259,9 @@ export class AddPane {
       this.host.menu(item, event.type === "contextmenu" && event.clientX ? { x: event.clientX, y: event.clientY } : { x: left, y: bottom });
     };
     return h("div", { class: id === this.latest ? "entry latest" : "entry" },
-      h("button", { class: "row", title: name, "data-focus": `entry ${id}`, "aria-haspopup": "menu", click: open, contextmenu: open },
-        h("strong", {}, String(entry.count)), h("span", { class: "name" }, name)),
+      this.host.dragCard(pressable(
+        { class: "row", title: name, "data-focus": `entry ${id}`, "aria-haspopup": "menu", click: open, contextmenu: open },
+        h("strong", {}, String(entry.count)), h("span", { class: "name" }, name)), item),
       ...(entry.zone === "avatar" ? [] : [
         h("button", { "aria-label": `Togli una copia di ${name}`, "data-focus": `less entry ${id}`, click: () => step(-1) }, "−"),
         h("button", {

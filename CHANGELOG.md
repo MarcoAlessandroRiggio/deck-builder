@@ -11,9 +11,16 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ## Non rilasciato
 
-## 0.1.74 — 2026-12-28
+## 0.1.75 — 2026-12-28
+
+La 0.1.74 non è mai uscita (GitHub non ha assegnato una macchina alla corsa): la sua correzione per Mac e iPhone esce qui.
 
 ### Aggiunto
+- Web app: carte raggruppate per zona, tag, tipo, costo, elemento o rarità; tag da creare, rinominare, eliminare e assegnare;
+  scelta di più carte insieme (Ctrl+clic, Maiusc+clic o *Scegli*) per spostarle, etichettarle o toglierle.
+- Web app: trascinamento delle carte fra zone e tag e dei mazzi fra cartelle; tutto si fa anche da menu e tastiera.
+- Web app: elenco a tre colonne ridimensionabili, Avatar e cartelle che si chiudono, carta bloccata nell'anteprima, con i
+  suoi set e il link alle FAQ.
 - Web app: *Aggiungi carte* con ricerca, filtri e mazzo a lato (Invio aggiunge il risultato migliore), copie con i limiti di
   rarità, spostamento fra zone, rimozione, *Copia lista* e *Importa lista…* da testo incollato.
 

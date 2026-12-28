@@ -10,6 +10,9 @@ import {
 } from "../src/deck.js";
 import * as edit from "../src/deck-edit.js";
 import { exportList, parseList } from "../src/decklist.js";
+import {
+  count, gallerySections, groupings, mainGroups, sideGroups, tagDestination, tagSuggestions, typeSections, type Group,
+} from "../src/grouping.js";
 import { issues, moveTargets } from "../src/rules.js";
 import { best, noFilter, search, searchAdjust } from "../src/search.js";
 import {
@@ -109,6 +112,21 @@ const answers: Record<string, (input: any) => unknown> = {
     const results = search(library, { ...noFilter, ...filter });
     return { cards: results.map((card) => card.slug), best: best(results, filter.text ?? "")?.slug ?? null };
   },
+  groupings: ({ deck: value, by }) => {
+    const deck = deckFrom(value);
+    const ids = (group: Group) => group.items.map((item) => item.id);
+    const plain = (group: Group) => ({ title: group.title, count: count(group), items: ids(group) });
+    assert.ok(by in groupings);
+    const main = mainGroups(deck, by, library);
+    return {
+      main: main.map(plain),
+      side: (["atlas", "collection", "maybeboard"] as const).map((zone) => sideGroups(deck, zone, by, library).map(plain)),
+      types: typeSections(deck, library).map(plain),
+      gallery: gallerySections(deck, by, library).map(({ title, zone, group }) => ({ title, zone, items: ids(group) })),
+      tags: main.map((group) => tagDestination(deck, group, by) ?? null),
+    };
+  },
+  tagSuggestions: ({ deck, decks }) => tagSuggestions(deckFrom(deck), decks.map(deckFrom)),
   exports: ({ deck }) => exportList(deckFrom(deck), library),
   imports: ({ text }) => {
     const { deck, unknown } = parseList(text, "Lista", library);

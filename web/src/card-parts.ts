@@ -61,5 +61,10 @@ export function details(card: Card | undefined, name: string, title: Child = h("
       threshold ? h("p", {}, threshold) : undefined),
     rules ? h("p", { class: "rules" }, rules) : undefined,
     limit !== undefined ? h("p", { class: "soft" }, `Massimo ${limit} nel mazzo.`) : undefined,
+    h("p", { class: "soft" }, [...new Set(card.printings.map((printing) => printing.set.name))].sort().join(", ")),
+    // Si apre nel browser di chi clicca: il sito non legge Curiosa.
+    h("p", {}, h("a", {
+      href: `https://curiosa.io/cards/${encodeURIComponent(card.slug)}`, target: "_blank", rel: "noopener noreferrer",
+    }, "Apri le FAQ su Curiosa")),
   ];
 }

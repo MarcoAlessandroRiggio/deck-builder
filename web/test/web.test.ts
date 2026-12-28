@@ -9,7 +9,10 @@ import { Account, challenge, LoginAgain, type Environment } from "../src/discord
 import { issues } from "../src/rules.js";
 import { attributes, healed, ownerToConfirm, records } from "../src/sync.js";
 import { newestFirst, preserving, saving } from "../src/versions.js";
-import { avatarGroups, deckGroups, folderMates, folderNames } from "../src/view-logic.js";
+import { extended, nothing, only, pruned, toggled } from "../src/selection.js";
+import {
+  avatarGroups, canFile, defaultColumns, flip, folderID, folderMates, folderNames, isClosed, preferences, resized, reveal,
+} from "../src/view-logic.js";
 
 const card = (slug: string, engine: Partial<Card["engine"]> = {}, printings: Card["printings"] = []): Card => ({
   name: slug.toUpperCase(), slug, printings,
@@ -113,19 +116,6 @@ test("una versione si salva solo se la lista è cambiata", () => {
   assert.equal(preserving([first, second], list(1), 30), undefined);
   assert.ok(preserving([first, second], list(3), 30));
   assert.equal(preserving([], deck([]), 30), undefined);
-});
-
-test("il mazzo si divide per zona, con lo Spellbook per tipo", () => {
-  const cards = catalog(card("a", { cost: 3 }), card("b", { cost: 1 }), card("m", { type: "Magic" }), card("s", { type: "Site" }));
-  const groups = deckGroups(deck([
-    { card: "s", zone: "atlas", count: 4 }, { card: "a", zone: "spellbook", count: 2 },
-    { card: "m", zone: "spellbook", count: 1 }, { card: "b", zone: "spellbook", count: 3 },
-    { card: "ignota", zone: "avatar", count: 1 },
-  ]), cards);
-  assert.deepEqual(groups.map((g) => [g.title, g.count]),
-    [["Avatar", 1], ["Spellbook: Magic", 1], ["Spellbook: Minion", 5], ["Atlas", 4]]);
-  assert.deepEqual(groups[2]!.items.map((i) => i.name), ["B", "A"]);
-  assert.equal(groups[0]!.items[0]!.name, "ignota");
 });
 
 test("i mazzi stanno sotto il loro Avatar, prima quelli nelle cartelle", () => {
@@ -260,4 +250,52 @@ test("un link di Curiosa si riconosce, una lista no", () => {
     assert.equal(isCuriosaLink(link), true, link);
   }
   for (const text of ["", "4 Blaze", "4 Blaze\nhttps://curiosa.io/decks/abc"]) assert.equal(isCuriosaLink(text), false, text);
+});
+
+test("la selezione blocca la prima carta scelta e segue ciò che si vede", () => {
+  const order = ["a", "b", "c", "d"];
+  const state = (s: ReturnType<typeof only>) => [[...s.ids].join(""), s.pinned];
+  const one = only("b");
+  assert.deepEqual(state(one), ["b", "b"]);
+  assert.deepEqual(state(toggled(one, "d")), ["bd", "b"]);
+  assert.deepEqual(state(toggled(toggled(one, "d"), "b")), ["d", "d"]);
+  assert.deepEqual(state(toggled(one, "b")), ["", undefined]);
+  const range = extended(one, "d", order);
+  assert.deepEqual(state(range), ["bcd", "b"]);
+  // Si accorcia e si gira intorno allo stesso punto di partenza.
+  assert.deepEqual(state(extended(range, "a", order)), ["ab", "b"]);
+  assert.deepEqual(state(extended(nothing, "c", order)), ["c", "c"]);
+  assert.deepEqual(state(pruned(range, ["a", "c", "d"])), ["cd", "c"]);
+  assert.equal(pruned(range, order), range);
+});
+
+test("le cartelle partono chiuse, e il mazzo aperto si vede sempre", () => {
+  const filed = deck([{ card: "m", zone: "avatar", count: 1 }], { folder: "T" });
+  const folder = folderID("m", "T");
+  let flipped: ReadonlySet<string> = new Set<string>();
+  assert.deepEqual([isClosed(flipped, "m"), isClosed(flipped, folder)], [false, true]);
+  flipped = flip(flipped, "m");
+  assert.equal(isClosed(flipped, "m"), true);
+  flipped = reveal(flipped, filed);
+  assert.deepEqual([isClosed(flipped, "m"), isClosed(flipped, folder)], [false, false]);
+  assert.equal(reveal(flipped, filed), flipped);
+  assert.deepEqual([canFile(filed, "m", undefined), canFile(filed, "m", "T"), canFile(filed, "x", "A")], [true, false, false]);
+});
+
+test("ridimensionando le colonne nessuna sparisce e il totale resta", () => {
+  assert.deepEqual(resized([1, 1, 1], 0, 0.25), [1.25, 0.75, 1]);
+  for (const change of [-9, 9]) {
+    const columns = resized([1, 1, 1], 1, change);
+    assert.ok(Math.min(...columns) >= 0.44 && Math.abs(columns.reduce((a, b) => a + b) - 3) < 1e-9);
+  }
+});
+
+test("le preferenze illeggibili tornano di serie", () => {
+  const standard = { grouping: "type", gallery: false, preview: true, columns: defaultColumns, side: 280 };
+  for (const json of [null, "", "{", "7", '{"grouping":"toString","columns":[1,0,1],"side":"x"}']) {
+    assert.deepEqual(preferences(json), standard);
+  }
+  const saved = { grouping: "tag", gallery: true, preview: false, columns: [1, 2, 3], side: 300 };
+  assert.deepEqual(preferences(JSON.stringify(saved)), saved);
+  assert.equal(preferences('{"side":9000}').side, 520);
 });
