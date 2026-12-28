@@ -21,6 +21,9 @@ import { merlinIndex, merlinLabels } from "../src/merlin.js";
 import {
   atlasProfile, probabilities, requirementLabel, spellbookCards, textSites, thresholdTable, weakness,
 } from "../src/odds.js";
+import {
+  actionFor, adopting, bodyFor, linkCandidates, matchesRemote, psoFingerprint, PSOError, setLink, statusOf, statusTexts, taking,
+} from "../src/pso.js";
 import { issues, moveTargets } from "../src/rules.js";
 import { best, noFilter, search, searchAdjust } from "../src/search.js";
 import {
@@ -59,6 +62,16 @@ const dates = (value: Record<string, number>) => new Map(Object.entries(value));
 function freeze<T>(value: T): T {
   if (typeof value === "object" && value !== null) Object.values(Object.freeze(value)).forEach(freeze);
   return value;
+}
+
+/** Il risultato, oppure il messaggio dell'errore. Passa da JSON: i campi assenti non contano. */
+function outcome(work: () => unknown) {
+  try {
+    return JSON.parse(JSON.stringify(work()));
+  } catch (error) {
+    if (error instanceof PSOError) return { error: error.message };
+    throw error;
+  }
 }
 
 function operate(deck: Deck, step: any): Deck {
@@ -202,6 +215,23 @@ const answers: Record<string, (input: any) => unknown> = {
       accessVerdict: merlinLabels[index.accessVerdict], shareVerdict: merlinLabels[index.shareVerdict],
     } : null;
   },
+  psoBodies: ({ deck, current }) => outcome(() => bodyFor(deckFrom(deck), current ?? undefined, library)),
+  psoTakings: ({ deck: value, remote, account }) => {
+    const deck = freeze(deckFrom(value));
+    return {
+      taken: outcome(() => plain(taking(remote, account, deck, library))), matches: matchesRemote(remote, deck, library),
+      adopted: adopting(remote, deck, library),
+    };
+  },
+  psoStatuses: ({ deck: value, account, revision, changed, remote }) => {
+    let deck = deckFrom(value);
+    if (revision !== null) deck = setLink(deck, account, { deckID: "r1", revision, fingerprint: psoFingerprint(deck, library) });
+    if (changed) deck = edit.adjust(deck, "blaze", "spellbook", 1);
+    const status = statusOf(deck, account, remote ?? undefined, library);
+    return { text: statusTexts[status], action: actionFor(status) };
+  },
+  psoCandidates: ({ deck, account, remote, decks }) =>
+    linkCandidates(deckFrom(deck), account, remote, decks.map(deckFrom)).map(({ id }) => id),
 };
 
 test("ogni sezione dei casi condivisi è provata", () => {

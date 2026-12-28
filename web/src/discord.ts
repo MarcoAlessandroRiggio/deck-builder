@@ -125,6 +125,13 @@ export class Account {
     return (this.lease = body as Lease);
   }
 
+  /** Il token Discord, per i servizi che controllano chi sei (PSO). Con `renew` ne chiede uno nuovo. */
+  async accessToken(renew = false): Promise<string> {
+    const session = this.session;
+    if (!session) throw new LoginAgain();
+    return (renew || session.expiresAt <= this.env.now() + 60_000 ? await this.refresh(session) : session).accessToken;
+  }
+
   private borrow(session: Session) {
     return this.env.fetch("/broker", {
       method: "POST",

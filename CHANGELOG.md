@@ -11,6 +11,15 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ## Non rilasciato
 
+## 0.1.78 — 2026-12-28
+
+Nessuna novità nelle app per Mac e iPhone: la release esce perché cambiano i test condivisi con il sito.
+
+### Aggiunto
+- Web app: *Carica su PSO…* nel menu del mazzo. Con un account Play Sorcery Online collegato il mazzo si carica, si aggiorna o si
+  riporta qui se è cambiato là; senza account si copia la lista e si spuntano le etichette dei caricamenti fatti.
+- Web app: *Importa da PSO…*, per portare qui un mazzo che è solo su Play Sorcery Online.
+
 ### Cambiato
 - Web app: *Analytics* più ordinata, con i numeri del mazzo in alto, curva ed elementi affiancati, indici in due riquadri e
   colore nella tabella solo dove la probabilità è bassa. Barra laterale e scelte (*Elenco*/*Galleria* e simili) più leggere.

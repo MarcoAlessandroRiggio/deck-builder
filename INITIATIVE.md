@@ -109,7 +109,7 @@ partite raggruppate per mazzo.
 
 ## Web app per chi non ha un Mac
 
-**Stato:** In corso (dal 28/12/2026 il sito è online e gestisce i mazzi; tappe A, B, C, D, E ed F fatte e pubblicate; prossima la G). **Perché:** c'è un possibile
+**Stato:** In corso (dal 28/12/2026 il sito è online e gestisce i mazzi; tappe da A a F fatte e pubblicate; G pubblicata, da provare con PSO vera). **Perché:** c'è un possibile
 utente Windows. Un sito vale anche per Linux e Android, senza installer, firma né aggiornamenti da distribuire.
 
 ### Verifiche (28/12/2026, richieste con un'origine di prova, senza accedere)
@@ -165,7 +165,7 @@ va aggiunto a `discordUsers` finché il proprietario non lo dice.
 | Raggruppamenti (sei), tag, selezione multipla, trascinamento, anteprima bloccata, link alle FAQ, tre colonne | c'è | D |
 | Versioni e Confronto (mazzo, lista incollata, versioni, Analytics affiancate) | c'è, Analytics con F | E |
 | Analytics (curva, elementi, soglie, Merlino, corti) e mano di prova | manca | F |
-| Play Sorcery Online: account, carica, aggiorna, porta qui, importa; caricamento manuale con etichette | manca | G |
+| Play Sorcery Online: account, carica, aggiorna, porta qui, importa; caricamento manuale con etichette | c'è | G |
 | Uso senza connessione | manca | H |
 
 **Non si portano**, perché sul web non hanno senso: aggiornamento automatico e token GitHub (il sito è sempre l'ultimo;
@@ -229,6 +229,17 @@ contatore di vita sono solo su iPhone: fuori dal piano.
       CloudFront verso `PsoBroker` e ritorno al sito dopo l'autorizzazione (oggi rimanda sempre a `deckbuilder-pso:`), senza cambiare
       il comportamento per il Mac né il redirect registrato su PSO; l'indirizzo del sito è un valore fisso in configurazione,
       mai preso dalla richiesta. Serve un deploy.
+      Codice scritto il 28/12/2026. Corpo inviato, stati e *Porta qui* rispondono come `DeckCore` sui casi condivisi; nel browser
+      provato con una PSO finta (`/demo`): conflitti, mazzo sparito, collegamento scaduto, due account. Con PSO vera non ancora.
+      La Lambda ricorda nello `STATE` se il collegamento è cominciato dal sito, e solo allora rimanda al sito.
+      - [x] Caricamento manuale con etichette, che sul sito stanno nella stessa finestra (sul Mac in Impostazioni).
+      - [x] Account, caricamento, aggiornamento, *Porta qui*, *Collega a…*, importazione.
+      - [x] `deck-builder-infra`: `/pso/*`, `siteUrl` in `cdk.json`, ritorno al sito; test.
+      - [x] Deploy dell'infrastruttura (28/12/2026): `/pso` inoltra `Authorization` anche nelle GET (con un token finto risponde
+            Discord, non «manca il token»); il ritorno al Mac è quello di prima.
+      - [ ] Collegamento di un account PSO dal Mac dopo il deploy: prova del proprietario.
+      - [x] Pubblicazione del sito, con l'ok del proprietario (28/12/2026, release 0.1.78).
+      - [ ] Prova del proprietario con il suo account PSO, su un mazzo di prova.
 - [ ] **H. Senza connessione e rifinitura.** Service worker per pagina e catalogo (le immagini solo se già viste), avviso di nuova versione,
       richiesta di memoria permanente al browser. Prova su Windows con Edge, Chrome e Firefox; README, AGENTS, CHANGELOG.
 - [ ] **Abilitazione dell'utente Windows**: ID in `discordUsers` e deploy, quando lo decide il proprietario.

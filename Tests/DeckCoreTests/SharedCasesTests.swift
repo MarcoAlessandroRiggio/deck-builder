@@ -40,6 +40,14 @@ import Testing
             "odds": { try self.odds($0, catalog: analyticsCatalog) },
             "thresholdTables": { try self.thresholdTable($0, catalog: analyticsCatalog) },
             "merlin": { try self.merlin($0, catalog: analyticsCatalog) },
+            "psoBodies": { try self.psoBody($0, catalog: library) },
+            "psoTakings": { try self.psoTaking($0, catalog: library) },
+            "psoStatuses": { try self.psoStatus($0, catalog: library) },
+            "psoCandidates": {
+                .of(PSOSync.linkCandidates(
+                    for: try $0["deck"].read(), account: try $0["account"].read(), remote: try $0["remote"].read(),
+                    library: try $0["decks"].read()).map(\.id))
+            },
         ]
         #expect(Set(sections.keys) == Set(answers.keys).union(["catalog", "library", "analyticsCatalog"]))
         let writing = ProcessInfo.processInfo.environment["SHARED_CASES_WRITE"] != nil
@@ -318,6 +326,47 @@ import Testing
             "magics": .of(index.magics), "spells": .of(index.spells), "inDeck": .of(index.inDeck),
             "score": .of(index.score), "verdict": .string(index.verdict.label),
         ])
+    }
+
+    // MARK: Play Sorcery Online
+
+    /// Il risultato, oppure il messaggio dell'errore.
+    private func outcome(_ work: () throws -> JSONValue) throws -> JSONValue {
+        do { return try work() } catch let error as PSOError {
+            return .object(["error": .string(error.localizedDescription)])
+        }
+    }
+
+    private func psoBody(_ input: Object, catalog: CardCatalog) throws -> JSONValue {
+        let deck: Deck = try input["deck"].read()
+        let current = try input["current"].read(PSODeck?.self)
+        return try outcome { .of(try PSOSync.body(for: deck, current: current, catalog: catalog)) }
+    }
+
+    /// Il mazzo con la versione di PSO, se i due sono uguali e il collegamento a quello che c'è già.
+    private func psoTaking(_ input: Object, catalog: CardCatalog) throws -> JSONValue {
+        let deck: Deck = try input["deck"].read()
+        let remote: PSODeck = try input["remote"].read()
+        let account: String = try input["account"].read()
+        return .object([
+            "taken": try outcome { .of(try PSOSync.taking(remote, account: account, into: deck, catalog: catalog)) },
+            "matches": .of(PSOSync.matches(remote, deck, catalog: catalog)),
+            "adopted": .of(PSOLink.adopting(remote, deck: deck, catalog: catalog)),
+        ])
+    }
+
+    /// `revision` è quella dell'ultimo allineamento (nil: mai collegato); `changed` aggiunge una carta dopo.
+    private func psoStatus(_ input: Object, catalog: CardCatalog) throws -> JSONValue {
+        var deck: Deck = try input["deck"].read()
+        let account: String = try input["account"].read()
+        if let revision = try input["revision"].read(String?.self) {
+            let fingerprint = PSOSync.fingerprint(deck, catalog: catalog)
+            deck.setPSOLink(PSOLink(deckID: "r1", revision: revision, fingerprint: fingerprint), for: account)
+        }
+        if try input["changed"].read(Bool.self) { deck.adjust("blaze", in: .spellbook, by: 1) }
+        let status = PSOSync.status(
+            of: deck, account: account, remote: try input["remote"].read([PSODeck]?.self), catalog: catalog)
+        return .object(["text": .string(status.text), "action": .string("\(status.action)")])
     }
 
     // MARK: Sincronizzazione

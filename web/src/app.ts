@@ -17,6 +17,8 @@ import {
   count, gallerySections, groupings, isGrouping, mainGroups, sideGroups, tagDestination, tagSuggestions, type Group, type Item,
 } from "./grouping.js";
 import type { Library } from "./library.js";
+import type { PSOClient } from "./pso-client.js";
+import { openPSOImport, openPublish, type PSOHost } from "./pso-dialogs.js";
 import { issues, moveTargets } from "./rules.js";
 import { openSampleHand } from "./sample-hand.js";
 import { stepEntry } from "./search.js";
@@ -32,6 +34,9 @@ export interface Services {
   library: Library;
   cloud: Cloud;
   catalog: Catalog;
+  pso: PSOClient;
+  /** Si torna ora da PSO: la query dell'indirizzo, che completa il collegamento. */
+  linking?: URLSearchParams | undefined;
   signOut: () => Promise<void>;
   /** L'accesso è scaduto: si rifà, senza perdere ciò che c'è nel browser. */
   signIn: () => void;
@@ -40,7 +45,7 @@ export interface Services {
 const time = new Intl.DateTimeFormat("it", { hour: "2-digit", minute: "2-digit" });
 
 /** Mostra i mazzi e li ridisegna quando cambiano. Restituisce la funzione che smette. */
-export function start(root: HTMLElement, { library, cloud, catalog, signOut, signIn }: Services): () => void {
+export function start(root: HTMLElement, { library, cloud, catalog, pso, linking, signOut, signIn }: Services): () => void {
   let deckID: string | undefined;
   let deck: Deck | undefined;
   /** Le carte dell'elenco, nell'ordine in cui si vedono. */
@@ -59,6 +64,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
   let mode: "deck" | "adding" | "comparing" | "analytics" = "deck";
   let compared: string | undefined;
   let updateVersions = () => {};
+  let updatePublish = () => {};
   /** Gruppi della barra in uno stato diverso da quello di partenza, e il mazzo per cui si sono aperti. */
   let flipped: ReadonlySet<string> = new Set();
   let revealed = "";
@@ -381,12 +387,36 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
 
   const showVersions = (current: Deck) => { updateVersions = openVersions(current.id, { library, attempt, compare: startComparing }); };
 
-  async function copyList(current: Deck) {
+  const psoHost: PSOHost = { library, catalog, pso, preferences: prefs, remember, open, copyList };
+  const showPublish = (id: string) => { updatePublish = openPublish(id, psoHost); };
+  const importPSO = () => openPSOImport(psoHost);
+
+  /** Tornati da PSO, si completa il collegamento e si riapre la finestra da cui si era partiti. */
+  async function finishLinking(query: URLSearchParams) {
+    try {
+      const { account, deckID: from } = await pso.finishLink(query);
+      const origin = library.deck(from);
+      if (origin) {
+        open(origin.id);
+        showPublish(origin.id);
+      } else importPSO();
+      toast(`Account PSO «${account.name}» collegato.`);
+    } catch (error) {
+      dialog("Account PSO non collegato", (close) => [h("p", {}, error instanceof Error ? error.message : "Riprova."),
+        h("div", { class: "actions" }, h("button", { click: close }, "Chiudi"))]);
+    }
+  }
+
+  async function copyList(current: Deck): Promise<boolean> {
     const list = exportList(current, catalog);
-    if (!list) return toast("Il mazzo non ha carte da copiare.");
+    if (!list) {
+      toast("Il mazzo non ha carte da copiare.");
+      return false;
+    }
     try {
       await navigator.clipboard.writeText(list);
       toast("Lista copiata.");
+      return true;
     } catch {
       // Il browser può negare gli appunti: la lista si copia a mano.
       dialog("Copia lista", (close) => {
@@ -395,6 +425,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
         queueMicrotask(() => field.select());
         return [field, h("div", { class: "actions" }, h("button", { click: close }, "Chiudi"))];
       });
+      return false;
     }
   }
 
@@ -479,7 +510,8 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
   function deckMenu(current: Deck, at: { x: number; y: number }) {
     openMenu(current.name, at, [
       { label: "Rinomina…", run: () => rename(current) },
-      { label: "Copia lista", run: () => copyList(current) },
+      { label: "Copia lista", run: () => void copyList(current) },
+      { label: "Carica su PSO…", run: () => showPublish(current.id) },
       { label: "Versioni…", run: () => showVersions(current) },
       { label: "Confronta…", run: () => startComparing(current.id) },
       { label: "Analytics", run: () => startAnalytics(current.id) },
@@ -558,6 +590,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     return h("nav", { class: "sidebar", "aria-label": "Mazzi" },
       h("button", { class: "primary", "data-focus": "new", click: create }, "Nuovo mazzo"),
       h("div", { class: "tools" }, h("button", { "data-focus": "import", click: importList }, "Importa lista…"),
+      h("button", { "data-focus": "import pso", click: importPSO }, "Importa da PSO…"),
       h("button", { "data-focus": "compare", "aria-pressed": String(mode === "comparing"), click: () => startComparing(deckID) }, "Confronto"),
       h("button", { "data-focus": "analytics", "aria-pressed": String(mode === "analytics"), click: () => startAnalytics(deckID) }, "Analytics")),
       ...avatarGroups(library.decks, catalog).map(({ id, title, folders }) => h("section", {},
@@ -582,7 +615,8 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
     return h("div", { class: "narrow picker" }, h("label", {}, "Mazzo", select),
       h("button", {
         "data-focus": "menu", "aria-haspopup": "menu", click: (event: Event) => openMenu("Menu", below(event), [
-          { label: "Nuovo mazzo", run: create }, { label: "Importa lista…", run: importList }, { label: "Confronto", run: () => startComparing(deckID) },
+          { label: "Nuovo mazzo", run: create }, { label: "Importa lista…", run: importList },
+          { label: "Importa da PSO…", run: importPSO }, { label: "Confronto", run: () => startComparing(deckID) },
           { label: "Analytics", run: () => startAnalytics(deckID) },
           { label: "Recupera mazzo…", run: recover },
           { label: "Esci", separated: true, run: leave },
@@ -744,6 +778,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
   function draw() {
     if (isDragging()) return afterDrag(draw);
     updateVersions();
+    updatePublish();
     // Si ridisegna tutto: chi usa la tastiera deve ritrovarsi dov'era, e l'elenco dei mazzi non deve saltare.
     const focus = root.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.focus : undefined;
     const scroll = root.querySelector(".sidebar")?.scrollTop ?? 0;
@@ -852,6 +887,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, signOut, sig
   };
   cloud.onChange = draw;
   draw();
+  if (linking) void finishLinking(linking);
   return () => {
     document.removeEventListener("keydown", shortcut);
     library.onChange = cloud.onChange = () => {};

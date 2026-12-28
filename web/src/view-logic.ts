@@ -123,6 +123,8 @@ export interface Preferences {
   /** I siti in gioco e la quota di magic, in percentuale, dell'indice di Merlino. */
   merlinSites: number;
   merlinShare: number;
+  /** Le etichette dei caricamenti a mano su PSO. */
+  labels: readonly string[];
 }
 
 /** Ciò che il browser ricorda della schermata; quello che non si legge torna com'è di serie. */
@@ -138,5 +140,12 @@ export function preferences(json: string | null): Preferences {
       ? columns : defaultColumns,
     side: Number.isFinite(saved?.side) ? sideWidthWithin(saved.side) : sideWidth.standard,
     merlinSites: within(merlinSites, saved?.merlinSites), merlinShare: within(merlinShare, saved?.merlinShare),
+    labels: Array.isArray(saved?.labels) ? [...new Set<string>(saved.labels.filter((label: unknown) => typeof label === "string" && label))] : [],
   };
+}
+
+/** L'elenco con `typed` aggiunto, se non è vuoto né già presente. */
+export function addingName(typed: string, names: readonly string[]): readonly string[] {
+  const name = typed.trim();
+  return !name || names.includes(name) ? names : [...names, name];
 }

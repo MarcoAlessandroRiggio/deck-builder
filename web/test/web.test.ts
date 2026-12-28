@@ -241,6 +241,15 @@ test("un account non abilitato vede il motivo e la sessione resta", async () => 
   assert.ok(account.session);
 });
 
+test("il token per PSO si rinnova solo se serve o se il server lo rifiuta", async () => {
+  const fresh = environment({ accessToken: "a", refreshToken: "r", expiresAt: hour }, () => tokens(2));
+  assert.equal(await new Account(fresh.env).accessToken(), "a");
+  assert.equal(await new Account(fresh.env).accessToken(true), "a2");
+  const old = environment({ accessToken: "a", refreshToken: "r", expiresAt: 0 }, () => tokens(3));
+  assert.equal(await new Account(old.env).accessToken(), "a3");
+  await assert.rejects(new Account(environment(undefined, () => tokens(1)).env).accessToken(), LoginAgain);
+});
+
 test("copie di una voce: il limite vale, una carta fuori dal catalogo non ne ha", () => {
   const cards = catalog(card("u", { rarity: "Unique" }));
   const [known, lost]: DeckEntry[] = [{ card: "u", zone: "spellbook", count: 1 }, { card: "persa", zone: "spellbook", count: 1 }];
@@ -296,11 +305,11 @@ test("ridimensionando le colonne nessuna sparisce e il totale resta", () => {
 });
 
 test("le preferenze illeggibili tornano di serie", () => {
-  const standard = { grouping: "type", gallery: false, preview: true, columns: defaultColumns, side: 280, merlinSites: 5, merlinShare: 35 };
+  const standard = { grouping: "type", gallery: false, preview: true, columns: defaultColumns, side: 280, merlinSites: 5, merlinShare: 35, labels: [] };
   for (const json of [null, "", "{", "7", '{"grouping":"toString","columns":[1,0,1],"side":"x"}']) {
     assert.deepEqual(preferences(json), standard);
   }
-  const saved = { grouping: "tag", gallery: true, preview: false, columns: [1, 2, 3], side: 300, merlinSites: 7, merlinShare: 40 };
+  const saved = { grouping: "tag", gallery: true, preview: false, columns: [1, 2, 3], side: 300, merlinSites: 7, merlinShare: 40, labels: ["Casa"] };
   assert.deepEqual(preferences(JSON.stringify(saved)), saved);
   assert.equal(preferences('{"side":9000}').side, 520);
 });

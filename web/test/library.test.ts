@@ -428,3 +428,16 @@ test("più richieste insieme fanno un giro alla volta; l'esito si legge nello st
   await new Promise((resolve) => setTimeout(resolve, 30));
   assert.deepEqual([cloud.state, runs], ["idle", 5]);
 });
+
+test("ciò che si ricorda di un caricamento non passa da Annulla e non lo blocca", async () => {
+  const library = await browser().tab();
+  const { id } = await library.create("Prova");
+  await library.edit([id], (deck) => ({ ...deck, name: "Nuovo nome" }));
+  const { updatedAt } = library.deck(id)!;
+  await library.note(id, (deck) => ({ ...deck, published: { Casa: "1" } }));
+  // Cambia la data, così si sincronizza.
+  assert.ok(library.deck(id)!.updatedAt > updatedAt);
+  assert.equal(await library.undo(), true);
+  assert.deepEqual([library.deck(id)!.name, library.deck(id)!.published], ["Prova", { Casa: "1" }]);
+  assert.equal(await library.undo(), false);
+});

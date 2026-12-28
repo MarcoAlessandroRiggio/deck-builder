@@ -7,6 +7,7 @@ import { loadCatalog } from "../src/cards-cache.js";
 import type { Catalog } from "../src/catalog.js";
 import { encodeDeck, encodeVersion, newDeck, newID, swiftDate, versionOf, type Deck, type DeckEntry } from "../src/deck.js";
 import type { Table } from "../src/library.js";
+import { PSOClient } from "../src/pso-client.js";
 import { copyLimit } from "../src/rules.js";
 import { run } from "../src/session.js";
 import { attributes, partitionOf, remoteDeck, records, sharedPartition, versionKey, type Item } from "../src/sync.js";
@@ -83,15 +84,82 @@ async function seed() {
   ]));
 }
 
+// Una PSO finta, con le stesse risposte del nostro server: `demo.pso` la guarda e la cambia, `demo.psoAnswer = 401` la rompe.
+const psoKey = "demo-pso";
+const fakePSO = {
+  read: (): any => JSON.parse(localStorage.getItem(psoKey) ?? '{"accounts":[],"decks":{},"next":1}'),
+  write: (value: any) => localStorage.setItem(psoKey, JSON.stringify(value)),
+};
+Object.assign(demo, { pso: fakePSO, psoAnswer: 0 });
+const psoFetch = (async (path: string, { method = "GET", headers, body }: any) => {
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  const broken = (demo as any).psoAnswer;
+  if (broken) return Response.json({ error: broken === 401 ? "relink" : "not_available", message: "PSO finta: guasta." }, { status: broken });
+  const state = fakePSO.read();
+  const sent = body && JSON.parse(body);
+  const summary = ({ cards: _, ...deck }: any) => deck;
+  const write = (deck: any) => {
+    // Come PSO: ogni scrittura cambia la revisione e completa le carte.
+    const cards = sent.cards.map((card: any) => {
+      const known = deck.cards?.find((old: any) => old.variantSlug === card.variantSlug && card.variantSlug);
+      const label = card.name ?? known?.name;
+      return { ...card, name: label, variantSlug: card.variantSlug ?? `alp-${label}` };
+    });
+    return { ...deck, title: sent.title, cards, revision: String(state.next += 1) };
+  };
+  if (path === "/pso/link") return Response.json({ url: "https://playsorcery.online/oauth/authorize?state=finto" });
+  if (path === "/pso/accounts" && method === "POST") {
+    const number = state.accounts.length + 1;
+    const account = { id: `20000000000000000${number}`, name: `Prova ${number}` };
+    state.accounts.push(account);
+    state.decks[account.id] = [
+      { id: `m${number}a`, title: "Mazzo di prova · v2", kind: "constructed", revision: "1", editable: true, cards: [{ name: "Blaze", quantity: 2, variantSlug: "bet-blaze" }] },
+      { id: `m${number}b`, title: "Bozza", kind: "draft", revision: "1", cards: [{ name: "Blaze", quantity: 1 }] },
+    ];
+    fakePSO.write(state);
+    return Response.json(account);
+  }
+  if (path === "/pso/accounts") return Response.json({ accounts: state.accounts });
+  const [, , , account, , id] = path.split("/") as string[];
+  const decks: any[] = state.decks[account!] ?? [];
+  if (method === "DELETE") {
+    state.accounts = state.accounts.filter((item: any) => item.id !== account);
+    fakePSO.write(state);
+    return Response.json({});
+  }
+  if (id === undefined && method === "GET") return Response.json({ decks: decks.map(summary) });
+  if (method === "POST") {
+    const deck = write({ id: `n${state.next}`, kind: "constructed", editable: true, visibility: sent.visibility });
+    decks.push(deck);
+    fakePSO.write(state);
+    return Response.json(deck, { status: 201 });
+  }
+  const index = decks.findIndex((deck) => deck.id === id);
+  if (index < 0) return Response.json({}, { status: 404 });
+  if (method === "PUT") {
+    if (headers["If-Match"] !== `"${decks[index].revision}"`) return Response.json({}, { status: 409 });
+    decks[index] = write(decks[index]);
+    fakePSO.write(state);
+  }
+  return Response.json(decks[index]);
+}) as unknown as typeof fetch;
+const pso = new PSOClient({
+  fetch: psoFetch, token: async () => "finto", tab: sessionStorage,
+  go: () => location.assign("/demo?pso=1&code=c&state=finto"),
+});
+const linking = query.has("pso") ? { linking: query } : {};
+if (query.has("pso")) history.replaceState(null, "", "/demo");
+
 const name = "deck-builder-demo";
 if (query.has("reset")) {
   localStorage.removeItem(tableKey);
+  localStorage.removeItem(psoKey);
   await new Promise((resolve) => { const r = indexedDB.deleteDatabase(name); r.onsuccess = r.onerror = r.onblocked = resolve; });
 }
 if (!localStorage.getItem(tableKey)) await seed();
 const root = document.getElementById("app")!;
 const enter = () => run({
-  root, name, open: async () => ({ user, table }), forget: () => {}, signIn: () => location.reload(), fail,
+  root, name, pso, ...linking, open: async () => ({ user, table }), forget: () => {}, signIn: () => location.reload(), fail,
   askToSignIn: () => showMessage(root, "Demo", "Sei uscito.", ["Rientra", () => location.reload()]),
 }, true).catch(fail);
 function fail(error: unknown) {

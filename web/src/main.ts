@@ -1,5 +1,6 @@
 import { tableWith } from "./aws.js";
 import { Account, LoginAgain } from "./discord.js";
+import { PSOClient } from "./pso-client.js";
 import { run } from "./session.js";
 import { showMessage } from "./ui.js";
 
@@ -26,8 +27,13 @@ function fail(error: unknown) {
   else showMessage(root, "Non riesco a caricare i mazzi", text, ["Riprova", () => location.reload()]);
 }
 
-const enter = (entered: boolean) => run({
-  root, name: "deck-builder", signIn, askToSignIn, fail, forget: () => account.signOut(),
+const pso = new PSOClient({
+  fetch: (...args) => fetch(...args), token: (renew) => account.accessToken(renew), tab: sessionStorage,
+  go: (url) => location.assign(url),
+});
+
+const enter = (entered: boolean, linking?: URLSearchParams) => run({
+  root, name: "deck-builder", pso, ...(linking ? { linking } : {}), signIn, askToSignIn, fail, forget: () => account.signOut(),
   open: async () => {
     const lease = await account.credentials();
     return { user: lease.user, table: tableWith(lease) };
@@ -35,7 +41,12 @@ const enter = (entered: boolean) => run({
 }, entered).catch(fail);
 
 const query = new URLSearchParams(location.search);
-if (query.has("state")) {
+if (query.has("pso")) {
+  // Di ritorno da Play Sorcery Online (vedi `PsoBroker`): il codice non deve restare nell'indirizzo.
+  history.replaceState(null, "", "/");
+  if (account.session) void enter(false, query);
+  else askToSignIn();
+} else if (query.has("state")) {
   // Il codice di accesso non deve restare nell'indirizzo né nella cronologia.
   history.replaceState(null, "", "/");
   account.finish(query).then(() => enter(true), fail);

@@ -225,6 +225,11 @@ export class Library {
     return true;
   }
 
+  /** Come `edit`, ma senza passare da *Annulla*: per ciò che si ricorda di un caricamento. */
+  async note(id: string, change: (deck: Deck) => Deck): Promise<void> {
+    if ((await this.apply([[id, change]])).length > 0) this.changed(true);
+  }
+
   private apply(
     changes: readonly (readonly [string, (deck: Deck) => Deck])[], first: (draft: Draft) => void = () => {},
   ): Promise<Step[]> {
