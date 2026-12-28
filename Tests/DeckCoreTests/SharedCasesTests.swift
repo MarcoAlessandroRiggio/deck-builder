@@ -1,0 +1,232 @@
+import Foundation
+import Testing
+
+@testable import DeckCore
+
+/// I casi di `Tests/Shared/cases.json`, che prova anche il sito (`web/test/shared.test.ts`): `DeckCore` è il
+/// riferimento e `expected` è ciò che risponde. Per aggiungere un caso si scrive l'ingresso, poi
+/// `SHARED_CASES_WRITE=1 swift test --filter SharedCases` completa i risultati: vanno riletti prima del commit.
+@Suite struct SharedCases {
+    private typealias Object = [String: JSONValue]
+
+    private static let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .appending(path: "Shared/cases.json")
+
+    @Test func deckCoreAnswersAsRecorded() throws {
+        let data = try Data(contentsOf: Self.file)
+        var sections = try JSONDecoder().decode(Object.self, from: data)
+        let catalog = CardCatalog(cards: try sections["catalog"].read([Card].self))
+        let answers: [String: (Object) throws -> JSONValue] = [
+            "formats": format, "versionFormats": versionFormat, "restoring": restoring, "sync": sync,
+            "versionSync": versionSync, "applying": applying,
+            "operations": { try self.operations($0, catalog: catalog) },
+            "rules": { try self.rules($0, catalog: catalog) },
+            "fingerprints": { .string(DeckVersion.fingerprint(try $0["entries"].read())) },
+            "hashes": { .string(Decklist.hash(try $0["text"].read())) },
+        ]
+        #expect(Set(sections.keys) == Set(answers.keys).union(["catalog"]))
+        let writing = ProcessInfo.processInfo.environment["SHARED_CASES_WRITE"] != nil
+        for (section, answer) in answers {
+            guard case .array(var cases) = sections[section] else {
+                Issue.record("Manca la sezione \(section)")
+                continue
+            }
+            #expect(!cases.isEmpty)
+            for index in cases.indices {
+                guard case .object(var values) = cases[index] else { throw CocoaError(.coderReadCorrupt) }
+                let result = try answer(values)
+                if writing {
+                    values["expected"] = result
+                    cases[index] = .object(values)
+                } else {
+                    #expect(values["expected"] == result, "\(section): \(values["name"] ?? .number(Double(index)))")
+                }
+            }
+            sections[section] = .array(cases)
+        }
+        if writing { try write(sections) }
+    }
+
+    /// Un caso per riga: così le differenze si leggono.
+    private func write(_ sections: Object) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        func text(_ value: JSONValue) throws -> String { String(decoding: try encoder.encode(value), as: UTF8.self) }
+        let blocks = try sections.sorted { $0.key < $1.key }.map { name, value in
+            guard case .array(let cases) = value else { throw CocoaError(.coderReadCorrupt) }
+            return "\"\(name)\": [\n" + (try cases.map(text)).joined(separator: ",\n") + "\n]"
+        }
+        try Data("{\n\(blocks.joined(separator: ",\n"))\n}\n".utf8).write(to: Self.file)
+    }
+
+    // MARK: Formato
+
+    private func format(_ input: Object) throws -> JSONValue {
+        let partition = try input["shared"].read(Bool.self) ? RemoteDeck.sharedPartition : "USER#a"
+        return .of(RemoteDeck(partition: partition, id: try input["id"].read(), version: 0, body: try input["body"].read()).deck)
+    }
+
+    private func versionFormat(_ input: Object) throws -> JSONValue {
+        .of(RemoteVersion(
+            partition: "USER#a", deckID: try input["deckID"].read(), id: try input["id"].read(), version: 0,
+            body: try input["body"].read()).value)
+    }
+
+    // MARK: Modifiche e regole
+
+    private func operations(_ input: Object, catalog: CardCatalog) throws -> JSONValue {
+        struct Operation: Decodable {
+            var op: String
+            var card, entry, tag, name, from: String?
+            var cards: [String]?
+            var zone: Zone?
+            var to: String?
+            var by, count, copies: Int?
+            var on, keep: Bool?
+            var entries: [DeckEntry]?
+        }
+        var deck = try input["deck"].read(Deck.self)
+        for step in try input["ops"].read([Operation].self) {
+            switch step.op {
+            case "adjust": deck.adjust(try need(step.card), in: try need(step.zone), by: try need(step.by))
+            case "add":
+                deck.add(try need(catalog[try need(step.card)]), to: step.zone, count: step.count ?? 1)
+            case "move":
+                let zone = try need(step.to.flatMap(Zone.init))
+                if let entry = deck.entries.first(where: { $0.id == step.entry }) {
+                    deck.move(entry, to: zone, catalog: catalog)
+                }
+            case "drag":
+                let zone = try need(step.to.flatMap(Zone.init))
+                deck.drag(try need(step.entry), to: zone, catalog: catalog, copies: step.copies)
+            case "setFolder": deck.setFolder(step.name)
+            case "addTag": deck.addTag(try need(step.tag))
+            case "setTag":
+                deck.setTag(try need(step.tag), on: try need(step.cards), enabled: try need(step.on))
+            case "retag":
+                deck.retag(try need(step.cards), from: step.from, to: step.to, keepSource: try need(step.keep))
+            case "renameTag": deck.renameTag(try need(step.tag), to: try need(step.to))
+            case "deleteTag": deck.deleteTag(try need(step.tag))
+            case "restoreList":
+                var version = DeckVersion(deck: deck)
+                version.entries = try need(step.entries)
+                deck.restoreList(from: version)
+            default: Issue.record("Operazione sconosciuta: \(step.op)")
+            }
+        }
+        return .of(deck)
+    }
+
+    private func rules(_ input: Object, catalog: CardCatalog) throws -> JSONValue {
+        let deck = try input["deck"].read(Deck.self)
+        var room: Object = [:]
+        for card in catalog.cards {
+            room[card.slug] = .object(Dictionary(uniqueKeysWithValues: Zone.allCases.map {
+                ($0.rawValue, .of(deck.room(for: card, in: $0)))
+            }))
+        }
+        let drags = deck.entries.flatMap { entry in
+            Zone.allCases.filter { deck.canDrag(entry.id, to: $0, catalog: catalog) }.map { "\(entry.id) \($0.rawValue)" }
+        }
+        let main = deck.entries.map { deck.mainZone(forEntry: $0.id, catalog: catalog) }
+        return .object([
+            "issues": .of(DeckRules.issues(for: deck, catalog: catalog)), "room": .object(room), "drags": .of(drags),
+            "mainZones": .of(main),
+        ])
+    }
+
+    private func restoring(_ input: Object) throws -> JSONValue {
+        .of(Deck.restoring(
+            try input["before"].read(), undoing: try input["after"].read(), from: try input["current"].read()))
+    }
+
+    // MARK: Sincronizzazione
+
+    /// In ingresso il contenuto è un oggetto, oppure un testo quando non deve potersi leggere.
+    private func body(_ value: JSONValue?) throws -> String? {
+        switch value {
+        case nil, .null: nil
+        case .string(let text): text
+        case .some(let value): String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
+        }
+    }
+
+    private func ids<Value: Decodable>(_ value: JSONValue?, as type: Value.Type) throws -> [UUID: Value] {
+        let values = try value.read([String: Value].self)
+        return Dictionary(uniqueKeysWithValues: try values.map { (try need(UUID(uuidString: $0.key)), $0.value) })
+    }
+
+    private func item(_ partition: String, _ key: String, _ version: Int, _ body: String?) throws -> JSONValue {
+        let content = try body.map { try JSONDecoder().decode(JSONValue.self, from: Data($0.utf8)) }
+        return .object([
+            "pk": .string(partition), "sk": .string(key), "version": .of(version), "body": content ?? .null,
+        ])
+    }
+
+    private func sync(_ input: Object) throws -> JSONValue {
+        let remote = try input["remote"].read([Object].self).map {
+            RemoteDeck(
+                partition: try $0["partition"].read(), id: try $0["id"].read(), version: try $0["version"].read(),
+                body: try body($0["body"]))
+        }
+        let plan = try SyncPlan(
+            local: try input["local"].read(), deletions: try ids(input["deletions"], as: Date.self), remote: remote,
+            ignored: try input["ignored"].read(), user: try input["user"].read())
+        return .object([
+            "uploads": .array(try plan.uploads.map { try item($0.partition, $0.id.uuidString, $0.version, $0.body) }),
+            "downloads": .of(plan.downloads), "removals": .of(plan.removals),
+        ])
+    }
+
+    private func versionSync(_ input: Object) throws -> JSONValue {
+        let remote = try input["remote"].read([Object].self).map {
+            RemoteVersion(
+                partition: try $0["partition"].read(), deckID: try $0["deckID"].read(), id: try $0["id"].read(),
+                version: try $0["version"].read(), body: try body($0["body"]))
+        }
+        let plan = try VersionSyncPlan(
+            local: try input["local"].read(), decks: try input["decks"].read(),
+            deletions: try input["deletions"].read(), remote: remote, ignored: try input["ignored"].read(),
+            user: try input["user"].read())
+        return .object([
+            "uploads": .array(try plan.uploads.map { try item($0.partition, $0.key, $0.version, $0.body) }),
+            "downloads": .of(plan.downloads), "removals": .of(plan.removals),
+        ])
+    }
+
+    private func applying(_ input: Object) throws -> JSONValue {
+        var plan = try SyncPlan(local: [], deletions: [:], remote: [], user: "a")
+        plan.downloads = try input["downloads"].read()
+        plan.removals = try input["removals"].read()
+        let local = try ids(input["local"], as: Date.self)
+        let snapshot = try ids(input["snapshot"], as: Date.self)
+        let deletions = try ids(input["deletions"], as: Date.self)
+        return .object([
+            "downloads": .of(plan.downloadsToApply(local: local, snapshot: snapshot, deletions: deletions).map(\.id)),
+            "removals": .of(plan.removalsToApply(local: local, snapshot: snapshot)),
+        ])
+    }
+}
+
+/// Come `#require`, che dentro altre macro e con i `Bool?` dà avvisi.
+private func need<Value>(_ value: Value?) throws -> Value {
+    guard let value else { throw CocoaError(.coderValueNotFound) }
+    return value
+}
+
+extension JSONValue {
+    fileprivate static func of(_ value: some Encodable) -> JSONValue {
+        // Un valore solo (o nil) non sta da sé in un JSON per tutte le versioni di Foundation: si passa da un elenco.
+        guard let data = try? JSONEncoder().encode([value]),
+            let list = try? JSONDecoder().decode([JSONValue].self, from: data), let first = list.first
+        else { return .string("Risultato non codificabile") }
+        return first
+    }
+}
+
+extension JSONValue? {
+    fileprivate func read<Value: Decodable>(_ type: Value.Type = Value.self) throws -> Value {
+        let data = try JSONEncoder().encode([self ?? .null])
+        return try need(try JSONDecoder().decode([Value].self, from: data).first)
+    }
+}
