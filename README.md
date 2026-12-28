@@ -105,6 +105,17 @@ Se il telefono risponde in rete ma Xcode lo dà *unavailable*, lo script riavvia
 
 La voce *Modalità sviluppatore* sul telefono compare solo dopo che Xcode lo ha visto collegato. Con l'account gratuito il prefisso del bundle id deve essere diverso per ognuno e le app installate così sono al massimo 3 per dispositivo. Le immagini si scaricano al primo uso, come sul Mac.
 
+## Web app
+
+Per chi non ha un Mac c'è un sito (`web/`) con le funzioni dell'app Mac e gli stessi mazzi: si entra con l'account Discord
+abilitato.
+
+- **Senza connessione**: dopo la prima visita si apre anche senza rete. Le modifiche restano nel browser e si sincronizzano al
+  ritorno della rete; si vedono solo le immagini già viste. Accesso, Play Sorcery Online e sincronizzazione chiedono la rete.
+- **Versioni nuove**: quando ce n'è una compare un avviso; *Aggiorna* ricarica la pagina.
+- **Esci** toglie i mazzi e le copie di riserva da quel browser; restano nell'account.
+- Differenze dal Mac: niente import dal link di Curiosa (si incolla la lista) e niente cartella locale delle immagini.
+
 ## Sincronizzazione
 
 I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-infra](https://github.com/MarcoAlessandroRiggio/deck-builder-infra). È facoltativa: senza account l’app lavora solo in locale.

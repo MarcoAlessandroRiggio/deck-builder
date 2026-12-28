@@ -7,6 +7,7 @@ import { Cloud } from "../src/cloud.js";
 import { setFolder } from "../src/deck-edit.js";
 import { encodeDeck, newDeck, newID, parseDeck, swiftDate, versionOf, type Deck } from "../src/deck.js";
 import { LoginAgain } from "../src/discord.js";
+import { Unreachable } from "../src/network.js";
 import { backupsPerDeck, Library, OwnerChanged, type Area, type Store, type Table } from "../src/library.js";
 import { attributes, partitionOf, sharedPartition, versionKey, type Item, type RemoteItem } from "../src/sync.js";
 import { newVersion } from "../src/versions.js";
@@ -419,6 +420,9 @@ test("più richieste insieme fanno un giro alla volta; l'esito si legge nello st
   failure = new Error("rete");
   await cloud.sync();
   assert.deepEqual([cloud.state, cloud.message], ["error", "rete"]);
+  failure = new Unreachable();
+  await cloud.sync();
+  assert.equal(cloud.state, "offline");
   failure = new LoginAgain();
   await cloud.sync();
   assert.equal(cloud.state, "login");
@@ -426,7 +430,7 @@ test("più richieste insieme fanno un giro alla volta; l'esito si legge nello st
   cloud.schedule();
   cloud.schedule();
   await new Promise((resolve) => setTimeout(resolve, 30));
-  assert.deepEqual([cloud.state, runs], ["idle", 5]);
+  assert.deepEqual([cloud.state, runs], ["idle", 6]);
 });
 
 test("ciò che si ricorda di un caricamento non passa da Annulla e non lo blocca", async () => {

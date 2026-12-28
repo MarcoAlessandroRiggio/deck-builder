@@ -176,7 +176,7 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
 ## Web app (`web/`)
 
 Sito statico in TypeScript per chi non ha un Mac: si gestiscono i mazzi e si modificano le carte
-(ricerca, copie, spostamenti, tag, raggruppamenti, trascinamento, liste, versioni, confronto, Analytics, mano di prova, Play Sorcery Online); manca la tappa H di `INITIATIVE.md`. Nessuna dipendenza nel sito: solo
+(ricerca, copie, spostamenti, tag, raggruppamenti, trascinamento, liste, versioni, confronto, Analytics, mano di prova, Play Sorcery Online), anche senza connessione. Nessuna dipendenza nel sito: solo
 `typescript` e i tipi di Node per compilare e provare. L'infrastruttura (S3, CloudFront, `/broker`, `/pso`) è in
 `deck-builder-infra`; stato e passi in `INITIATIVE.md`.
 
@@ -213,12 +213,19 @@ npm run publish-site        # carica il sito a mano: di norma lo fa la CI. Solo 
   durante il trascinamento lo interrompe, quindi `draw` lo rimanda (`afterDrag`). Ogni gesto deve avere un comando nei menu.
 - La pagina custodisce il token Discord: niente script di terzi, niente `innerHTML` (il testo entra come testo) e niente
   stili o script in linea, che la CSP blocca. Un servizio nuovo va aggiunto alla CSP nell'infrastruttura e in
-  `dev/serve.mjs`.
+  `dev/csp.mjs`.
 
 - **PSO dal sito**: valgono i vincoli di *Play Sorcery Online* qui sotto. Il redirect registrato resta quello della Lambda, che
   rimanda al sito (`?pso=1`, indirizzo fisso `siteUrl` in `cdk.json`) solo i collegamenti cominciati da `/pso/link`; il sito
   accetta il ritorno solo se lo `state` è quello di questa scheda. Si prova con `/demo`, che ha una PSO finta
   (`demo.pso`, `demo.psoAnswer = 401`).
+
+- **Senza connessione**: `sw.js` (service worker, montato da `dev/assemble.mjs` con versione e impronte dei file) tiene la pagina di
+  una sola versione e le immagini viste; `offline.ts` lo registra, annuncia la versione nuova e chiede la memoria permanente;
+  `network.ts` distingue la rete che manca (`Unreachable`) dai rifiuti. Il service worker non deve toccare `/broker`, `/pso` né
+  i dati. Una pagina salvata conserva la CSP con cui è nata: se la CSP cambia nell'infrastruttura, cambiala anche in `dev/csp.mjs`
+  (fa parte della versione), **prima** il deploy e poi il sito. In locale il service worker c'è solo con
+  `OFFLINE=1 PORT=5181 npm run dev` (`web-offline` in `.claude/launch.json`), per non lavorare su file vecchi.
 
 - **CI** (`.github/workflows/web.yml`): test a ogni pull request che tocca `web/` o `Tests/Shared/`; un push su `main` che li tocca
   **carica il sito** (`Tests/Shared/` pubblica anche una release delle app). Entra in AWS con OIDC (ruolo `SitePublisher`, solo dal ramo `main`), senza chiavi; il job che

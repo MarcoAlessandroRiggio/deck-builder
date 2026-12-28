@@ -1,15 +1,18 @@
 import { tableWith } from "./aws.js";
 import { Account, LoginAgain } from "./discord.js";
+import { reaching } from "./network.js";
+import { keepOffline } from "./offline.js";
 import { PSOClient } from "./pso-client.js";
 import { run } from "./session.js";
-import { showMessage } from "./ui.js";
+import { notice, showMessage } from "./ui.js";
 
 const root = document.getElementById("app")!;
+const send = reaching((...args) => fetch(...args));
 const account = new Account({
   origin: location.origin,
   local: localStorage,
   tab: sessionStorage,
-  fetch: (...args) => fetch(...args),
+  fetch: send,
   now: Date.now,
   exclusive: (work) => navigator.locks.request("discord-session", work) as ReturnType<typeof work>,
 });
@@ -28,7 +31,7 @@ function fail(error: unknown) {
 }
 
 const pso = new PSOClient({
-  fetch: (...args) => fetch(...args), token: (renew) => account.accessToken(renew), tab: sessionStorage,
+  fetch: send, token: (renew) => account.accessToken(renew), tab: sessionStorage,
   go: (url) => location.assign(url),
 });
 
@@ -36,7 +39,7 @@ const enter = (entered: boolean, linking?: URLSearchParams) => run({
   root, name: "deck-builder", pso, ...(linking ? { linking } : {}), signIn, askToSignIn, fail, forget: () => account.signOut(),
   open: async () => {
     const lease = await account.credentials();
-    return { user: lease.user, table: tableWith(lease) };
+    return { user: lease.user, table: tableWith(lease, send) };
   },
 }, entered).catch(fail);
 
@@ -54,4 +57,12 @@ if (query.has("pso")) {
   void enter(false);
 } else {
   askToSignIn();
+}
+
+// Senza service worker (navigazione privata, browser vecchi) il sito funziona lo stesso, ma solo con la rete.
+if ("serviceWorker" in navigator) {
+  keepOffline({
+    container: navigator.serviceWorker, reload: () => location.reload(), now: Date.now,
+    onVisible: (work) => document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") work(); }),
+  }, (apply) => notice("C’è una versione nuova.", "Aggiorna", apply)).catch(() => {});
 }

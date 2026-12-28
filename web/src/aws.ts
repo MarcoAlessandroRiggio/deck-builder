@@ -117,7 +117,7 @@ export async function putItem(
 }
 
 /** La tabella con le credenziali di chi è entrato. */
-export const tableWith = (credentials: Credentials): Table => ({
-  query: (partition) => queryPartition(partition, credentials),
-  put: (item) => putItem(item, credentials),
+export const tableWith = (credentials: Credentials, transport?: typeof fetch): Table => ({
+  query: (partition) => queryPartition(partition, credentials, transport),
+  put: (item) => putItem(item, credentials, transport),
 });

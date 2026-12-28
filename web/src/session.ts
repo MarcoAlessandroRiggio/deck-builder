@@ -96,7 +96,8 @@ export async function run({ root, name, open, pso, linking, forget, signIn, askT
   };
   const resume = () => {
     const recent = cloud.lastSync !== undefined && Date.now() - cloud.lastSync < 30_000;
-    if (stop && document.visibilityState === "visible" && (!recent || library.pending > 0)) void cloud.sync();
+    const wanted = !recent || library.pending > 0 || cloud.state === "offline";
+    if (stop && document.visibilityState === "visible" && wanted) void cloud.sync();
   };
   document.addEventListener("visibilitychange", resume);
   addEventListener("online", resume);

@@ -1,16 +1,15 @@
 // Server locale: `/` è il sito vero (senza `/broker`), `/demo` la schermata con mazzi inventati.
-// La Content-Security-Policy è quella di `deck-builder-infra`, così gli errori si vedono subito.
+// Il service worker c'è solo con `OFFLINE=1`: altrimenti terrebbe la versione vecchia mentre si lavora.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
+import { csp } from "./csp.mjs";
 const root = new URL("../build/", import.meta.url);
 const types = { html: "text/html", css: "text/css", js: "text/javascript" };
-const csp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://raw.githubusercontent.com; "
-  + "connect-src 'self' https://discord.com https://api.sorcerytcg.com https://dynamodb.eu-central-1.amazonaws.com; "
-  + "manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const port = Number(process.env.PORT ?? 5180);
 createServer(async (request, response) => {
   let path = new URL(request.url, "http://localhost").pathname;
   try {
+    if (path === "/sw.js" && !process.env.OFFLINE) throw new Error("senza service worker");
     let body;
     if (path === "/" || path === "/demo") {
       body = await readFile(new URL("site/index.html", root), "utf8");

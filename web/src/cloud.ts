@@ -1,8 +1,10 @@
 // Quando sincronizzare, e com'è andata (vedi `CloudSync.swift`).
 
 import { LoginAgain } from "./discord.js";
+import { Unreachable } from "./network.js";
 
-export type CloudState = "idle" | "syncing" | "error" | "login";
+/** `offline`: manca la rete, e non c'è niente da correggere. */
+export type CloudState = "idle" | "syncing" | "offline" | "error" | "login";
 
 export class Cloud {
   state: CloudState = "idle";
@@ -38,7 +40,7 @@ export class Cloud {
         this.lastSync = Date.now();
         this.set("idle");
       } catch (error) {
-        this.set(error instanceof LoginAgain ? "login" : "error", error instanceof Error ? error.message : String(error));
+        this.set(error instanceof LoginAgain ? "login" : error instanceof Unreachable ? "offline" : "error", error instanceof Error ? error.message : String(error));
         return;
       }
     } while (this.again);

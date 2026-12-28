@@ -11,6 +11,15 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ## Non rilasciato
 
+### Aggiunto
+- Web app: funziona anche senza connessione, dopo la prima visita. I mazzi si vedono e si modificano, e si sincronizzano quando
+  torna la rete; delle immagini ci sono quelle già viste.
+- Web app: un avviso quando esce una versione nuova, che si applica con *Aggiorna*.
+- Web app: dopo la prima modifica si chiede al browser di non cancellare i mazzi quando gli serve spazio.
+
+### Cambiato
+- Web app: con una rete lenta non si aspetta più il catalogo delle carte, se ce n'è già uno nel browser.
+
 ## 0.1.78 — 2026-12-28
 
 Nessuna novità nelle app per Mac e iPhone: la release esce perché cambiano i test condivisi con il sito.

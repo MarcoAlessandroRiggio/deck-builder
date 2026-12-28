@@ -109,7 +109,7 @@ partite raggruppate per mazzo.
 
 ## Web app per chi non ha un Mac
 
-**Stato:** In corso (dal 28/12/2026 il sito è online e gestisce i mazzi; tappe da A a F fatte e pubblicate; G pubblicata, da provare con PSO vera). **Perché:** c'è un possibile
+**Stato:** In corso (dal 28/12/2026 il sito è online e gestisce i mazzi; tappe da A a G fatte e pubblicate; H pubblicata, da provare). **Perché:** c'è un possibile
 utente Windows. Un sito vale anche per Linux e Android, senza installer, firma né aggiornamenti da distribuire.
 
 ### Verifiche (28/12/2026, richieste con un'origine di prova, senza accedere)
@@ -166,7 +166,7 @@ va aggiunto a `discordUsers` finché il proprietario non lo dice.
 | Versioni e Confronto (mazzo, lista incollata, versioni, Analytics affiancate) | c'è, Analytics con F | E |
 | Analytics (curva, elementi, soglie, Merlino, corti) e mano di prova | manca | F |
 | Play Sorcery Online: account, carica, aggiorna, porta qui, importa; caricamento manuale con etichette | c'è | G |
-| Uso senza connessione | manca | H |
+| Uso senza connessione | c'è | H |
 
 **Non si portano**, perché sul web non hanno senso: aggiornamento automatico e token GitHub (il sito è sempre l'ultimo;
 serve solo un avviso alle schede rimaste aperte su una versione vecchia) e cartella locale delle immagini. Prezzi e
@@ -225,7 +225,7 @@ contatore di vita sono solo su iPhone: fuori dal piano.
       - [x] Pubblicazione, con l'ok del proprietario (28/12/2026, release 0.1.77).
       - [x] Provata dal proprietario sul sito vero: funziona, ma l'aspetto si può migliorare (28/12/2026).
       - [x] Aspetto di Analytics, barra laterale e scelte rivisto, approvato e pubblicato (28/12/2026).
-- [ ] **G. Play Sorcery Online.** Prima il caricamento manuale con etichette. Poi l'infrastruttura: percorso `/pso/*` su
+- [x] **G. Play Sorcery Online.** (28/12/2026) Prima il caricamento manuale con etichette. Poi l'infrastruttura: percorso `/pso/*` su
       CloudFront verso `PsoBroker` e ritorno al sito dopo l'autorizzazione (oggi rimanda sempre a `deckbuilder-pso:`), senza cambiare
       il comportamento per il Mac né il redirect registrato su PSO; l'indirizzo del sito è un valore fisso in configurazione,
       mai preso dalla richiesta. Serve un deploy.
@@ -237,11 +237,19 @@ contatore di vita sono solo su iPhone: fuori dal piano.
       - [x] `deck-builder-infra`: `/pso/*`, `siteUrl` in `cdk.json`, ritorno al sito; test.
       - [x] Deploy dell'infrastruttura (28/12/2026): `/pso` inoltra `Authorization` anche nelle GET (con un token finto risponde
             Discord, non «manca il token»); il ritorno al Mac è quello di prima.
-      - [ ] Collegamento di un account PSO dal Mac dopo il deploy: prova del proprietario.
+      - [x] Collegamento di un account PSO dal Mac dopo il deploy: provato dal proprietario (28/12/2026).
       - [x] Pubblicazione del sito, con l'ok del proprietario (28/12/2026, release 0.1.78).
-      - [ ] Prova del proprietario con il suo account PSO, su un mazzo di prova.
+      - [x] Provata dal proprietario sul sito vero, con il suo account PSO: funziona (28/12/2026).
 - [ ] **H. Senza connessione e rifinitura.** Service worker per pagina e catalogo (le immagini solo se già viste), avviso di nuova versione,
       richiesta di memoria permanente al browser. Prova su Windows con Edge, Chrome e Firefox; README, AGENTS, CHANGELOG.
+      Codice scritto il 28/12/2026 e provato in locale a server spento: riapertura, modifica, statistiche, versione nuova.
+      Decisioni: una sola versione alla volta, controllata con le impronte dei file; quella nuova si applica solo con *Aggiorna*
+      (o chiudendo tutte le schede); il catalogo resta in `cards-cache.ts`; con *Esci* restano catalogo e immagini, che non sono personali.
+      - [x] Deploy dell'infrastruttura (28/12/2026), **prima** del sito: la CSP lascia scaricare le immagini al service worker. Senza, con
+            il sito nuovo le immagini non si vedrebbero più.
+      - [x] Pubblicazione del sito, con l'ok del proprietario (28/12/2026).
+      - [ ] Prova del proprietario sul sito vero, senza rete e al ritorno della rete.
+      - [ ] Prova su Windows con Edge, Chrome e Firefox (serve chi ha Windows).
 - [ ] **Abilitazione dell'utente Windows**: ID in `discordUsers` e deploy, quando lo decide il proprietario.
 
 **Rischi**

@@ -19,6 +19,7 @@ import {
 import type { Library } from "./library.js";
 import type { PSOClient } from "./pso-client.js";
 import { openPSOImport, openPublish, type PSOHost } from "./pso-dialogs.js";
+import { keepStorage } from "./offline.js";
 import { issues, moveTargets } from "./rules.js";
 import { openSampleHand } from "./sample-hand.js";
 import { stepEntry } from "./search.js";
@@ -566,6 +567,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, pso, linking
     const [text, action, run]: [string, string, () => void] =
       cloud.state === "syncing" ? ["Sincronizzo…", "", () => {}]
       : cloud.state === "login" ? ["Accesso scaduto: le modifiche restano in questo browser.", "Accedi di nuovo", signIn]
+      : cloud.state === "offline" ? ["Senza connessione: le modifiche restano in questo browser e si sincronizzano dopo.", "Riprova", () => cloud.sync()]
       : cloud.state === "error" ? [`Non sincronizzato. ${cloud.message}`, "Riprova", () => cloud.sync()]
       : [waiting ? "Modifiche da sincronizzare" : cloud.lastSync ? `Sincronizzato alle ${time.format(cloud.lastSync)}` : "",
         "Sincronizza", () => cloud.sync()];
@@ -883,7 +885,9 @@ export function start(root: HTMLElement, { library, cloud, catalog, pso, linking
   document.addEventListener("keydown", shortcut);
   library.onChange = (edited) => {
     draw();
-    if (edited) cloud.schedule();
+    if (!edited) return;
+    cloud.schedule();
+    void keepStorage(navigator.storage, localStorage, Date.now());
   };
   cloud.onChange = draw;
   draw();

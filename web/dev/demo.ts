@@ -7,6 +7,7 @@ import { loadCatalog } from "../src/cards-cache.js";
 import type { Catalog } from "../src/catalog.js";
 import { encodeDeck, encodeVersion, newDeck, newID, swiftDate, versionOf, type Deck, type DeckEntry } from "../src/deck.js";
 import type { Table } from "../src/library.js";
+import { Unreachable } from "../src/network.js";
 import { PSOClient } from "../src/pso-client.js";
 import { copyLimit } from "../src/rules.js";
 import { run } from "../src/session.js";
@@ -44,7 +45,7 @@ Object.assign(window, { demo });
 
 const network = async () => {
   await new Promise((resolve) => setTimeout(resolve, 150));
-  if (demo.offline) throw new Error("La tabella finta è staccata.");
+  if (demo.offline) throw new Unreachable();
 };
 const table: Table = {
   query: async (partition) => { await network(); return items().filter((item) => item.pk!.S === partition); },

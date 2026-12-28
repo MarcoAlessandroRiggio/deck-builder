@@ -55,6 +55,15 @@ export function toast(text: string) {
   box.dataset.timer = String(setTimeout(() => { box.textContent = ""; }, 6000));
 }
 
+/** Un avviso che resta finché non si risponde o non lo si chiude; ce n'è uno solo. */
+export function notice(text: string, action: string, run: () => void) {
+  document.querySelector(".notice")?.remove();
+  const box = h("div", { class: "notice", role: "status" }, h("span", {}, text),
+    h("button", { type: "button", class: "primary", click: run }, action),
+    h("button", { type: "button", click: () => box.remove() }, "Più tardi"));
+  document.body.append(box);
+}
+
 /** Una finestra; si chiude con Esc. `fill` riceve la funzione che la chiude. */
 export function dialog(title: string, fill: (close: () => void) => Child[], className = "") {
   const box = h("dialog", { class: className, "aria-label": title, close: () => box.remove() }) as HTMLDialogElement;

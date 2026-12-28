@@ -73,7 +73,7 @@ jobs:
         env:
           SITE_URL: ${{ secrets.SITE_URL }}
         run: |
-          for file in index.html style.css js/main.js; do
+          for file in index.html style.css js/main.js sw.js; do
             for attempt in 1 2 3 4 5 6; do
               curl -fsS --max-time 20 "${SITE_URL%/}/$file" | cmp - "web/build/site/$file" && continue 2
               sleep 10
