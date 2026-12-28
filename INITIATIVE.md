@@ -109,7 +109,7 @@ partite raggruppate per mazzo.
 
 ## Web app per chi non ha un Mac
 
-**Stato:** In corso (dal 28/12/2026 il sito è online e gestisce i mazzi; tappe da A a G fatte e pubblicate; H pubblicata, da provare). **Perché:** c'è un possibile
+**Stato:** In corso (dal 28/12/2026 il sito è online e gestisce i mazzi; tappe da A a G fatte e pubblicate; H pubblicata; utente Windows abilitato, manca la sua prova). **Perché:** c'è un possibile
 utente Windows. Un sito vale anche per Linux e Android, senza installer, firma né aggiornamenti da distribuire.
 
 ### Verifiche (28/12/2026, richieste con un'origine di prova, senza accedere)
@@ -248,9 +248,9 @@ contatore di vita sono solo su iPhone: fuori dal piano.
       - [x] Deploy dell'infrastruttura (28/12/2026), **prima** del sito: la CSP lascia scaricare le immagini al service worker. Senza, con
             il sito nuovo le immagini non si vedrebbero più.
       - [x] Pubblicazione del sito, con l'ok del proprietario (28/12/2026).
-      - [ ] Prova del proprietario sul sito vero, senza rete e al ritorno della rete.
+      - [x] Provata dal proprietario sul sito vero, senza rete e al ritorno della rete: funziona (28/12/2026).
       - [ ] Prova su Windows con Edge, Chrome e Firefox (serve chi ha Windows).
-- [ ] **Abilitazione dell'utente Windows**: ID in `discordUsers` e deploy, quando lo decide il proprietario.
+- [x] **Abilitazione dell'utente Windows**: decisa dal proprietario e fatta il 28/12/2026 (deploy compreso). Primo accesso da confermare.
 
 **Rischi**
 
@@ -268,7 +268,6 @@ contatore di vita sono solo su iPhone: fuori dal piano.
   una nostra Lambda, cioè un accesso automatico dal server, oltre il limite concordato. Proposta: sul sito solo lista incollata.
 - **PSO.** Finché PSO non approva l'app per tutti, si collega solo l'account di chi l'ha registrata: l'utente Windows avrebbe
   solo il caricamento manuale. L'approvazione è arrivata? Da questo dipende se la seconda parte di G serve subito.
-- **Quando abilitare l'utente Windows.** Proposta: dopo la D (costruire e organizzare i mazzi), non alla fine.
 - **Uscita.** Sul Mac i mazzi restano dopo *Scollega*. Sul sito, per ora secondo la proposta, *Esci* cancella la copia locale e le
   copie di riserva, avvisando se qualcosa non è ancora sincronizzato (il computer può essere condiviso): da confermare.
 - Indirizzo: quello di CloudFront (gratis) o un dominio proprio? Proposta: CloudFront.
