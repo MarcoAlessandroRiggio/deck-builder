@@ -11,6 +11,12 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ## Non rilasciato
 
+## 0.1.74 — 2026-12-28
+
+### Corretto
+- Mac e iPhone: con l'orologio in ritardo rispetto a un altro dispositivo, una modifica o un'eliminazione fatta subito dopo
+  aver scaricato il mazzo poteva andare persa alla sincronizzazione.
+
 ## 0.1.73 — 2026-12-28
 
 Nessuna novità nelle app per Mac e iPhone: la release esce perché cambiano i test condivisi con il sito.

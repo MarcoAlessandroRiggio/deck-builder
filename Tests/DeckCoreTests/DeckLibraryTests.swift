@@ -277,3 +277,16 @@ private func table(_ fake: FakeTable) -> DeckTable {
     library.adoptOwner("bea")
     #expect(library.deletions.isEmpty && library.syncOwner == "bea")
 }
+
+@MainActor @Test func changesWinOverADeviceWhoseClockIsAhead() {
+    let library = DeckLibrary(folder: folder())
+    let ahead = Date.now.addingTimeInterval(120)  // dentro la tolleranza: `healClock` non la corregge
+    var deck = Deck(name: "Scaricato")
+    deck.updatedAt = ahead
+    library.insert(deck)
+    library.update(deck.id) { $0.name = "Mio" }
+    let edited = library.deck(deck.id)!.updatedAt
+    #expect(RemoteDeck.version(of: edited) > RemoteDeck.version(of: ahead))
+    library.trash(deck)
+    #expect(RemoteDeck.version(of: library.deletions[deck.id]!) > RemoteDeck.version(of: edited))
+}

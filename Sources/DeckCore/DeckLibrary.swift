@@ -60,6 +60,10 @@ public final class DeckLibrary {
         return copy
     }
 
+    /// Adesso, ma sempre dopo l'ultima modifica: con l'orologio in ritardo su un altro dispositivo una modifica fatta
+    /// subito dopo averne scaricata una sarebbe la più vecchia, e la sincronizzazione la butterebbe via.
+    private static func next(after last: Date) -> Date { max(.now, last.addingTimeInterval(0.001)) }
+
     /// Unico punto di modifica di un mazzo: salva e registra l'annullamento.
     public func update(_ id: UUID, undo: UndoManager? = nil, _ change: (inout Deck) -> Void) {
         guard let index = decks.firstIndex(where: { $0.id == id }) else { return }
@@ -67,7 +71,7 @@ public final class DeckLibrary {
         var after = before
         change(&after)
         guard after != before else { return }
-        after.updatedAt = .now
+        after.updatedAt = Self.next(after: before.updatedAt)
         decks[index] = after
         persist(after)
         undo?.registerUndo(withTarget: self) { library in
@@ -80,9 +84,10 @@ public final class DeckLibrary {
     /// Toglie il mazzo: nel Cestino dove c'è (Mac), altrimenti lo cancella. Ne resta il ricordo, per
     /// eliminarlo anche dagli altri dispositivi alla prossima sincronizzazione.
     public func trash(_ deck: Deck) {
+        let last = self.deck(deck.id)?.updatedAt ?? deck.updatedAt
         do {
             try remove(deck)
-            deletions[deck.id] = .now
+            deletions[deck.id] = Self.next(after: last)
             saveDeletions()
             didChange?()
         } catch {
@@ -116,7 +121,7 @@ public final class DeckLibrary {
     public func delete(_ version: DeckVersion) {
         do {
             try remove(version)
-            versionDeletions[RemoteVersion.key(deck: version.deckID, version: version.id)] = .now
+            versionDeletions[RemoteVersion.key(deck: version.deckID, version: version.id)] = Self.next(after: version.updatedAt)
             saveVersionDeletions()
             didChange?()
         } catch {
