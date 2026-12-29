@@ -4,7 +4,7 @@ import Foundation
 import Security
 import SwiftUI
 
-/// La sessione Discord e il token degli aggiornamenti stanno solo nel Portachiavi.
+/// La sessione Discord sta solo nel Portachiavi.
 enum Keychain {
     private static let discord = (service: "local.deckbuilder.discord", account: "session")
     private static let updates = (service: "local.deckbuilder.updates", account: "github-token")
@@ -19,8 +19,7 @@ enum Keychain {
 
     static func deleteDiscord() { remove(discord) }
 
-    static func loadUpdateToken() -> String? { read(updates).flatMap { String(data: $0, encoding: .utf8) } }
-    static func saveUpdateToken(_ token: String) throws { try write(Data(token.utf8), to: updates) }
+    /// Il token degli aggiornamenti delle versioni di prima.
     static func deleteUpdateToken() { remove(updates) }
 
     private static func query(_ item: (service: String, account: String)) -> [String: Any] {

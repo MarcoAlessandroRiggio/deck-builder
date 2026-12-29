@@ -21,6 +21,8 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 - Web app: con una rete lenta non si aspetta più il catalogo delle carte, se ce n'è già uno nel browser.
 - Web app: titolo e comandi restano in vista mentre si scorre (mazzo, aggiunta di carte, Analytics e Confronto); sugli schermi
   piccoli scorrono ancora con la pagina.
+- Mac: per gli aggiornamenti non serve più il token GitHub; quello salvato si toglie dal Portachiavi.
+- Mac: se la ricerca automatica degli aggiornamenti non riesce da una settimana, l'app lo dice (prima taceva).
 - Web app: nell'aggiunta di carte *Mostra altre* sta sempre in fondo allo schermo, e premendolo la pagina non si sposta.
 
 ### Corretto
