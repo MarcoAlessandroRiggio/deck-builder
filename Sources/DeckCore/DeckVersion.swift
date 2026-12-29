@@ -16,13 +16,6 @@ public struct DeckVersion: Codable, Identifiable, Hashable, Sendable {
         case id, deckID, createdAt, updatedAt, entries
     }
 
-    private struct AnyKey: CodingKey {
-        var stringValue: String
-        var intValue: Int? { nil }
-        init(stringValue: String) { self.stringValue = stringValue }
-        init?(intValue: Int) { nil }
-    }
-
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decode(UUID.self, forKey: .id)
@@ -30,11 +23,7 @@ public struct DeckVersion: Codable, Identifiable, Hashable, Sendable {
         createdAt = try values.decode(Date.self, forKey: .createdAt)
         updatedAt = try values.decode(Date.self, forKey: .updatedAt)
         entries = try values.decode([DeckEntry].self, forKey: .entries)
-        let known = Set(CodingKeys.allCases.map(\.stringValue))
-        let all = try decoder.container(keyedBy: AnyKey.self)
-        for key in all.allKeys where !known.contains(key.stringValue) {
-            unknownFields[key.stringValue] = try all.decode(JSONValue.self, forKey: key)
-        }
+        unknownFields = try decoder.unknownFields(besides: CodingKeys.allCases.map(\.stringValue))
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -44,8 +33,7 @@ public struct DeckVersion: Codable, Identifiable, Hashable, Sendable {
         try values.encode(createdAt, forKey: .createdAt)
         try values.encode(updatedAt, forKey: .updatedAt)
         try values.encode(entries, forKey: .entries)
-        var extra = encoder.container(keyedBy: AnyKey.self)
-        for (key, value) in unknownFields { try extra.encode(value, forKey: AnyKey(stringValue: key)) }
+        try encoder.encode(unknownFields: unknownFields)
     }
 
     public init(deck: Deck, at date: Date = .now) {

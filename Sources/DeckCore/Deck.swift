@@ -37,8 +37,30 @@ public struct DeckEntry: Codable, Hashable, Sendable, Identifiable {
     public var card: String  // slug
     public var zone: Zone
     public var count: Int
+    /// Campi scritti da una versione più recente dell'app: si conservano e si riscrivono, come quelli del mazzo.
+    public var unknownFields: [String: JSONValue] = [:]
 
     public var id: String { "\(zone.rawValue)/\(card)" }
+
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case card, zone, count
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        card = try values.decode(String.self, forKey: .card)
+        zone = try values.decode(Zone.self, forKey: .zone)
+        count = try values.decode(Int.self, forKey: .count)
+        unknownFields = try decoder.unknownFields(besides: CodingKeys.allCases.map(\.stringValue))
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(card, forKey: .card)
+        try values.encode(zone, forKey: .zone)
+        try values.encode(count, forKey: .count)
+        try encoder.encode(unknownFields: unknownFields)
+    }
 
     public init(card: String, zone: Zone, count: Int) {
         self.card = card
@@ -73,13 +95,6 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         case id, name, notes, entries, tags, cardTags, published, updatedAt, shared, pso, folder
     }
 
-    private struct AnyKey: CodingKey {
-        var stringValue: String
-        var intValue: Int? { nil }
-        init(stringValue: String) { self.stringValue = stringValue }
-        init?(intValue: Int) { nil }
-    }
-
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decode(UUID.self, forKey: .id)
@@ -93,11 +108,7 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         shared = try values.decodeIfPresent(Bool.self, forKey: .shared)
         pso = try values.decodeIfPresent([String: PSOLink].self, forKey: .pso)
         folder = try values.decodeIfPresent(String.self, forKey: .folder)
-        let known = Set(CodingKeys.allCases.map(\.stringValue))
-        let all = try decoder.container(keyedBy: AnyKey.self)
-        for key in all.allKeys where !known.contains(key.stringValue) {
-            unknownFields[key.stringValue] = try all.decode(JSONValue.self, forKey: key)
-        }
+        unknownFields = try decoder.unknownFields(besides: CodingKeys.allCases.map(\.stringValue))
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -113,8 +124,7 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         try values.encodeIfPresent(shared, forKey: .shared)
         try values.encodeIfPresent(pso, forKey: .pso)
         try values.encodeIfPresent(folder, forKey: .folder)
-        var extra = encoder.container(keyedBy: AnyKey.self)
-        for (key, value) in unknownFields { try extra.encode(value, forKey: AnyKey(stringValue: key)) }
+        try encoder.encode(unknownFields: unknownFields)
     }
 
     public init(name: String) {
@@ -210,8 +220,10 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         let target = zone ?? Zone.natural(for: card)
         // Un mazzo ha un solo Avatar: il nuovo sostituisce il precedente.
         if target == .avatar {
+            var avatar = DeckEntry(card: card.slug, zone: .avatar, count: 1)
+            avatar.unknownFields = entries.first { $0.id == avatar.id }?.unknownFields ?? [:]
             entries.removeAll { $0.zone == .avatar }
-            entries.append(DeckEntry(card: card.slug, zone: .avatar, count: 1))
+            entries.append(avatar)
         } else {
             adjust(card.slug, in: target, by: count)
         }
@@ -222,8 +234,18 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         guard entry.zone != zone else { return }
         let moved = movable(entry.count, of: entry.card, from: entry.zone, to: zone, catalog: catalog)
         guard moved > 0 else { return }
-        adjust(entry.card, in: entry.zone, by: -moved)
-        adjust(entry.card, in: zone, by: moved)
+        transfer(entry, to: zone, copies: moved)
+    }
+
+    /// I campi che non conosciamo seguono la carta solo se si spostano tutte le copie: di una parte non si sa se
+    /// valgano. Dove la carta c'è già, vincono i campi di là.
+    private mutating func transfer(_ entry: DeckEntry, to zone: Zone, copies: Int) {
+        adjust(entry.card, in: entry.zone, by: -copies)
+        adjust(entry.card, in: zone, by: copies)
+        guard copies == entry.count,
+            let i = entries.firstIndex(where: { $0.card == entry.card && $0.zone == zone })
+        else { return }
+        entries[i].unknownFields.merge(entry.unknownFields) { own, _ in own }
     }
 
     /// Se la voce identificata da `DeckEntry.id` può essere trascinata nella zona: fra Spellbook,
@@ -256,8 +278,7 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         let wanted = max(0, min(copies ?? entry.count, entry.count))
         let moved = movable(wanted, of: entry.card, from: entry.zone, to: zone, catalog: catalog)
         guard moved > 0 else { return false }
-        adjust(entry.card, in: entry.zone, by: -moved)
-        adjust(entry.card, in: zone, by: moved)
+        transfer(entry, to: zone, copies: moved)
         return true
     }
 
