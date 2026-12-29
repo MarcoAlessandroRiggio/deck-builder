@@ -16,6 +16,7 @@ xcodebuild -scheme DeckCoreTests -destination 'id=<UDID del simulatore>' test
                             # gli stessi test di DeckCore sul simulatore iPhone (scheme in .swiftpm/xcode/xcshareddata);
                             # gli UDID: `xcrun simctl list devices available` (i nomi possono ripetersi: usa l'id)
 ./build-app.sh              # crea build/DeckBuilder.app (firma: vedi sotto, *Firma*)
+./icon/make-icons.sh        # rifà le icone di Mac e iPhone da icon/icona.swift, solo se cambia il disegno (i risultati sono nel repository)
 ./make-dmg.sh               # dopo build-app.sh: crea build/DeckBuilder.dmg
 ```
 
@@ -111,6 +112,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `DeckDiff.swift`, `Comparison.swift` | confronto fra due liste, zona per zona (senza Maybeboard); `Comparison` tiene le scelte della schermata (mazzo, altra lista, testo o link) e decide qual è «l'altra lista»; la pagina Analytics (Mac) affianca due `DeckStatsView`. Usati da Mac e iPhone |
 | `Stats.swift` | `DeckStats`, `DeckRules` (limiti di copie per rarità, minimi del mazzo, massimo Collection; l'eccezione "any number of" nel testo della carta) e `SampleHand` |
 | `DeckStorage.swift`, `DeckLibrary.swift` | un file JSON per mazzo, con copie di riserva (`DeckBackup`, in `decks-backups`) prima di sostituzioni ed eliminazioni; `DeckLibrary` (`@MainActor @Observable`) raccoglie i mazzi, le modifiche con annulla, le eliminazioni e la sincronizzazione (usata da Mac e iPhone; nei test la tabella si finge con `DeckTable.transport`) |
+| `DeckArchive.swift` | archivio di tutti i mazzi e delle versioni in un file (`format` 1; un elemento illeggibile non ferma gli altri) e ripristino: aggiunge soltanto, con identità nuove. Lo produce anche `scripts/archive.mjs` di `deck-builder-infra` dalla tabella: se cambia il formato, cambia anche lì |
 | `DeckSync.swift`, `AWS.swift` | piano di sincronizzazione con DynamoDB; firma SigV4, STS e DynamoDB senza SDK |
 | `DiscordLogin.swift` | accesso con Discord (PKCE), scambio con la Lambda per credenziali temporanee e `CloudAccount`, che le rinnova |
 | `CloudSession.swift` | accesso, cambio di utente, scollegamento e quando sincronizzare, per Mac e iPhone (`model.cloud`). Le app danno solo il Portachiavi (`DiscordSessionStore`) e le schermate |
@@ -135,6 +137,7 @@ annullamento, sincronizzazione).
 `DeckBuilderApp` (ingresso e menu), `ContentView` (barra laterale), `DeckEditorView`, `AnalyticsView`, `InspectorPane` (anteprima), `CardViews`, `ElementIcon`, `MerlinIcon` (segno dell'indice di Merlino), `CourtIcon` (segno dell'indice delle corti), `FlowLayout` (componenti), `DeckListPane` (elenco a tre colonne), `DeckGalleryView`
 (immagini), `AddCardsPane` (ricerca e, a destra, `DeckSidePane`: l'aggiunta di carte avviene dentro la finestra del mazzo, non in un foglio), `Sheets` (import, pubblicazione, mano di prova, impostazioni), `CloudSync`
 (Portachiavi e schermate della sincronizzazione), `VersionsView` (versioni del mazzo), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone), `FolderDrop` (rilascio sulle cartelle),
+`Archive` (esportazione e ripristino di tutti i mazzi),
 `ThresholdOddsView` (probabilità di soglia, dentro Analytics), `CompareView` (sezione Confronto), `PSOViews` (account, caricamento e import PSO).
 
 ## App per iPhone (`iPhone/`)

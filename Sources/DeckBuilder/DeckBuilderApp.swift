@@ -46,6 +46,9 @@ struct DeckBuilderApp: App {
                 Button("Importa da Play Sorcery Online…") { model.sheet = .importPSO }
                 Divider()
                 Button("Recupera mazzo…") { model.sheet = .recover }
+                Divider()
+                Button("Esporta tutti i mazzi…") { model.exportArchive() }.disabled(model.decks.isEmpty)
+                Button("Ripristina da un archivio…") { model.restoreArchive() }
             }
             CommandMenu("Mazzo") {
                 Group {

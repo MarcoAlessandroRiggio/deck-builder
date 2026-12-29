@@ -26,8 +26,13 @@ restano alcuni punti che possono fermare aggiornamenti o sincronizzazione senza 
 - [x] 6. Log locali esportabili dalle app e un allarme sugli errori delle Lambda (scritto: vale dopo il deploy qui sotto).
 - [ ] Deploy dell'allarme in `deck-builder-infra`, con `AlertEmail`, e conferma della mail di AWS (li fa il proprietario).
 - [x] 7. Accesso e cambio utente di Mac e iPhone in `DeckCore`, con i test.
-- [ ] 8. Rifiniture: icona dell'app Mac, esportazione di tutti i mazzi, procedura di ripristino, `aws-cdk-lib` aggiornato.
-- [ ] Prova a mano: accedere, scollegarsi e rientrare con Discord su Mac e iPhone dopo il passo 7.
+- [x] 8a. Esportazione e ripristino di tutti i mazzi; procedura di ripristino della tabella (README di `deck-builder-infra`);
+  `aws-cdk-lib` aggiornato.
+- [x] 8b. Icona di Mac e iPhone: tre carte con i quattro elementi, scelta dal proprietario il 29/12/2026.
+- [x] Prova a mano: accedere, scollegarsi e rientrare con Discord dopo il passo 7, sul Mac.
+- [ ] La stessa prova su iPhone.
+- [ ] Prova a mano: *Esporta tutti i mazzi…* e *Ripristina da un archivio…* sul Mac (su iPhone provati nel simulatore).
+- [ ] Prova a mano: il ripristino della tabella su AWS, una volta, prima che serva.
 - [ ] Prova a mano: un aggiornamento vero del Mac senza token, da una release alla successiva.
 
 Decisioni (29/12/2026): si isolano solo i rifiuti che riguardano un elemento (`ValidationException`, 413); rete, accesso e
@@ -35,6 +40,9 @@ troppe richieste fermano ancora tutto. Se il mazzo è rifiutato si saltano anche
 I campi sconosciuti di una carta la seguono solo quando si spostano tutte le copie: di una parte non si sa se valgano.
 Il registro non parte mai da solo: lo esporta la persona. L'allarme conta le risposte 5xx (3 in un'ora), non `Errors`, perché le
 Lambda rispondono 502 anche ai guasti che gestiscono; PSO e i prezzi non scrivono nel registro, l'errore si vede a schermo.
+
+Il ripristino aggiunge soltanto: ogni mazzo entra come personale con un'identità nuova, perché con la sua la sincronizzazione
+potrebbe eliminarlo di nuovo. Per lo stesso motivo non si ricopiano elementi vecchi nella tabella: se ne ricava un archivio.
 
 Il proprietario ha scelto le pull request (29/12/2026), non un'approvazione prima della release. Nessuna approvazione
 richiesta: chi apre una pull request non può approvare la propria.

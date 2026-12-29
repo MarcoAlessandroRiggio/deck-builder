@@ -11,7 +11,9 @@ struct SettingsView: View {
     @State private var cacheSize = 0
     @State private var connecting = false
     @State private var failure = ""
-    @State private var sharingLog = false
+    @State private var sharing: SharedFile?
+    @State private var choosingArchive = false
+    @State private var archiveMessage: String?
 
     var body: some View {
         Form {
@@ -53,7 +55,16 @@ struct SettingsView: View {
                 Text("Versioni sostituite dalla sincronizzazione e mazzi eliminati su questo iPhone.")
             }
             Section {
-                Button("Esporta registro…", systemImage: "square.and.arrow.up") { sharingLog = true }
+                Button("Esporta tutti i mazzi…", systemImage: "square.and.arrow.up", action: exportArchive)
+                    .disabled(model.library.decks.isEmpty)
+                Button("Ripristina da un archivio…", systemImage: "square.and.arrow.down") { choosingArchive = true }
+            } footer: {
+                Text("Un file con tutti i mazzi e le loro versioni, da tenere altrove. Il ripristino aggiunge quelli che mancano e non cambia quelli che hai già.")
+            }
+            Section {
+                Button("Esporta registro…", systemImage: "square.and.arrow.up") {
+                    sharing = SharedFile(url: model.library.log.file)
+                }
             } footer: {
                 Text("Avvii ed errori di questo iPhone, con i nomi dei mazzi coinvolti; password e token non ci sono. Non parte da solo: lo mandi tu, se serve aiuto.")
             }
@@ -62,8 +73,35 @@ struct SettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fine") { dismiss() } } }
         .task { cacheSize = await model.remoteImages.size() }
-        .sheet(isPresented: $sharingLog) {
-            ShareSheet(file: model.library.log.file).presentationDetents([.medium, .large])
+        .sheet(item: $sharing) { ShareSheet(file: $0.url).presentationDetents([.medium, .large]) }
+        .fileImporter(isPresented: $choosingArchive, allowedContentTypes: [.json], onCompletion: restoreArchive)
+        .alert("Archivio dei mazzi", isPresented: Binding(
+            get: { archiveMessage != nil }, set: { if !$0 { archiveMessage = nil } })
+        ) {
+            Button("OK") {}
+        } message: {
+            Text(archiveMessage ?? "")
+        }
+    }
+
+    private func exportArchive() {
+        let file = URL.temporaryDirectory.appending(path: DeckArchive.fileName())
+        do {
+            try model.library.archive().encoded().write(to: file, options: .atomic)
+            sharing = SharedFile(url: file)
+        } catch {
+            archiveMessage = "Esportazione non riuscita: \(error.localizedDescription)"
+        }
+    }
+
+    private func restoreArchive(_ choice: Result<URL, any Error>) {
+        do {
+            let file = try choice.get()
+            let allowed = file.startAccessingSecurityScopedResource()
+            defer { if allowed { file.stopAccessingSecurityScopedResource() } }
+            archiveMessage = model.library.restore(try .read(Data(contentsOf: file))).summary
+        } catch {
+            archiveMessage = error.localizedDescription
         }
     }
 
@@ -126,6 +164,11 @@ struct SettingsView: View {
             }
         }
     }
+}
+
+private struct SharedFile: Identifiable {
+    let url: URL
+    var id: URL { url }
 }
 
 /// Il foglio di condivisione di sistema. Non `ShareLink`: dentro un foglio (le Impostazioni) prova ad aprirsi dalla
