@@ -39,3 +39,32 @@ public enum JSONValue: Codable, Hashable, Sendable {
         }
     }
 }
+
+// MARK: Campi sconosciuti
+
+private struct AnyKey: CodingKey {
+    var stringValue: String
+    var intValue: Int? { nil }
+    init(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { nil }
+}
+
+extension Decoder {
+    /// I campi dell'oggetto che non sono fra quelli conosciuti.
+    func unknownFields(besides known: [String]) throws -> [String: JSONValue] {
+        let all = try container(keyedBy: AnyKey.self)
+        var fields: [String: JSONValue] = [:]
+        for key in all.allKeys where !known.contains(key.stringValue) {
+            fields[key.stringValue] = try all.decode(JSONValue.self, forKey: key)
+        }
+        return fields
+    }
+}
+
+extension Encoder {
+    /// Li riscrive accanto a quelli conosciuti.
+    func encode(unknownFields: [String: JSONValue]) throws {
+        var values = container(keyedBy: AnyKey.self)
+        for (key, value) in unknownFields { try values.encode(value, forKey: AnyKey(stringValue: key)) }
+    }
+}

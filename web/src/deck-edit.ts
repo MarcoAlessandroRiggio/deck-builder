@@ -44,12 +44,21 @@ export function adjust(deck: Deck, card: string, zone: Zone, delta: number): Dec
 export function add(deck: Deck, card: Card, zone: Zone = naturalZone(card), count = 1): Deck {
   if (zone !== "avatar") return adjust(deck, card.slug, zone, count);
   const others = deck.entries.filter((entry) => entry.zone !== "avatar");
-  return { ...deck, entries: [...others, { card: card.slug, zone, count: 1 }] };
+  const same = deck.entries.find((entry) => entry.zone === zone && entry.card === card.slug);
+  return { ...deck, entries: [...others, { ...same, card: card.slug, zone, count: 1 }] };
 }
 
+/**
+ * I campi che non conosciamo seguono la carta solo se si spostano tutte le copie: di una parte non si sa se valgano.
+ * Dove la carta c'è già, vincono i campi di là.
+ */
 function transfer(deck: Deck, entry: DeckEntry, zone: Zone, copies: number, catalog: Catalog): Deck {
   const moved = movable(deck, copies, entry.card, entry.zone, zone, catalog);
-  return moved > 0 ? adjust(adjust(deck, entry.card, entry.zone, -moved), entry.card, zone, moved) : deck;
+  if (moved <= 0) return deck;
+  const next = adjust(adjust(deck, entry.card, entry.zone, -moved), entry.card, zone, moved);
+  if (moved !== entry.count) return next;
+  const index = next.entries.findIndex((other) => other.card === entry.card && other.zone === zone);
+  return { ...next, entries: next.entries.with(index, { ...entry, ...next.entries[index]! }) };
 }
 
 const find = (deck: Deck, id: string) => deck.entries.find((entry) => entryID(entry) === id);

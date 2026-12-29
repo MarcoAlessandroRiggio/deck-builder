@@ -249,6 +249,11 @@ public enum PSOSync {
             let zone = item.zone.flatMap(Zone.init(rawValue:)) ?? Zone.natural(for: card)
             result.adjust(card.slug, in: zone, by: item.quantity)
         }
+        // Le carte che restano tengono i campi che PSO (e questa versione dell'app) non conosce.
+        for i in result.entries.indices {
+            let id = result.entries[i].id
+            result.entries[i].unknownFields = deck.entries.first { $0.id == id }?.unknownFields ?? [:]
+        }
         result.entries += deck.entries.filter { $0.zone == .maybeboard }
         return Decklist.ImportResult(deck: result, unknown: unknown)
     }
@@ -270,7 +275,8 @@ public enum PSOSync {
         guard let result = try? applying(remote, to: deck, catalog: catalog), result.unknown.isEmpty else {
             return false
         }
-        return result.deck.name == deck.name && Set(result.deck.entries) == Set(deck.entries)
+        func copies(_ deck: Deck) -> Set<String> { Set(deck.entries.map { "\($0.id)/\($0.count)" }) }
+        return result.deck.name == deck.name && copies(result.deck) == copies(deck)
     }
 
     private static func key(_ slug: String, collection: Bool) -> String {

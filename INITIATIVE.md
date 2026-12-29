@@ -22,7 +22,7 @@ restano alcuni punti che possono fermare aggiornamenti o sincronizzazione senza 
 - [x] 2. Un mazzo rifiutato dalla tabella non ferma più la sincronizzazione degli altri (app e sito).
 - [x] 3. Azioni di `ci.yml` fissate a un commit, come in `web.yml`.
 - [x] 4. Impostazioni di GitHub: `main` solo da pull request con i test obbligatori, ricerca dei segreti.
-- [ ] 5. Campi sconosciuti conservati anche dentro `DeckEntry` (app e sito).
+- [x] 5. Campi sconosciuti conservati anche dentro `DeckEntry` (app e sito).
 - [ ] 6. Log locali esportabili dalle app e un allarme sugli errori delle Lambda.
 - [ ] 7. Accesso e cambio utente di Mac e iPhone in `DeckCore`, con i test.
 - [ ] 8. Rifiniture: icona dell'app Mac, esportazione di tutti i mazzi, procedura di ripristino, `aws-cdk-lib` aggiornato.
@@ -30,6 +30,7 @@ restano alcuni punti che possono fermare aggiornamenti o sincronizzazione senza 
 
 Decisioni (29/12/2026): si isolano solo i rifiuti che riguardano un elemento (`ValidationException`, 413); rete, accesso e
 troppe richieste fermano ancora tutto. Se il mazzo è rifiutato si saltano anche i suoi segnaposto e le sue versioni.
+I campi sconosciuti di una carta la seguono solo quando si spostano tutte le copie: di una parte non si sa se valgano.
 
 Il proprietario ha scelto le pull request (29/12/2026), non un'approvazione prima della release. Nessuna approvazione
 richiesta: chi apre una pull request non può approvare la propria.

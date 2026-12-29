@@ -190,7 +190,10 @@ export function applying(remote: PSODeck, deck: Deck, catalog: Catalog): { deck:
     result = adjust(result, card.slug, zone, item.quantity);
   }
   const maybeboard = deck.entries.filter(({ zone }) => zone === "maybeboard");
-  return { deck: { ...result, entries: [...result.entries, ...maybeboard] }, unknown };
+  // Le carte che restano tengono i campi che PSO (e questa versione del sito) non conosce.
+  const kept = result.entries.map((entry) =>
+    ({ ...deck.entries.find(({ card, zone }) => card === entry.card && zone === entry.zone), ...entry }));
+  return { deck: { ...result, entries: [...kept, ...maybeboard] }, unknown };
 }
 
 /** `deck` con la versione di PSO e collegato all'account. Con carte sconosciute fallisce, senza cambiare nulla. */

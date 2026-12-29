@@ -102,7 +102,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 
 | File | Cosa contiene |
 | --- | --- |
-| `Deck.swift`, `JSONValue.swift` | `Zone`, `DeckEntry`, `Deck`: copie, limiti di rarità, spostamenti, tag; `Deck` conserva i campi che non conosce (`unknownFields`, valori `JSONValue`) |
+| `Deck.swift`, `JSONValue.swift` | `Zone`, `DeckEntry`, `Deck`: copie, limiti di rarità, spostamenti, tag; `Deck` e `DeckEntry` conservano i campi che non conoscono (`unknownFields`, valori `JSONValue`) |
 | `Card.swift`, `CardCatalog.swift` | carta dell'API ufficiale, ricerca e filtri |
 | `Grouping.swift` | raggruppamenti (zona, tag, tipo, costo, elemento, rarità), `Deck.sections` e `groups(in:by:)`, `mainZones` (il tag vale solo per Avatar e Spellbook) |
 | `AvatarGroup.swift` | gruppi di mazzi per Avatar e, dentro, le cartelle dell'utente (`Deck.folder`, righe in `DeckListRow`) |
@@ -344,8 +344,10 @@ Tabella DynamoDB definita nel repository `deck-builder-infra` (CDK). Partizioni 
   altri; alla fine la sincronizzazione fallisce con `SyncRejected` e i nomi dei mazzi. Di un mazzo rifiutato si saltano
   anche i segnaposto e le versioni: un cambio di condivisione a metà lo eliminerebbe altrove. Uguale nel sito.
 - **Versioni**: elementi a parte; vince la modifica più recente, la partizione segue il mazzo, `version-deletions.json` tiene le eliminazioni in sospeso. Eliminare un mazzo non elimina le versioni.
-- **Campi sconosciuti**: `Deck.unknownFields` conserva i campi di primo livello scritti da una versione più recente
-  (`JSONValue`) e li riscrive, così un'app non aggiornata non li perde. Non vale per i campi dentro `DeckEntry`.
+- **Campi sconosciuti**: `unknownFields` conserva i campi scritti da una versione più recente (`JSONValue`) nel mazzo, nelle
+  versioni e in ogni `DeckEntry`, e li riscrive, così un'app non aggiornata non li perde. Quelli di una carta la seguono in
+  un'altra zona solo se si spostano tutte le copie; se là c'è già, vincono i suoi. Nel sito stanno accanto agli altri campi
+  della voce: chi la cambia la copia (`{ ...entry }`). Non vale per i campi dentro `PSOLink`, né per una zona nuova.
 - **Portachiavi**: la sessione si aggiorna con `SecItemUpdate` (aggiunge solo se manca), mai «cancella e aggiungi».
 
 ## Trappole note

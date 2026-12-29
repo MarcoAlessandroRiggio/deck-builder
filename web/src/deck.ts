@@ -12,6 +12,7 @@ export const zoneLabels: Record<Zone, string> = {
   maybeboard: "Maybeboard",
 };
 
+/** Una voce letta può avere altri campi, scritti da un'app più recente: chi la cambia la copia (`{ ...entry }`). */
 export interface DeckEntry {
   card: string;
   zone: Zone;
@@ -104,8 +105,9 @@ const optional = <T>(value: unknown, read: (item: unknown) => T) =>
   value === undefined || value === null ? undefined : read(value);
 
 function entry(value: unknown): DeckEntry {
-  const { card, zone, count } = object(value);
+  const { card, zone, count, ...unknown } = object(value);
   return {
+    ...unknown,
     card: text(card),
     zone: need(zones.find((z) => z === zone)),
     count: need(Number.isSafeInteger(count) ? (count as number) : undefined),
