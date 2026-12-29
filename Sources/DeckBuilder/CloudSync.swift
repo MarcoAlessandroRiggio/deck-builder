@@ -162,6 +162,7 @@ extension AppModel {
             // Scollegato mentre si sincronizzava: l'esito non riguarda più nessun account.
             guard cloudUser == user else { return }
             lastSync = .now
+            library.log.succeeded("Sincronizzazione")
             cloudError = nil
             needsLogin = false
         } catch {
@@ -171,6 +172,7 @@ extension AppModel {
                 cloudAccount = nil
             }
             cloudError = error.localizedDescription
+            library.log.failed("Sincronizzazione", error)
         }
     }
 }
@@ -266,10 +268,12 @@ struct CloudSettings: View {
                 let callback = try await webAuthentication.authenticate(
                     using: authorization.url, callbackURLScheme: DiscordConfig.standard.callbackScheme)
                 try await model.signIn(authorization, callback: callback)
+                model.library.log.succeeded("Accesso")
             } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
                 // Finestra chiusa dalla persona: niente da segnalare.
             } catch {
                 failure = error.localizedDescription
+                model.library.log.failed("Accesso", error)
             }
         }
     }

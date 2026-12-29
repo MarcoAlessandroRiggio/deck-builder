@@ -14,10 +14,12 @@ final class Updater {
     /// Esito da mostrare dopo una ricerca chiesta dall'utente o un'installazione fallita.
     var message: String?
     private var lastCheck: Date?
+    private let log: EventLog
 
     var version: String { build == 0 ? "di sviluppo" : "build \(build)" }
 
-    init() {
+    init(log: EventLog) {
+        self.log = log
         // Prima serviva un token GitHub: non serve più, e non deve restare nel Portachiavi. Le compilazioni locali non lo
         // toccano, perché potrebbe usarlo ancora una versione vecchia installata.
         if build > 0, UserDefaults.standard.bool(forKey: "hasUpdateToken") {
@@ -47,12 +49,14 @@ final class Updater {
         do {
             let latest = try await UpdateSource().latest()
             watch.succeeded(at: .now)
+            log.succeeded("Ricerca aggiornamenti")
             if let latest, latest.build > build {
                 available = latest
             } else if userInitiated {
                 message = "Hai già l’ultima versione (\(version))."
             }
         } catch {
+            log.failed("Ricerca aggiornamenti", error)
             // All'avvio un errore non disturba, a meno che non duri da giorni.
             if userInitiated {
                 message = error.localizedDescription
@@ -68,6 +72,7 @@ final class Updater {
         defer { isInstalling = false }
         let app = Bundle.main.bundleURL
         let current = build
+        log.record("Aggiornamento", "dalla build \(current) alla \(update.build)")
         do {
             let zip = try await UpdateSource().download(update)
             defer { try? FileManager.default.removeItem(at: zip) }
@@ -77,6 +82,7 @@ final class Updater {
             try relaunch(app)
         } catch {
             message = error.localizedDescription
+            log.failed("Aggiornamento", error)
         }
     }
 

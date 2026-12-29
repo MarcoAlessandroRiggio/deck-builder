@@ -13,8 +13,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct DeckBuilderApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var model = AppModel()
-    @State private var updater = Updater()
+    @State private var model: AppModel
+    @State private var updater: Updater
+
+    init() {
+        let model = AppModel()
+        _model = State(initialValue: model)
+        _updater = State(initialValue: Updater(log: model.library.log))
+    }
 
     var body: some Scene {
         Window("Deck Builder", id: "main") {

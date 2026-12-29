@@ -112,6 +112,7 @@ final class AppModel {
         dataFolder = ProcessInfo.processInfo.environment["DECKBUILDER_DATA"].map { URL(filePath: $0) }
             ?? URL.applicationSupportDirectory.appending(path: "DeckBuilder")
         library = DeckLibrary(folder: dataFolder)
+        library.log.started()
         remoteImages = RemoteImageStore(folder: dataFolder.appending(path: "image-cache"))
         accounts = UserDefaults.standard.stringArray(forKey: "accounts") ?? []
 
@@ -156,9 +157,11 @@ final class AppModel {
             try FileManager.default.createDirectory(at: dataFolder, withIntermediateDirectories: true)
             try data.write(to: cardsCache, options: .atomic)
             catalog = fresh
+            library.log.succeeded("Carte")
             syncMessage = "\(fresh.cards.count) carte aggiornate."
         } catch {
             syncMessage = "Aggiornamento non riuscito: \(error.localizedDescription)"
+            library.log.failed("Carte", error)
             if catalog.cards.isEmpty { errorMessage = syncMessage }
         }
     }

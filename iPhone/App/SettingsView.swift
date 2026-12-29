@@ -11,6 +11,7 @@ struct SettingsView: View {
     @State private var cacheSize = 0
     @State private var connecting = false
     @State private var failure = ""
+    @State private var sharingLog = false
 
     var body: some View {
         Form {
@@ -51,11 +52,19 @@ struct SettingsView: View {
             } footer: {
                 Text("Versioni sostituite dalla sincronizzazione e mazzi eliminati su questo iPhone.")
             }
+            Section {
+                Button("Esporta registro…", systemImage: "square.and.arrow.up") { sharingLog = true }
+            } footer: {
+                Text("Avvii ed errori di questo iPhone, con i nomi dei mazzi coinvolti; password e token non ci sono. Non parte da solo: lo mandi tu, se serve aiuto.")
+            }
         }
         .navigationTitle("Impostazioni")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fine") { dismiss() } } }
         .task { cacheSize = await model.remoteImages.size() }
+        .sheet(isPresented: $sharingLog) {
+            ShareSheet(file: model.library.log.file).presentationDetents([.medium, .large])
+        }
     }
 
     @ViewBuilder
@@ -108,11 +117,25 @@ struct SettingsView: View {
                 let callback = try await webAuthentication.authenticate(
                     using: authorization.url, callbackURLScheme: DiscordConfig.standard.callbackScheme)
                 try await model.signIn(authorization, callback: callback)
+                model.library.log.succeeded("Accesso")
             } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
                 // Pagina chiusa dalla persona: niente da segnalare.
             } catch {
                 failure = error.localizedDescription
+                model.library.log.failed("Accesso", error)
             }
         }
     }
+}
+
+/// Il foglio di condivisione di sistema. Non `ShareLink`: dentro un foglio (le Impostazioni) prova ad aprirsi dalla
+/// schermata sotto, e iOS lo rifiuta senza dire nulla.
+private struct ShareSheet: UIViewControllerRepresentable {
+    let file: URL
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [file], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

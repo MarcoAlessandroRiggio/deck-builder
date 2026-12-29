@@ -310,6 +310,7 @@ struct SettingsView: View {
             }
             CloudSettings()
             UpdateSettings()
+            LogSettings()
             if model.psoReady { PSOSettings() }
             // Le etichette servono solo a chi carica a mano.
             if model.psoAccounts.isEmpty {
@@ -336,5 +337,33 @@ struct SettingsView: View {
     private func addAccount() {
         model.accounts = Names.adding(newAccount, to: model.accounts)
         newAccount = ""
+    }
+}
+
+/// Il registro degli errori, da mandare a chi aiuta quando qualcosa non va.
+struct LogSettings: View {
+    @Environment(AppModel.self) private var model
+    @State private var failure = ""
+
+    var body: some View {
+        Section("Registro") {
+            Button("Esporta registro…", action: export)
+            if !failure.isEmpty { Text(failure).font(.caption).foregroundStyle(.red) }
+            Text("Avvii ed errori di questo Mac, con i nomi dei mazzi coinvolti; password e token non ci sono. Non parte da solo: lo mandi tu, se serve aiuto.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func export() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "Deck Builder - registro.txt"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            // Il pannello ha già chiesto se sostituire un file che c'era.
+            try Data(contentsOf: model.library.log.file).write(to: url, options: .atomic)
+            failure = ""
+        } catch {
+            failure = error.localizedDescription
+        }
     }
 }

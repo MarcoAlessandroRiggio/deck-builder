@@ -114,6 +114,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `DeckSync.swift`, `AWS.swift` | piano di sincronizzazione con DynamoDB; firma SigV4, STS e DynamoDB senza SDK |
 | `DiscordLogin.swift` | accesso con Discord (PKCE), scambio con la Lambda per credenziali temporanee e `CloudAccount`, che le rinnova |
 | `Update.swift` | `UpdateSource` (release GitHub e download, senza accesso), `SecureRedirect`, `UpdateWatch` (quando avvisare che le ricerche falliscono da giorni), `UpdateInstaller` |
+| `EventLog.swift` | registro locale (`registro.txt` nella cartella dati, `DeckLibrary.log`): avvii, errori e quando si risolvono; lo stesso errore non si ripete a ogni tentativo, il file resta sotto 200 KB e `clean` nasconde ciò che somiglia a un token |
 | `ImageIndex.swift` | indice delle immagini della cartella locale (Drive) |
 | `RemoteImages.swift` | indirizzi delle immagini nel repo `sorcery-tcg-cards-db` (tabella set → cartella/prefisso) e `RemoteImageStore`, scaricamento su richiesta con cache su disco |
 | `ThresholdOdds.swift` | `ThresholdRequirement`, `SiteKind` (siti contati dal testo: Valley of Delight, Mirror Realm; tabella `textSites` per slug), `AtlasProfile` e `ThresholdOdds`: probabilità esatta (senza simulazione) di avere soglia e mana con `k` siti in gioco, mano iniziale di 3 siti e mulligan di 0–3 siti; `probabilities` calcola più numeri di siti in una volta |
@@ -350,11 +351,20 @@ Tabella DynamoDB definita nel repository `deck-builder-infra` (CDK). Partizioni 
   della voce: chi la cambia la copia (`{ ...entry }`). Non vale per i campi dentro `PSOLink`, né per una zona nuova.
 - **Portachiavi**: la sessione si aggiorna con `SecItemUpdate` (aggiunge solo se manca), mai «cancella e aggiungi».
 
+### Registro ed errori
+
+Ogni guasto che si ripete da solo (sincronizzazione, catalogo, aggiornamenti) passa da `library.log.failed(area, error)` e, quando
+torna a posto, da `succeeded(area)`; gli errori di `DeckLibrary.errorMessage` ci finiscono da soli. Il registro resta sul
+dispositivo e lo esporta la persona dalle Impostazioni: non inviarlo mai da soli e non scriverci token, note o liste. Gli
+errori delle Lambda avvisano via email (allarmi `Url5xxCount` in `deck-builder-infra`).
+
 ## Trappole note
 
 - **Non usare `Section(isExpanded:)`** nelle `List`: SwiftUI passa all'outline e va in crash
   (`OutlineListCoordinator.diffRows`, indice fuori range) quando un gruppo cambia contenuto. La barra laterale
   collassa a mano (`CollapsedGroups`).
+- **Niente `ShareLink` dentro un foglio** su iPhone: prova ad aprirsi dalla schermata sotto e iOS lo rifiuta in silenzio. Usa
+  `ShareSheet` (`SettingsView.swift`) in uno `.sheet`.
 - Una `List` che cambia mazzo mentre una selezione è attiva: pota la selezione sugli id spariti.
 - Il drag and drop **non si può provare con strumenti automatici**: i trascinamenti sintetici non avviano una vera
   sessione di drag (solo i divisori si trascinano). Dillo all'utente e chiedi la verifica a mano.

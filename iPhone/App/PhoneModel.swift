@@ -45,6 +45,7 @@ final class PhoneModel {
         folder = ProcessInfo.processInfo.environment["PHONE_DATA"].map { URL(filePath: $0) }
             ?? URL.applicationSupportDirectory.appending(path: "DeckBuilder")
         library = DeckLibrary(folder: folder)
+        library.log.started()
         remoteImages = RemoteImageStore(folder: folder.appending(path: "image-cache"))
         prices = PriceCache(folder: folder.appending(path: "price-cache"))
         cardmarketFolder = folder.appending(path: "price-cache/cardmarket")
@@ -79,9 +80,11 @@ final class PhoneModel {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try data.write(to: cardsCache, options: .atomic)
             catalog = fresh
+            library.log.succeeded("Carte")
             cardsMessage = "\(fresh.cards.count) carte aggiornate."
         } catch {
             cardsMessage = "Aggiornamento non riuscito: \(error.localizedDescription)"
+            library.log.failed("Carte", error)
         }
     }
 
@@ -184,6 +187,7 @@ final class PhoneModel {
             // Scollegato mentre si sincronizzava: l'esito non riguarda più nessun account.
             guard cloudUser == user else { return }
             lastSync = .now
+            library.log.succeeded("Sincronizzazione")
             cloudError = nil
             needsLogin = false
         } catch {
@@ -193,6 +197,7 @@ final class PhoneModel {
                 account = nil
             }
             cloudError = error.localizedDescription
+            library.log.failed("Sincronizzazione", error)
         }
     }
 
