@@ -5,8 +5,8 @@ on:
   push:
     branches: [main]
     paths: ["web/**", "Tests/Shared/**", ".github/workflows/web.yml"]
+  # Su ogni pull request: «Test del sito» è obbligatorio per unire, e se non partisse la bloccherebbe per sempre.
   pull_request:
-    paths: ["web/**", "Tests/Shared/**", ".github/workflows/web.yml"]
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,8 @@ concurrency:
 # Le azioni sono fissate a un commit: una versione alterata potrebbe cambiare il sito, che custodisce gli accessi.
 jobs:
   test:
-    name: Test e build
+    # Nome diverso da quello di ci.yml: sono due controlli obbligatori distinti.
+    name: Test del sito
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:

@@ -38,8 +38,7 @@ non metterli in file, log o commit.
 in Xcode (Settings ▸ Accounts); collegare l'iPhone, autorizzare il computer e attivare la *Modalità sviluppatore*
 (Impostazioni ▸ Privacy e sicurezza: compare solo dopo che Xcode ha visto il telefono) e poi fidarsi del profilo
 (Impostazioni ▸ Generali ▸ VPN e gestione dispositivo); consentire le notifiche; avere il suo account Discord abilitato
-(il proprietario aggiunge il suo ID a `discordUsers` in `deck-builder-infra` e fa il deploy) e il token GitHub di sola lettura (lo crea il proprietario, vedi
-README ▸ Aggiornamenti automatici).
+(il proprietario aggiunge il suo ID a `discordUsers` in `deck-builder-infra` e fa il deploy).
 
 **Passi, con come verificarli**
 
@@ -51,8 +50,7 @@ README ▸ Aggiornamenti automatici).
    `deck-builder-infra` è privato. `gh repo clone MarcoAlessandroRiggio/deck-builder`. Poi `swift build && swift test`: **tutti i test devono passare** (nessuna
    chiave o rete necessarie).
 3. *App Mac*: `./build-app.sh` poi `open build/DeckBuilder.app`, oppure installa il DMG dalle Releases (README ▸ Installare
-   dalla CI). In Impostazioni (⌘,) la persona preme *Accedi con Discord* (sincronizzazione) e, se installa dal DMG, il
-   token GitHub (aggiornamenti). Le immagini si scaricano da sole: nessuna cartella da preparare.
+   dalla CI). In Impostazioni (⌘,) la persona preme *Accedi con Discord* (sincronizzazione). Le immagini si scaricano da sole: nessuna cartella da preparare.
 4. *App iPhone* (serve un iPhone con iOS 18, collegato con il cavo la prima volta):
    - team: dopo l'accesso in Xcode, `defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier | grep -E
      "teamID|teamName"` (se non esce niente, la persona controlla in Xcode ▸ Settings ▸ Accounts);
@@ -81,7 +79,7 @@ README ▸ Aggiornamenti automatici).
 - Con l'account gratuito: massimo 3 app installate sul dispositivo e pochi nuovi identificativi a settimana; un
   `BUNDLE_ID_PREFIX` già usato da un altro account dà errore di firma.
 - L'app Mac installata dal DMG non è notarizzata: al primo avvio *Apri comunque* (Privacy e sicurezza).
-- Un push su `main` pubblica una release per tutti gli utenti installati: concordalo con il proprietario.
+- Unire una pull request su `main` pubblica una release per tutti gli utenti installati: concordalo con il proprietario.
 
 ## Struttura
 
@@ -115,7 +113,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `DeckStorage.swift`, `DeckLibrary.swift` | un file JSON per mazzo, con copie di riserva (`DeckBackup`, in `decks-backups`) prima di sostituzioni ed eliminazioni; `DeckLibrary` (`@MainActor @Observable`) raccoglie i mazzi, le modifiche con annulla, le eliminazioni e la sincronizzazione (usata da Mac e iPhone; nei test la tabella si finge con `DeckTable.transport`) |
 | `DeckSync.swift`, `AWS.swift` | piano di sincronizzazione con DynamoDB; firma SigV4, STS e DynamoDB senza SDK |
 | `DiscordLogin.swift` | accesso con Discord (PKCE), scambio con la Lambda per credenziali temporanee e `CloudAccount`, che le rinnova |
-| `Update.swift` | `UpdateSource` (release GitHub e download), `DropTokenOnRedirect`, `UpdateInstaller` |
+| `Update.swift` | `UpdateSource` (release GitHub e download, senza accesso), `SecureRedirect`, `UpdateWatch` (quando avvisare che le ricerche falliscono da giorni), `UpdateInstaller` |
 | `ImageIndex.swift` | indice delle immagini della cartella locale (Drive) |
 | `RemoteImages.swift` | indirizzi delle immagini nel repo `sorcery-tcg-cards-db` (tabella set → cartella/prefisso) e `RemoteImageStore`, scaricamento su richiesta con cache su disco |
 | `ThresholdOdds.swift` | `ThresholdRequirement`, `SiteKind` (siti contati dal testo: Valley of Delight, Mirror Realm; tabella `textSites` per slug), `AtlasProfile` e `ThresholdOdds`: probabilità esatta (senza simulazione) di avere soglia e mana con `k` siti in gioco, mano iniziale di 3 siti e mulligan di 0–3 siti; `probabilities` calcola più numeri di siti in una volta |
@@ -227,7 +225,7 @@ npm run publish-site        # carica il sito a mano: di norma lo fa la CI. Solo 
   (fa parte della versione), **prima** il deploy e poi il sito. In locale il service worker c'è solo con
   `OFFLINE=1 PORT=5181 npm run dev` (`web-offline` in `.claude/launch.json`), per non lavorare su file vecchi.
 
-- **CI** (`.github/workflows/web.yml`): test a ogni pull request che tocca `web/` o `Tests/Shared/`; un push su `main` che li tocca
+- **CI** (`.github/workflows/web.yml`): test a ogni pull request; un push su `main` che tocca `web/` o `Tests/Shared/`
   **carica il sito** (`Tests/Shared/` pubblica anche una release delle app). Entra in AWS con OIDC (ruolo `SitePublisher`, solo dal ramo `main`), senza chiavi; il job che
   carica non installa pacchetti e le azioni sono fissate a un commit. Secret: `SITE_ROLE_ARN`, `SITE_BUCKET`,
   `SITE_URL`.
@@ -273,9 +271,12 @@ npm run publish-site        # carica il sito a mano: di norma lo fa la CI. Solo 
   pulsante; sui mazzi di PSO non si elimina mai nulla. Gli identificativi presi da risposte o da mazzi scaricati
   entrano nell'indirizzo solo dopo `PSOClient.segment` (codificati, mai `..`), e la pagina di autorizzazione si apre
   solo se è https e di `playsorcery.online`.
-- **Segreti**: la sessione Discord e il token di aggiornamento stanno nel Portachiavi (servizi `local.deckbuilder.*`).
+- **Segreti**: la sessione Discord sta nel Portachiavi (servizio `local.deckbuilder.discord`).
   Mai nel codice, nei log, nei test o nei commit.
-- **Il push su `main` pubblica una release** e quindi un aggiornamento per gli utenti installati (tranne se cambia
+- **Su `main` si arriva solo da una pull request** (regola di GitHub, senza eccezioni nemmeno per il proprietario): servono
+  *Test e build* (`ci.yml`) e *Test del sito* (`web.yml`), non l'approvazione di un'altra persona. Se rinomini un job,
+  cambia anche la regola, altrimenti nessuna pull request si può più unire.
+- **Unire su `main` pubblica una release** e quindi un aggiornamento per gli utenti installati (tranne se cambia
   solo `web/` o la documentazione: vedi `paths-ignore` in `ci.yml`), e carica il sito se cambia `web/`. Non fare push
   né commit senza che l'utente lo chieda.
 
@@ -299,11 +300,11 @@ variabile esista (anche `=0` la attiva):
 
 ### Aggiornamento automatico
 
-`UpdateSource` legge `/releases/latest` del repo (pubblico, ma l'app chiede ancora il token) con un token fine-grained (solo *Contents: Read-only*, solo
-questo repo), scarica l'asset e `UpdateInstaller` controlla bundle id, versione più nuova, `codesign --verify` e che il team
+`UpdateSource` legge `/releases/latest` del repo senza accesso (è pubblico: **se torna privato gli aggiornamenti si
+fermano**; GitHub concede 60 richieste l'ora per indirizzo), scarica l'asset e `UpdateInstaller` controlla bundle id, versione più nuova, `codesign --verify` e che il team
 della firma sia quello dell'app installata (non per le copie ad hoc), prima di sostituire l'app. **Cambiare team di firma
-blocca gli aggiornamenti**: gli utenti dovrebbero reinstallare dal DMG. Il token non deve mai uscire da `api.github.com` (si toglie al redirect). L'app non è
-notarizzata.
+blocca gli aggiornamenti**: gli utenti dovrebbero reinstallare dal DMG. Se le ricerche
+automatiche falliscono da 7 giorni l'app lo dice (`UpdateWatch`). L'app non è notarizzata.
 
 ### Firma
 
@@ -339,6 +340,9 @@ Tabella DynamoDB definita nel repository `deck-builder-infra` (CDK). Partizioni 
   ultimo. Accedendo come un altro utente su un'installazione con mazzi (`SyncOwner.decision`) l'app chiede conferma:
   senza, i mazzi di una persona finirebbero nello spazio di un'altra. Confermando, `adoptOwner` azzera anche le
   eliminazioni in sospeso.
+- **Rifiuti**: un elemento che la tabella non accetta (`ValidationException`, 413: di solito oltre 400 KB) non ferma gli
+  altri; alla fine la sincronizzazione fallisce con `SyncRejected` e i nomi dei mazzi. Di un mazzo rifiutato si saltano
+  anche i segnaposto e le versioni: un cambio di condivisione a metà lo eliminerebbe altrove. Uguale nel sito.
 - **Versioni**: elementi a parte; vince la modifica più recente, la partizione segue il mazzo, `version-deletions.json` tiene le eliminazioni in sospeso. Eliminare un mazzo non elimina le versioni.
 - **Campi sconosciuti**: `Deck.unknownFields` conserva i campi di primo livello scritti da una versione più recente
   (`JSONValue`) e li riscrive, così un'app non aggiornata non li perde. Non vale per i campi dentro `DeckEntry`.
@@ -382,7 +386,7 @@ Vale per **ogni agente** (e persona) che lavora sul repository.
   passano e README/AGENTS aggiornati, aggiungi le voci sotto *Non rilasciato* (Aggiunto / Cambiato / Corretto /
   Tolto, dicendo se Mac, iPhone o entrambi) e togli l'iniziativa da `INITIATIVE.md`, lasciando una riga in
   *Concluse*. Anche una correzione fuori dalle iniziative va nel changelog, se l'utente la vede.
-- La versione è `0.1.N` (`N` = numero della corsa CI, release `build-N`): quando l'utente chiede il push su `main`,
+- La versione è `0.1.N` (`N` = numero della corsa CI, release `build-N`): quando l'utente chiede di pubblicare,
   rinomina *Non rilasciato* in `## 0.1.N — AAAA-MM-GG` se conosci `N` (di solito l'ultima `build-N` + 1, da
   verificare con `gh release list` o `git tag`), altrimenti lascialo e dillo all'utente.
 - Aggiorna i due file nello stesso commit del codice a cui si riferiscono.
@@ -394,4 +398,5 @@ Vale per **ogni agente** (e persona) che lavora sul repository.
 3. `swift build` e `swift test` devono passare prima di dire che è finito.
 4. Aggiorna `CHANGELOG.md` e `INITIATIVE.md`, `README.md` se cambia ciò che l'utente vede, e questo file se cambiano
    struttura o regole.
-5. Commit piccoli e in italiano, con il motivo nel messaggio. Non pushare senza richiesta.
+5. Commit piccoli e in italiano, con il motivo nel messaggio. Si lavora su un ramo e si pubblica con una pull request: push,
+   pull request e unione solo su richiesta.

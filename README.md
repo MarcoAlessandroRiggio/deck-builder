@@ -10,7 +10,7 @@ agente che aiuta nella configurazione, sono in [AGENTS.md](AGENTS.md) ▸ *Ambie
 1. Installa **Xcode** dall'App Store e collega i suoi strumenti: `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`.
 2. Clona il repository ed esegui `swift test`.
 3. **App Mac**: installa il DMG dalle *Releases* (o `./build-app.sh`). In Impostazioni premi *Accedi con Discord*
-   (il proprietario deve aver abilitato il tuo account) e inserisci il token GitHub per gli aggiornamenti (te lo passa lui).
+   (il proprietario deve aver abilitato il tuo account).
 4. **App iPhone** (facoltativa): accedi in Xcode con il tuo Apple ID, copia `iPhone/Config/Local.xcconfig.example` in
    `Local.xcconfig` con il tuo team e un prefisso del bundle id **solo tuo**, collega il telefono, attiva la
    *Modalità sviluppatore* e lancia `FORCE=1 ./iPhone/scripts/reinstall.sh`. Dettagli sotto, in *App per iPhone*.
@@ -31,7 +31,7 @@ Per sviluppare, apri `Package.swift` in Xcode. Test:
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun swift test
 ```
 
-A ogni push su `main` e a ogni pull request, GitHub Actions esegue i test e crea l’app (`.github/workflows/ci.yml`).
+Su `main` si arriva solo con una pull request che passa i test. A ogni pull request e a ogni unione, GitHub Actions esegue i test e crea l’app (`.github/workflows/ci.yml`).
 
 ## Installare dalla CI
 
@@ -45,14 +45,9 @@ In locale il DMG si crea con `./build-app.sh` seguito da `./make-dmg.sh`.
 
 ## Aggiornamenti automatici
 
-Ogni push su `main` che passa i test pubblica una release `build-N`. L’app installata la cerca all’avvio e quando ci torni (al massimo una volta l’ora), chiede conferma, si sostituisce e si riavvia. Si può cercare a mano con *Deck Builder ▸ Cerca aggiornamenti…*. Le compilazioni locali (build 0) non cercano da sole.
+Ogni pull request unita su `main` pubblica, se passano i test, una release `build-N`. L’app installata la cerca all’avvio e quando ci torni (al massimo una volta l’ora), chiede conferma, si sostituisce e si riavvia. Si può cercare a mano con *Deck Builder ▸ Cerca aggiornamenti…*. Le compilazioni locali (build 0) non cercano da sole.
 
-Il repository è pubblico, ma per cercare gli aggiornamenti l’app chiede ancora un token GitHub, da inserire una volta in *Impostazioni ▸ Aggiornamenti*:
-
-1. Lo crea il proprietario del repository: GitHub ▸ *Settings ▸ Developer settings ▸ Fine-grained tokens*.
-2. *Only select repositories*: `deck-builder`. Permessi: solo *Contents: Read-only*.
-3. Va passato all’amico con un gestore di password. Alla scadenza se ne crea uno nuovo.
-4. Chi lo riceve può salvarlo nelle Password di Apple e sceglierlo da lì nel campo (tasto destro ▸ Password), senza incollarlo ogni volta. Serve solo sul Mac: l'app per iPhone non si aggiorna da GitHub.
+Non serve nessun token: il repository è pubblico. Se le ricerche automatiche non riescono da una settimana, l’app avvisa.
 
 Un aggiornamento si installa solo se è firmato dallo stesso team dell’app in uso. L’app è firmata con un certificato Apple gratuito, ma non notarizzata: dopo gli aggiornamenti macOS non richiede di nuovo il Portachiavi (succede un’ultima volta passando dalle versioni firmate “ad hoc”).
 
@@ -127,6 +122,7 @@ I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-in
 - L’allineamento avviene all’avvio, tornando all’app, pochi secondi dopo una modifica e con ⌘R.
 - Se lo stesso mazzo cambia in due posti, **vince la modifica più recente** e l’altra va persa.
 - Un mazzo eliminato altrove finisce nel Cestino.
+- Se la tabella non accetta un mazzo (per esempio con note lunghissime) l’app dice quale; gli altri si sincronizzano lo stesso.
 - Prima di sostituire o eliminare un mazzo l’app ne mette da parte una copia (le ultime 10 per mazzo): si ritrovano sul Mac in File ▸ “Recupera mazzo…” e su iPhone nelle Impostazioni, e si recuperano come nuovo mazzo personale.
 - Se macOS chiede di leggere il Portachiavi, scegli *Consenti sempre*: vale anche per le versioni successive.
 

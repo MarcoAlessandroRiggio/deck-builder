@@ -13,6 +13,29 @@ Le cose che vogliamo fare, con i passi, i follow-up e le domande aperte. Lo tien
 
 ---
 
+## Pronto per l'uso quotidiano del gruppo
+
+**Stato:** In corso (dal 29/12/2026). **Perché:** dall'assessment del 29/12/2026: il progetto regge per il gruppo privato,
+restano alcuni punti che possono fermare aggiornamenti o sincronizzazione senza che nessuno se ne accorga.
+
+- [x] 1. Aggiornamenti Mac senza token GitHub (il repository è pubblico), con un avviso se la ricerca fallisce da giorni.
+- [x] 2. Un mazzo rifiutato dalla tabella non ferma più la sincronizzazione degli altri (app e sito).
+- [x] 3. Azioni di `ci.yml` fissate a un commit, come in `web.yml`.
+- [x] 4. Impostazioni di GitHub: `main` solo da pull request con i test obbligatori, ricerca dei segreti.
+- [ ] 5. Campi sconosciuti conservati anche dentro `DeckEntry` (app e sito).
+- [ ] 6. Log locali esportabili dalle app e un allarme sugli errori delle Lambda.
+- [ ] 7. Accesso e cambio utente di Mac e iPhone in `DeckCore`, con i test.
+- [ ] 8. Rifiniture: icona dell'app Mac, esportazione di tutti i mazzi, procedura di ripristino, `aws-cdk-lib` aggiornato.
+- [ ] Prova a mano: un aggiornamento vero del Mac senza token, da una release alla successiva.
+
+Decisioni (29/12/2026): si isolano solo i rifiuti che riguardano un elemento (`ValidationException`, 413); rete, accesso e
+troppe richieste fermano ancora tutto. Se il mazzo è rifiutato si saltano anche i suoi segnaposto e le sue versioni.
+
+Il proprietario ha scelto le pull request (29/12/2026), non un'approvazione prima della release. Nessuna approvazione
+richiesta: chi apre una pull request non può approvare la propria.
+
+---
+
 ## Ricerca carte con i prezzi (iPhone)
 
 **Stato:** In corso (fatte Trolls of the Realm, Cardmarket e CardTrader, provata sul telefono). **Perché:** cercare una carta e vedere a video quanto costa su Cardmarket,
@@ -284,7 +307,6 @@ Dall'assessment di robustezza (dicembre 2026), voci non fatte (le altre sono nel
   scadono dopo molti mesi.
 - `DeckLibrary.sync`: se `put` rifiuta una versione (in tabella ce n'è una più recente) non resta traccia; il mazzo
   torna al giro dopo, senza perdite.
-- CI: le azioni di `ci.yml` non sono fissate a uno SHA (quelle di `web.yml` sì).
 - Il menu «Sposta in» della galleria (Mac) non esclude l'Avatar come gli altri due: da uniformare a
   `Zone.moveTargets`. Lo stato dei caricamenti PSO (`outdated` in `PSOViews`) è deciso nella view.
 
