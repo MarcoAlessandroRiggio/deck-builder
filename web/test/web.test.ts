@@ -13,6 +13,7 @@ import { extended, nothing, only, pruned, toggled } from "../src/selection.js";
 import {
   avatarGroups, canFile, chartTypes, defaultColumns, flip, folderID, folderMates, folderNames, isClosed, percent, preferences, resized,
   reveal, tablePercent, ticks,
+  pileLayers,
 } from "../src/view-logic.js";
 import { answer, material } from "../src/analysis.js";
 import { merlinIndex } from "../src/merlin.js";
@@ -367,4 +368,8 @@ test("il worker riceve solo le carte del mazzo e Merlin, e risponde come il calc
   const requirement = { threshold: [1, 0, 0, 0], cost: 2 };
   // I siti chiesti sono più di quelli dell'Atlas.
   assert.deepEqual(answer(sent, { kind: "odds", requirement, sites: 9, mulligan: 0 }), { sites: 2, byMulligan: [1, 1, 1, 1], chart: [0, 1] });
+});
+
+test("in una pila si vede una carta per copia, fino a quattro", () => {
+  assert.deepEqual([0, 1, 2, 4, 9].map(pileLayers), [1, 1, 2, 4, 4]);
 });

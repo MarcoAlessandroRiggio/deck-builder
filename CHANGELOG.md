@@ -24,6 +24,7 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 - Web app: nell'aggiunta di carte *Mostra altre* sta sempre in fondo allo schermo, e premendolo la pagina non si sposta.
 
 ### Corretto
+- Web app: nella galleria le copie della stessa carta sono una pila, con il numero sulla carta davanti, come sul Mac.
 - Web app: i simboli delle soglie hanno il colore del loro elemento, come nelle app.
 
 ## 0.1.78 — 2026-12-28

@@ -149,3 +149,6 @@ export function addingName(typed: string, names: readonly string[]): readonly st
   const name = typed.trim();
   return !name || names.includes(name) ? names : [...names, name];
 }
+
+/** Quante carte si vedono in una pila della galleria: oltre quattro basta il numero. */
+export const pileLayers = (count: number) => Math.min(Math.max(count, 1), 4);

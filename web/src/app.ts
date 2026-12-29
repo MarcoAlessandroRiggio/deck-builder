@@ -4,7 +4,7 @@ import { AddPane } from "./add-pane.js";
 import { AnalyticsPane } from "./analytics-pane.js";
 import { ComparePane } from "./compare-pane.js";
 import type { Comparison } from "./comparison.js";
-import { details, picture, symbols } from "./card-parts.js";
+import { details, pile, symbols } from "./card-parts.js";
 import type { Catalog } from "./catalog.js";
 import type { Cloud } from "./cloud.js";
 import {
@@ -183,6 +183,14 @@ export function start(root: HTMLElement, { library, cloud, catalog, pso, linking
     }, ...children);
     return draggable(node, item.name, () =>
       ({ kind: "cards", ids: [...new Set(group().map(({ entry }) => entryID(entry)))], ...(tag === undefined ? {} : { tag }) }));
+  }
+
+  function tile(item: Item, tag: string | undefined) {
+    const { card, name, entry: { count: copies } } = item;
+    const node = cardButton(item, "tile", tag, pile(card, name, copies), h("span", { class: "tile-name soft" }, name));
+    node.title = name;
+    node.setAttribute("aria-label", `${name}, ${copies === 1 ? "1 copia" : `${copies} copie`}`);
+    return node;
   }
 
   /** Frecce per passare da una carta all'altra (con Maiusc si allarga la scelta), Ctrl+A per tutte, Canc per togliere. */
@@ -690,8 +698,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, pso, linking
           click: (event: Event) => tagTitleMenu(tag, below(event)),
         }, "⋯"), h("span", { class: "soft" }, String(count(group)))),
       h("div", { class: "cards" }, ...group.items.map((item) => prefs.gallery
-        ? cardButton(item, "tile", tag, picture(item.card, item.name, true),
-          h("span", {}, h("strong", {}, `${item.entry.count}×`), ` ${item.name}`))
+        ? tile(item, tag)
         : cardButton(item, "row", tag, h("strong", {}, String(item.entry.count)), h("span", { class: "name" }, item.name),
           ...labels(current, item), item.card && symbols(item.card),
           h("span", { class: "cost soft" }, String(item.card?.engine.cost ?? ""))))),
