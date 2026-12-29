@@ -14,7 +14,11 @@ public final class DeckLibrary {
     /// Mazzi il cui file non si legge: la sincronizzazione non deve sovrascriverli.
     public private(set) var unreadable: Set<UUID> = []
     @ObservationIgnored public private(set) var deletions: [UUID: Date] = [:]
-    public var errorMessage: String?
+    public var errorMessage: String? {
+        didSet { if let errorMessage { log.record("Mazzi", errorMessage) } }
+    }
+    /// Il registro di questa installazione, usato anche dal resto dell'app.
+    @ObservationIgnored public let log: EventLog
     /// Chiamato dopo ogni modifica salvata (per programmare la sincronizzazione).
     @ObservationIgnored public var didChange: (@MainActor () -> Void)?
 
@@ -26,6 +30,7 @@ public final class DeckLibrary {
 
     public init(folder: URL) {
         self.folder = folder
+        log = EventLog(folder: folder)
         storage = DeckStorage(folder: folder.appending(path: "decks"))
         let loaded = storage.load()
         decks = loaded.decks

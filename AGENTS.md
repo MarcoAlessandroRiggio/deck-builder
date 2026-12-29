@@ -113,7 +113,9 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `DeckStorage.swift`, `DeckLibrary.swift` | un file JSON per mazzo, con copie di riserva (`DeckBackup`, in `decks-backups`) prima di sostituzioni ed eliminazioni; `DeckLibrary` (`@MainActor @Observable`) raccoglie i mazzi, le modifiche con annulla, le eliminazioni e la sincronizzazione (usata da Mac e iPhone; nei test la tabella si finge con `DeckTable.transport`) |
 | `DeckSync.swift`, `AWS.swift` | piano di sincronizzazione con DynamoDB; firma SigV4, STS e DynamoDB senza SDK |
 | `DiscordLogin.swift` | accesso con Discord (PKCE), scambio con la Lambda per credenziali temporanee e `CloudAccount`, che le rinnova |
+| `CloudSession.swift` | accesso, cambio di utente, scollegamento e quando sincronizzare, per Mac e iPhone (`model.cloud`). Le app danno solo il Portachiavi (`DiscordSessionStore`) e le schermate |
 | `Update.swift` | `UpdateSource` (release GitHub e download, senza accesso), `SecureRedirect`, `UpdateWatch` (quando avvisare che le ricerche falliscono da giorni), `UpdateInstaller` |
+| `EventLog.swift` | registro locale (`registro.txt` nella cartella dati, `DeckLibrary.log`): avvii, errori e quando si risolvono; lo stesso errore non si ripete a ogni tentativo, il file resta sotto 200 KB e `clean` nasconde ciò che somiglia a un token |
 | `ImageIndex.swift` | indice delle immagini della cartella locale (Drive) |
 | `RemoteImages.swift` | indirizzi delle immagini nel repo `sorcery-tcg-cards-db` (tabella set → cartella/prefisso) e `RemoteImageStore`, scaricamento su richiesta con cache su disco |
 | `ThresholdOdds.swift` | `ThresholdRequirement`, `SiteKind` (siti contati dal testo: Valley of Delight, Mirror Realm; tabella `textSites` per slug), `AtlasProfile` e `ThresholdOdds`: probabilità esatta (senza simulazione) di avere soglia e mana con `k` siti in gioco, mano iniziale di 3 siti e mulligan di 0–3 siti; `probabilities` calcola più numeri di siti in una volta |
@@ -132,7 +134,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 annullamento, sincronizzazione).
 `DeckBuilderApp` (ingresso e menu), `ContentView` (barra laterale), `DeckEditorView`, `AnalyticsView`, `InspectorPane` (anteprima), `CardViews`, `ElementIcon`, `MerlinIcon` (segno dell'indice di Merlino), `CourtIcon` (segno dell'indice delle corti), `FlowLayout` (componenti), `DeckListPane` (elenco a tre colonne), `DeckGalleryView`
 (immagini), `AddCardsPane` (ricerca e, a destra, `DeckSidePane`: l'aggiunta di carte avviene dentro la finestra del mazzo, non in un foglio), `Sheets` (import, pubblicazione, mano di prova, impostazioni), `CloudSync`
-(sincronizzazione e Portachiavi), `VersionsView` (versioni del mazzo), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone), `FolderDrop` (rilascio sulle cartelle),
+(Portachiavi e schermate della sincronizzazione), `VersionsView` (versioni del mazzo), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone), `FolderDrop` (rilascio sulle cartelle),
 `ThresholdOddsView` (probabilità di soglia, dentro Analytics), `CompareView` (sezione Confronto), `PSOViews` (account, caricamento e import PSO).
 
 ## App per iPhone (`iPhone/`)
@@ -145,7 +147,7 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
 - `CounterView`: contatore di vita per due giocatori e di mana per «Io» soltanto, «Io» in basso e «Te» in alto (schermo intero dalla lista
   dei mazzi), usabile da una persona sola, senza pulsante dei turni, con lo storico unico in un foglio (una `.task` chiude le variazioni ferme); l'opzione `keepScreenOn` (pulsante nella
   barra e Impostazioni) tiene lo schermo acceso solo lì, `counterFlipOpponent` (attiva di serie) capovolge la metà in alto.
-- Stato in `PhoneModel` (catalogo, immagini, sincronizzazione, Portachiavi); i mazzi sono in `DeckLibrary`
+- Stato in `PhoneModel` (catalogo, immagini, Portachiavi); l'accesso e la sincronizzazione sono in `CloudSession`; i mazzi sono in `DeckLibrary`
   (`DeckCore`, testata). Come sul Mac: la logica va in `DeckCore`, le view restano sottili.
 - Firma e bundle id **non** sono nel repository: `Config/Shared.xcconfig` include `Local.xcconfig` (ignorato da git).
 - Build senza firma, per controllare che compili:
@@ -340,6 +342,9 @@ Tabella DynamoDB definita nel repository `deck-builder-infra` (CDK). Partizioni 
   ultimo. Accedendo come un altro utente su un'installazione con mazzi (`SyncOwner.decision`) l'app chiede conferma:
   senza, i mazzi di una persona finirebbero nello spazio di un'altra. Confermando, `adoptOwner` azzera anche le
   eliminazioni in sospeso.
+- **Cambio di utente** (`CloudSession`): la sessione nuova va nel Portachiavi solo quando l'accesso è completo (e
+  confermato); di chi sono i mazzi si decide dopo la fine di una sincronizzazione già in corso; un rinnovo in ritardo del
+  vecchio accesso non si salva; se la sessione è di un altro utente non si sincronizza e si chiede di accedere.
 - **Rifiuti**: un elemento che la tabella non accetta (`ValidationException`, 413: di solito oltre 400 KB) non ferma gli
   altri; alla fine la sincronizzazione fallisce con `SyncRejected` e i nomi dei mazzi. Di un mazzo rifiutato si saltano
   anche i segnaposto e le versioni: un cambio di condivisione a metà lo eliminerebbe altrove. Uguale nel sito.
@@ -350,11 +355,20 @@ Tabella DynamoDB definita nel repository `deck-builder-infra` (CDK). Partizioni 
   della voce: chi la cambia la copia (`{ ...entry }`). Non vale per i campi dentro `PSOLink`, né per una zona nuova.
 - **Portachiavi**: la sessione si aggiorna con `SecItemUpdate` (aggiunge solo se manca), mai «cancella e aggiungi».
 
+### Registro ed errori
+
+Ogni guasto che si ripete da solo (sincronizzazione, catalogo, aggiornamenti) passa da `library.log.failed(area, error)` e, quando
+torna a posto, da `succeeded(area)`; gli errori di `DeckLibrary.errorMessage` ci finiscono da soli. Il registro resta sul
+dispositivo e lo esporta la persona dalle Impostazioni: non inviarlo mai da soli e non scriverci token, note o liste. Gli
+errori delle Lambda avvisano via email (allarmi `Url5xxCount` in `deck-builder-infra`).
+
 ## Trappole note
 
 - **Non usare `Section(isExpanded:)`** nelle `List`: SwiftUI passa all'outline e va in crash
   (`OutlineListCoordinator.diffRows`, indice fuori range) quando un gruppo cambia contenuto. La barra laterale
   collassa a mano (`CollapsedGroups`).
+- **Niente `ShareLink` dentro un foglio** su iPhone: prova ad aprirsi dalla schermata sotto e iOS lo rifiuta in silenzio. Usa
+  `ShareSheet` (`SettingsView.swift`) in uno `.sheet`.
 - Una `List` che cambia mazzo mentre una selezione è attiva: pota la selezione sugli id spariti.
 - Il drag and drop **non si può provare con strumenti automatici**: i trascinamenti sintetici non avviano una vera
   sessione di drag (solo i divisori si trascinano). Dillo all'utente e chiedi la verifica a mano.

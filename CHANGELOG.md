@@ -12,6 +12,24 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 ## Non rilasciato
 
 ### Aggiunto
+- Mac e iPhone: un registro degli errori (sincronizzazione, salvataggi, accesso, aggiornamenti) che resta sul dispositivo e si
+  esporta dalle Impostazioni con *Esporta registro…*, per farsi aiutare quando qualcosa non va.
+
+### Corretto
+- Mac e iPhone: cambiando utente mentre una sincronizzazione è ancora in corso, i mazzi del primo non possono più finire nello
+  spazio del secondo.
+- Mac e iPhone: chiudendo l'app con l'avviso «Cambiare utente?» aperto resta l'accesso di prima; dopo aver premuto *Scollega* la
+  sessione non può più ricomparire.
+
+## 0.1.82 — 2026-12-29
+
+### Corretto
+- Mac, iPhone e web app: modificando un mazzo non si perdono più i dati che una versione più recente dell'app ha aggiunto alle
+  singole carte.
+
+## 0.1.81 — 2026-12-29
+
+### Aggiunto
 - Web app: funziona anche senza connessione, dopo la prima visita. I mazzi si vedono e si modificano, e si sincronizzano quando
   torna la rete; delle immagini ci sono quelle già viste.
 - Web app: un avviso quando esce una versione nuova, che si applica con *Aggiorna*.
@@ -26,8 +44,6 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 - Web app: nell'aggiunta di carte *Mostra altre* sta sempre in fondo allo schermo, e premendolo la pagina non si sposta.
 
 ### Corretto
-- Mac, iPhone e web app: modificando un mazzo non si perdono più i dati che una versione più recente dell'app ha aggiunto alle
-  singole carte.
 - Mac, iPhone e web app: un mazzo che la tabella non accetta (per esempio con note lunghissime) non ferma più la
   sincronizzazione degli altri, e l'app dice qual è.
 - Web app: nella galleria le copie della stessa carta sono una pila, con il numero sulla carta davanti, come sul Mac.

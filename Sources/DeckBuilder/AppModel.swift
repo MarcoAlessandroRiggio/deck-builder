@@ -80,28 +80,8 @@ final class AppModel {
     /// L'elenco degli account PSO è stato letto dal server (può essere vuoto).
     var psoLoaded = false
 
-    // MARK: Stato della sincronizzazione (vedi CloudSync.swift)
-
-    /// Utente IAM collegato; nil se la sincronizzazione non è configurata.
-    var cloudUser: String? {
-        didSet { if allowsCloud { UserDefaults.standard.set(cloudUser, forKey: "cloudUser") } }
-    }
-    var cloudError: String?
-    var lastSync: Date?
-    var isCloudSyncing = false
-    /// Falso nelle istanze di prova (DECKBUILDER_DATA).
-    let allowsCloud = ProcessInfo.processInfo.environment["DECKBUILDER_DATA"] == nil
-    @ObservationIgnored var cloudAccount: CloudAccount?
-    /// Un accesso che aspetta la conferma: i mazzi di questo Mac sono di un altro utente.
-    var accountSwitch: AccountSwitch?
-    @ObservationIgnored var pendingSignIn: (account: CloudAccount, user: String, previous: DiscordSession?)?
-    /// L'accesso è con Discord (altrimenti chi non l'ha fatto non sincronizza).
-    var usesDiscord = false {
-        didSet { if allowsCloud { UserDefaults.standard.set(usesDiscord, forKey: "cloudDiscord") } }
-    }
-    /// La sessione Discord è scaduta o revocata: serve rifare l'accesso.
-    var needsLogin = false
-    @ObservationIgnored var pendingSync: Task<Void, Never>?
+    /// Accesso, cambio di utente e sincronizzazione (in `DeckCore`, come su iPhone).
+    let cloud: CloudSession
     private let dataFolder: URL
     /// Immagini scaricate al primo bisogno, quando non ci sono nella cartella locale.
     let remoteImages: RemoteImageStore
@@ -112,18 +92,18 @@ final class AppModel {
         dataFolder = ProcessInfo.processInfo.environment["DECKBUILDER_DATA"].map { URL(filePath: $0) }
             ?? URL.applicationSupportDirectory.appending(path: "DeckBuilder")
         library = DeckLibrary(folder: dataFolder)
+        library.log.started()
+        // Le istanze di prova non toccano mai la tabella vera.
+        cloud = CloudSession(
+            library: library, store: KeychainStore(),
+            isEnabled: ProcessInfo.processInfo.environment["DECKBUILDER_DATA"] == nil)
         remoteImages = RemoteImageStore(folder: dataFolder.appending(path: "image-cache"))
         accounts = UserDefaults.standard.stringArray(forKey: "accounts") ?? []
 
         selection = library.decks.first.map { .deck($0.id) }
         analyticsDeckID = library.decks.first?.id
         comparison.deckID = analyticsDeckID
-        if allowsCloud {
-            cloudUser = UserDefaults.standard.string(forKey: "cloudUser")
-            usesDiscord = UserDefaults.standard.bool(forKey: "cloudDiscord")
-        }
-
-        library.didChange = { [weak self] in self?.scheduleSync() }
+        cloud.didSync = { [weak self] in self?.fixSelection() }
 
         // La cartella scelta nelle Impostazioni, altrimenti quella predefinita nei dati dell'app.
         if let path = UserDefaults.standard.string(forKey: "imageFolder") {
@@ -156,9 +136,11 @@ final class AppModel {
             try FileManager.default.createDirectory(at: dataFolder, withIntermediateDirectories: true)
             try data.write(to: cardsCache, options: .atomic)
             catalog = fresh
+            library.log.succeeded("Carte")
             syncMessage = "\(fresh.cards.count) carte aggiornate."
         } catch {
             syncMessage = "Aggiornamento non riuscito: \(error.localizedDescription)"
+            library.log.failed("Carte", error)
             if catalog.cards.isEmpty { errorMessage = syncMessage }
         }
     }

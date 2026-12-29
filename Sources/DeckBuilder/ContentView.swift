@@ -43,12 +43,12 @@ struct ContentView: View {
         .onChange(of: undoManager, initial: true) { model.windowUndo = undoManager }
         // All'avvio e tornando all'app si prendono le modifiche fatte altrove.
         .task {
-            await model.syncDecks()
+            await model.cloud.sync()
             // Gli account PSO si leggono subito: la finestra di caricamento li trova già pronti.
             try? await model.loadPSOAccounts()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            Task { await model.syncDecks() }
+            Task { await model.cloud.sync() }
         }
         .alert("Attenzione", isPresented: Binding(
             get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
@@ -92,7 +92,7 @@ struct SidebarView: View {
                     Button("Rendi personale (sparisce agli altri)") {
                         model.update(deck.id, undo: undoManager) { $0.shared = nil }
                     }
-                } else if model.cloudUser != nil {
+                } else if model.cloud.user != nil {
                     Button("Condividi") { model.update(deck.id, undo: undoManager) { $0.shared = true } }
                 }
                 Divider()

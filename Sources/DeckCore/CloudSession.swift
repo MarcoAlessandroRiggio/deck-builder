@@ -1,0 +1,243 @@
+import Foundation
+import Observation
+
+/// Dove sta la sessione Discord: nelle app è il Portachiavi, nei test è finto.
+public protocol DiscordSessionStore: Sendable {
+    func load() -> DiscordSession?
+    func save(_ session: DiscordSession) throws
+    func delete()
+}
+
+/// Scrive la sessione di un accesso solo finché quell'accesso è in uso. Un rinnovo che finisce dopo che la persona ha
+/// cambiato utente (o si è scollegata) altrimenti rimetterebbe al suo posto la sessione di prima.
+private final class SessionWriter: @unchecked Sendable {
+    private let lock = NSLock()
+    private let store: any DiscordSessionStore
+    private var latest: DiscordSession
+    private var active: Bool
+
+    init(store: any DiscordSessionStore, session: DiscordSession, active: Bool) {
+        self.store = store
+        latest = session
+        self.active = active
+    }
+
+    func save(_ session: DiscordSession) throws {
+        try lock.withLock {
+            latest = session
+            if active { try store.save(session) }
+        }
+    }
+
+    func activate() throws {
+        try lock.withLock {
+            try store.save(latest)
+            active = true
+        }
+    }
+
+    func stop() { lock.withLock { active = false } }
+}
+
+/// L'accesso con Discord e la sincronizzazione di un'installazione: chi è collegato, il cambio di utente, quando
+/// allineare i mazzi e com'è andata. Lo usano sia l'app Mac sia quella per iPhone.
+@MainActor @Observable
+public final class CloudSession {
+    /// L'utente collegato; nil se la sincronizzazione non è configurata.
+    public private(set) var user: String? { didSet { if isEnabled { defaults.set(user, forKey: "cloudUser") } } }
+    /// L'accesso è stato fatto con Discord (chi non l'ha fatto non sincronizza).
+    public private(set) var usesDiscord = false { didSet { if isEnabled { defaults.set(usesDiscord, forKey: "cloudDiscord") } } }
+    /// La sessione Discord è scaduta o revocata: serve rifare l'accesso.
+    public private(set) var needsLogin = false
+    public private(set) var error: String?
+    public private(set) var lastSync: Date?
+    public private(set) var isSyncing = false
+    /// Un accesso che aspetta la conferma: i mazzi di questa installazione sono di un altro utente.
+    public private(set) var accountSwitch: AccountSwitch?
+    /// Falso nelle istanze di prova: non toccano mai la tabella vera, il Portachiavi né le preferenze.
+    public let isEnabled: Bool
+    /// Chiamato quando la sincronizzazione può aver cambiato i mazzi, anche se alla fine è fallita.
+    @ObservationIgnored public var didSync: (@MainActor () -> Void)?
+
+    private typealias Access = (account: CloudAccount, writer: SessionWriter)
+    @ObservationIgnored private var access: Access?
+    @ObservationIgnored private var pendingSignIn: (access: Access, user: String)?
+    @ObservationIgnored private var scheduled: Task<Void, Never>?
+    @ObservationIgnored private var running: Task<Void, Never>?
+    @ObservationIgnored private let library: DeckLibrary
+    @ObservationIgnored private let store: any DiscordSessionStore
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let client: DiscordClient
+    @ObservationIgnored private let table: @Sendable (AWSCredentials) -> DeckTable
+    @ObservationIgnored private let delay: Duration
+
+    /// `client`, `table` e `delay` si sostituiscono nei test.
+    public init(
+        library: DeckLibrary, store: any DiscordSessionStore, isEnabled: Bool, defaults: UserDefaults = .standard,
+        client: DiscordClient = DiscordClient(),
+        table: @escaping @Sendable (AWSCredentials) -> DeckTable = { DeckTable(credentials: $0) },
+        delay: Duration = .seconds(3)
+    ) {
+        self.library = library
+        self.store = store
+        self.isEnabled = isEnabled
+        self.defaults = defaults
+        self.client = client
+        self.table = table
+        self.delay = delay
+        if isEnabled {
+            user = defaults.string(forKey: "cloudUser")
+            usesDiscord = defaults.bool(forKey: "cloudDiscord")
+        }
+        library.didChange = { [weak self] in self?.scheduleSync() }
+    }
+
+    // MARK: Accesso
+
+    /// Completa l'accesso con Discord, controlla di poter leggere i propri mazzi e fa il primo allineamento. Se i mazzi
+    /// di questa installazione sono di un altro utente si ferma e chiede conferma (`accountSwitch`). Finché l'accesso
+    /// nuovo non è completo, quello di prima resta com'è.
+    public func signIn(_ authorization: DiscordAuthorization, callback: URL) async throws {
+        guard isEnabled else { throw DiscordError.notConfigured }
+        let new = makeAccess(try await client.signIn(authorization, callback: callback), active: false)
+        let lease = try await new.account.lease()
+        _ = try await table(lease.credentials).items(in: RemoteDeck.partition(user: lease.user))
+        await finishRunningSync()
+        if case .confirm(let previous) = SyncOwner.decision(
+            saved: library.syncOwner, signingIn: lease.user, hasDecks: !library.decks.isEmpty)
+        {
+            pendingSignIn = (new, lease.user)
+            accountSwitch = AccountSwitch(previous: previous, new: lease.user)
+            return
+        }
+        try use(new, user: lease.user)
+        await sync()
+    }
+
+    /// La persona ha confermato: i mazzi di questa installazione passano al nuovo utente.
+    public func confirmAccountSwitch() async {
+        guard let pending = pendingSignIn else { return }
+        pendingSignIn = nil
+        accountSwitch = nil
+        await finishRunningSync()
+        do {
+            try use(pending.access, user: pending.user)
+        } catch {
+            self.error = error.localizedDescription
+            library.log.failed("Accesso", error)
+            return
+        }
+        library.adoptOwner(pending.user)
+        await sync()
+    }
+
+    /// La persona ha annullato: resta l'accesso di prima, se c'era.
+    public func cancelAccountSwitch() {
+        pendingSignIn = nil
+        accountSwitch = nil
+    }
+
+    /// Toglie l'accesso da questo dispositivo. Non revoca il token: la revoca scollegherebbe anche gli altri.
+    public func disconnect() {
+        scheduled?.cancel()
+        access?.writer.stop()
+        access = nil
+        if isEnabled { store.delete() }
+        user = nil
+        usesDiscord = false
+        needsLogin = false
+        error = nil
+        lastSync = nil
+    }
+
+    /// Il token Discord, per i servizi che controllano chi chiede (PSO, CardTrader). Con `renew` ne chiede uno nuovo.
+    public func accessToken(renew: Bool) async throws -> String {
+        try await currentAccount().accessToken(renew: renew)
+    }
+
+    /// Una sincronizzazione cominciata con l'utente di prima può ancora portare qui i suoi mazzi e segnarli come suoi:
+    /// di chi sono si decide solo quando è finita.
+    private func finishRunningSync() async {
+        while let running { await running.value }
+    }
+
+    private func use(_ new: Access, user: String) throws {
+        access?.writer.stop()
+        do {
+            try new.writer.activate()
+        } catch {
+            try? access?.writer.activate()
+            throw error
+        }
+        access = new
+        self.user = user
+        usesDiscord = true
+        needsLogin = false
+        error = nil
+    }
+
+    private func makeAccess(_ session: DiscordSession, active: Bool) -> Access {
+        let writer = SessionWriter(store: store, session: session, active: active)
+        return (CloudAccount(session: session, client: client) { try writer.save($0) }, writer)
+    }
+
+    private func currentAccount() throws -> CloudAccount {
+        if let access { return access.account }
+        guard isEnabled, let session = store.load() else { throw DiscordError.loginAgain }
+        let restored = makeAccess(session, active: true)
+        access = restored
+        return restored.account
+    }
+
+    // MARK: Sincronizzazione
+
+    /// Dopo una modifica aspetta qualche secondo, per non scrivere a ogni clic.
+    public func scheduleSync() {
+        guard isEnabled, user != nil else { return }
+        scheduled?.cancel()
+        scheduled = Task {
+            try? await Task.sleep(for: delay)
+            // In un task a parte: una modifica successiva annulla l'attesa, non la richiesta in corso.
+            if !Task.isCancelled { Task { await sync() } }
+        }
+    }
+
+    public func sync() async {
+        guard isEnabled, let user else { return }
+        guard running == nil else { return scheduleSync() }
+        isSyncing = true
+        let task = Task {
+            await align(user)
+            running = nil
+            isSyncing = false
+        }
+        running = task
+        await task.value
+    }
+
+    private func align(_ user: String) async {
+        do {
+            let lease = try await currentAccount().lease()
+            guard self.user == user else { return }
+            // La sessione è di qualcun altro (o il proprietario ha cambiato il nome in elenco): non si tocca nulla.
+            guard lease.user == user else { throw DiscordError.loginAgain }
+            // Anche se un mazzo è stato rifiutato gli altri sono allineati.
+            defer { didSync?() }
+            try await library.sync(table: table(lease.credentials), user: user)
+            // Scollegato mentre si sincronizzava: l'esito non riguarda più nessun account.
+            guard self.user == user else { return }
+            lastSync = .now
+            error = nil
+            needsLogin = false
+            library.log.succeeded("Sincronizzazione")
+        } catch {
+            guard self.user == user else { return }
+            if error as? DiscordError == .loginAgain {
+                needsLogin = true
+                access = nil
+            }
+            self.error = error.localizedDescription
+            library.log.failed("Sincronizzazione", error)
+        }
+    }
+}

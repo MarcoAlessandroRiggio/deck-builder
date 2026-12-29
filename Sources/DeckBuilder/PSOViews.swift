@@ -4,20 +4,11 @@ import SwiftUI
 
 extension AppModel {
     /// La sincronizzazione con PSO richiede il server configurato e l'accesso con Discord.
-    var psoReady: Bool { allowsCloud && usesDiscord && cloudUser != nil && PSOConfig.standard.server != nil }
+    var psoReady: Bool { cloud.isEnabled && cloud.usesDiscord && cloud.user != nil && PSOConfig.standard.server != nil }
 
     func psoClient() throws -> PSOClient {
         guard psoReady, let server = PSOConfig.standard.server else { throw DiscordError.notConfigured }
-        let account: CloudAccount
-        if let current = cloudAccount {
-            account = current
-        } else if let session = Keychain.loadDiscord() {
-            account = CloudAccount(session: session) { try Keychain.saveDiscord($0) }
-            cloudAccount = account
-        } else {
-            throw DiscordError.loginAgain
-        }
-        return PSOClient(server: server) { try await account.accessToken(renew: $0) }
+        return PSOClient(server: server) { [cloud] in try await cloud.accessToken(renew: $0) }
     }
 
     func loadPSOAccounts() async throws {
