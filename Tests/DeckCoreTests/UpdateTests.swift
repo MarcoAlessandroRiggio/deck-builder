@@ -14,16 +14,29 @@ import Testing
     #expect(try release(tag: "build-12", asset: "DeckBuilder.dmg") == nil)
 }
 
-@Test func theTokenOnlyGoesToGitHub() throws {
-    let source = UpdateSource(token: "segreto")
+@Test func updatesComeOnlyFromGitHubWithoutCredentials() throws {
+    let source = UpdateSource()
     let request = try source.request(URL(string: "https://api.github.com/a")!, accept: "application/json")
-    #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer segreto")
+    #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
     #expect(throws: UpdateError.self) { try source.request(URL(string: "https://example.com/a")!, accept: "*/*") }
     #expect(throws: UpdateError.self) { try source.request(URL(string: "http://api.github.com/a")!, accept: "*/*") }
 
-    var redirect = request
-    redirect.url = URL(string: "https://objects.example.com/file?firma=1")
-    #expect(DropTokenOnRedirect.redirected(redirect).value(forHTTPHeaderField: "Authorization") == nil)
+    #expect(SecureRedirect.allowed(URLRequest(url: URL(string: "https://objects.example.com/file?firma=1")!)) != nil)
+    #expect(SecureRedirect.allowed(URLRequest(url: URL(string: "http://objects.example.com/file")!)) == nil)
+}
+
+@Test func failedChecksAreReportedOnlyAfterDays() {
+    let day: TimeInterval = 86_400
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+    var watch = UpdateWatch()
+    var answers = [watch.failed(at: start), watch.failed(at: start + 6 * day), watch.failed(at: start + 7 * day)]
+    #expect(answers == [nil, nil, 7])
+    // Non a ogni avvio: di nuovo solo dopo altri sette giorni.
+    answers = [watch.failed(at: start + 8 * day), watch.failed(at: start + 14 * day)]
+    #expect(answers == [nil, 14])
+    watch.succeeded(at: start + 15 * day)
+    answers = [watch.failed(at: start + 16 * day), watch.failed(at: start + 22 * day)]
+    #expect(answers == [nil, 7])
 }
 
 #if os(macOS)

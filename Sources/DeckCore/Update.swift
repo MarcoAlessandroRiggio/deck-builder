@@ -35,12 +35,12 @@ public struct AppUpdate: Equatable, Sendable {
 }
 
 public enum UpdateError: LocalizedError, Equatable {
-    case unauthorized, notFound, http(Int), notWritable, invalidPackage(String)
+    case refused, notFound, http(Int), notWritable, invalidPackage(String)
 
     public var errorDescription: String? {
         switch self {
-        case .unauthorized: "GitHub rifiuta il token: forse è scaduto."
-        case .notFound: "Nessuna versione trovata: non ce ne sono ancora, o il token non vede il repository."
+        case .refused: "GitHub rifiuta la richiesta, forse perché ne ha ricevute troppe: riprova fra un’ora."
+        case .notFound: "Nessuna versione trovata: non ce ne sono ancora, o il repository non è più pubblico."
         case .http(let code): "GitHub ha risposto \(code)."
         case .notWritable: "Non posso sostituire l’app dove si trova: spostala in Applicazioni e riaprila."
         case .invalidPackage(let reason): "L’aggiornamento scaricato non è valido: \(reason)."
@@ -48,22 +48,19 @@ public enum UpdateError: LocalizedError, Equatable {
     }
 }
 
-/// Le release del repository, lette con un token di sola lettura.
+/// Le release del repository, che è pubblico: si leggono senza accesso (60 richieste l'ora per indirizzo).
 public struct UpdateSource: Sendable {
     public static let host = "api.github.com"
     static let latestURL = URL(string: "https://\(host)/repos/MarcoAlessandroRiggio/deck-builder/releases/latest")!
 
-    let token: String
-
-    public init(token: String) { self.token = token }
+    public init() {}
 
     func request(_ url: URL, accept: String) throws -> URLRequest {
-        // Il token va solo a GitHub, qualunque indirizzo dica la risposta.
+        // L'app si scarica solo da GitHub, qualunque indirizzo dica la risposta.
         guard url.scheme == "https", url.host() == Self.host else {
             throw UpdateError.invalidPackage("indirizzo inatteso")
         }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue(accept, forHTTPHeaderField: "Accept")
         return request
     }
@@ -71,7 +68,7 @@ public struct UpdateSource: Sendable {
     public func latest() async throws -> AppUpdate? {
         var request = try request(Self.latestURL, accept: "application/vnd.github+json")
         request.timeoutInterval = 30
-        let (data, response) = try await URLSession.shared.data(for: request, delegate: DropTokenOnRedirect())
+        let (data, response) = try await URLSession.shared.data(for: request, delegate: SecureRedirect())
         try check(response)
         guard data.count <= Self.maxReleaseBytes else { throw UpdateError.invalidPackage("risposta troppo grande") }
         return try AppUpdate.decode(data)
@@ -85,7 +82,7 @@ public struct UpdateSource: Sendable {
     public func download(_ update: AppUpdate) async throws -> URL {
         var request = try request(update.asset, accept: "application/octet-stream")
         request.timeoutInterval = 120
-        let (file, response) = try await URLSession.shared.download(for: request, delegate: DropTokenOnRedirect())
+        let (file, response) = try await URLSession.shared.download(for: request, delegate: SecureRedirect())
         try check(response)
         let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int) ?? 0
         guard size <= Self.maxZipBytes else {
@@ -101,28 +98,52 @@ public struct UpdateSource: Sendable {
     private func check(_ response: URLResponse) throws {
         switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
         case 200: return
-        case 401, 403: throw UpdateError.unauthorized
+        case 401, 403, 429: throw UpdateError.refused
         case 404: throw UpdateError.notFound
         case let code: throw UpdateError.http(code)
         }
     }
 }
 
-/// Il download rimanda a un indirizzo firmato su un altro host: lì il token non deve arrivare.
-final class DropTokenOnRedirect: NSObject, URLSessionTaskDelegate {
+/// Il download rimanda a un indirizzo firmato su un altro host: si segue solo se è https.
+final class SecureRedirect: NSObject, URLSessionTaskDelegate {
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
     ) {
-        // Solo https: un redirect verso http porterebbe il resto in chiaro.
-        guard request.url?.scheme == "https" else { return completionHandler(nil) }
-        completionHandler(Self.redirected(request))
+        completionHandler(Self.allowed(request))
     }
 
-    static func redirected(_ request: URLRequest) -> URLRequest {
-        var request = request
-        if request.url?.host() != UpdateSource.host { request.setValue(nil, forHTTPHeaderField: "Authorization") }
-        return request
+    static func allowed(_ request: URLRequest) -> URLRequest? { request.url?.scheme == "https" ? request : nil }
+}
+
+/// Le ricerche automatiche che falliscono non disturbano, ma se va avanti da giorni bisogna dirlo: altrimenti si resta
+/// su una versione vecchia senza saperlo.
+public struct UpdateWatch: Codable, Equatable, Sendable {
+    public static let patience: TimeInterval = 7 * 86_400
+
+    /// Ultima ricerca riuscita; alla prima che fallisce, se non ce ne sono state, si conta da lì.
+    public private(set) var since: Date?
+    private var warnedAt: Date?
+
+    public init() {}
+
+    public mutating func succeeded(at now: Date) {
+        since = now
+        warnedAt = nil
+    }
+
+    /// Da quanti giorni non si riesce, se è ora di avvisare (al massimo una volta ogni `patience`).
+    public mutating func failed(at now: Date) -> Int? {
+        guard let since, since <= now else {
+            since = now
+            return nil
+        }
+        guard now.timeIntervalSince(since) >= Self.patience,
+            warnedAt.map({ now.timeIntervalSince($0) >= Self.patience }) ?? true
+        else { return nil }
+        warnedAt = now
+        return Int(now.timeIntervalSince(since) / 86_400)
     }
 }
 

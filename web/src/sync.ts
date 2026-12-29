@@ -11,6 +11,17 @@ export type Item = Record<string, Attribute>;
 export const sharedPartition = "SHARED";
 export const partitionOf = (user: string) => `USER#${user}`;
 
+/** La tabella non accetta questo elemento, di solito perché è troppo grande: gli altri possono passare. */
+export class ItemRejected extends Error {}
+
+/** La sincronizzazione è finita, ma la tabella ha rifiutato alcuni mazzi (o loro versioni). */
+export class SyncRejected extends Error {
+  constructor(readonly names: readonly string[]) {
+    super(`La tabella non accetta ${names.map((name) => `«${name}»`).join(", ")}: forse le note sono troppo lunghe. `
+      + "Gli altri mazzi sono sincronizzati.");
+  }
+}
+
 /** Un elemento della tabella. */
 export interface RemoteItem {
   partition: string;

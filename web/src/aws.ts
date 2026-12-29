@@ -1,7 +1,7 @@
 // Firma SigV4 e tabella dei mazzi, senza SDK (vedi `AWS.swift`).
 
 import type { Table } from "./library.js";
-import { attributes, type Item, type RemoteItem } from "./sync.js";
+import { attributes, ItemRejected, type Item, type RemoteItem } from "./sync.js";
 
 export interface Credentials {
   accessKeyID: string;
@@ -98,7 +98,10 @@ export async function queryPartition(
   return items;
 }
 
-/** Scrive un elemento, solo se in tabella non ce n'è uno più recente: in quel caso restituisce `false`. */
+/**
+ * Scrive un elemento, solo se in tabella non ce n'è uno più recente: in quel caso restituisce `false`. Fallisce con
+ * `ItemRejected` se è l'elemento a non andare bene.
+ */
 export async function putItem(
   item: RemoteItem, credentials: Credentials, transport: typeof fetch = (...args) => fetch(...args),
 ): Promise<boolean> {
@@ -112,6 +115,7 @@ export async function putItem(
     return true;
   } catch (error) {
     if (error instanceof Refused && error.code === "ConditionalCheckFailedException") return false;
+    if (error instanceof Refused && ["ValidationException", "HTTP 413"].includes(error.code)) throw new ItemRejected(error.message);
     throw error;
   }
 }

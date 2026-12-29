@@ -2,6 +2,7 @@
 
 import { LoginAgain } from "./discord.js";
 import { Unreachable } from "./network.js";
+import { SyncRejected } from "./sync.js";
 
 /** `offline`: manca la rete, e non c'è niente da correggere. */
 export type CloudState = "idle" | "syncing" | "offline" | "error" | "login";
@@ -41,7 +42,8 @@ export class Cloud {
         this.set("idle");
       } catch (error) {
         this.set(error instanceof LoginAgain ? "login" : error instanceof Unreachable ? "offline" : "error", error instanceof Error ? error.message : String(error));
-        return;
+        // Un mazzo rifiutato non riguarda gli altri: ciò che è cambiato intanto si sincronizza lo stesso.
+        if (!(error instanceof SyncRejected)) return;
       }
     } while (this.again);
   }

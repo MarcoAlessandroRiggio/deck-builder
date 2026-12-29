@@ -7,7 +7,7 @@ import {
   encodeDeck, encodeVersion, newDeck, newID, parseDeck, parseVersion, swiftDate, versionOf, type Deck, type DeckVersion,
 } from "./deck.js";
 import {
-  healed, ownerToConfirm, partitionOf, records, sharedPartition, syncPlan, toApply, unreadableDecks, versionKey,
+  healed, ItemRejected, ownerToConfirm, partitionOf, records, sharedPartition, syncPlan, SyncRejected, toApply, unreadableDecks, versionKey,
   versionSyncPlan, type Item, type RemoteItem,
 } from "./sync.js";
 import { newestFirst, preserving, saving } from "./versions.js";
@@ -25,7 +25,7 @@ export interface Store {
   write(changes: readonly Change[]): Promise<void>;
   clear(): Promise<void>;
 }
-/** La tabella dei mazzi; `put` restituisce `false` se là c'è una versione più recente. */
+/** La tabella dei mazzi; `put` restituisce `false` se là c'è una versione più recente, e fallisce con `ItemRejected` se l'elemento non va bene. */
 export interface Table {
   query(partition: string): Promise<Item[]>;
   put(item: RemoteItem): Promise<boolean>;
@@ -368,10 +368,11 @@ export class Library {
 
   /**
    * Allinea i mazzi con la tabella. `open` si chiama quando tocca a questa scheda: se nel frattempo si è usciti
-   * dall'account deve fallire, così i mazzi non tornano in un browser appena svuotato.
+   * dall'account deve fallire, così i mazzi non tornano in un browser appena svuotato. Se la tabella rifiuta un mazzo gli
+   * altri si allineano lo stesso, e alla fine fallisce con `SyncRejected`.
    */
   async sync(open: () => Promise<{ user: string; table: Table }>): Promise<void> {
-    await this.env.exclusive("deck-sync", async () => {
+    const rejected = await this.env.exclusive("deck-sync", async () => {
       const { user, table } = await open();
       await this.transaction((draft) => {
         const previous = ownerToConfirm(draft.state.owner, user, draft.state.decks.size > 0);
@@ -380,11 +381,14 @@ export class Library {
       });
       const items = await Promise.all([table.query(partitionOf(user)), table.query(sharedPartition)]);
       const remote = records(items.flat());
-      await this.syncDecks(table, remote.decks, user);
-      await this.syncVersions(table, remote.versions, user);
+      const decks = await this.syncDecks(table, remote.decks, user);
+      // Le versioni seguono la partizione del mazzo: se il mazzo non è passato, restano dove sono.
+      const versions = await this.syncVersions(table, remote.versions, decks, user);
       this.remoteUnreadable = unreadableDecks(remote.decks);
+      return new Set([...decks, ...versions]);
     });
     this.changed(false);
+    if (rejected.size > 0) throw new SyncRejected([...rejected].map((id) => this.deck(id)?.name ?? "mazzo eliminato").sort());
   }
 
   private healClock(draft: Draft) {
@@ -397,22 +401,36 @@ export class Library {
     for (const [key, date] of versionDeletions) if (late(date)) draft.put("versionDeletions", key, now);
   }
 
-  /** Scrive in tabella e restituisce ciò che è stato rifiutato: là c'è di più recente, si vedrà al prossimo giro. */
-  private async upload(table: Table, items: readonly RemoteItem[]): Promise<Set<string>> {
+  /**
+   * Scrive in tabella. `refused` è ciò che non è passato: là c'è di più recente, si vedrà al prossimo giro, oppure
+   * l'elemento non va bene (`rejected`). Dopo un rifiuto si saltano gli altri elementi con la stessa chiave: cambiando la
+   * condivisione, segnare come eliminata la vecchia copia senza aver scritto la nuova eliminerebbe il mazzo altrove.
+   */
+  private async upload(table: Table, items: readonly RemoteItem[]) {
     const refused = new Set<string>();
-    for (const item of items) if (!await table.put(item)) refused.add(item.key);
-    return refused;
+    const rejected = new Set<string>();
+    for (const item of items) {
+      if (rejected.has(item.key)) continue;
+      try {
+        if (!await table.put(item)) refused.add(item.key);
+      } catch (error) {
+        if (!(error instanceof ItemRejected)) throw error;
+        refused.add(item.key);
+        rejected.add(item.key);
+      }
+    }
+    return { refused, rejected };
   }
 
   /** Lo stato di adesso: ciò che cambia da qui in poi, mentre si aspetta la rete, resta com'è. */
   private snapshot() { return this.env.exclusive("deck-library", () => this.load()); }
 
-  private async syncDecks(table: Table, remote: ReturnType<typeof records>["decks"], user: string) {
+  private async syncDecks(table: Table, remote: ReturnType<typeof records>["decks"], user: string): Promise<Set<string>> {
     const start = await this.snapshot();
     const plan = syncPlan({
       local: [...start.decks.values()], deletions: start.deletions, remote, ignored: start.unreadable, user,
     });
-    const refused = await this.upload(table, plan.uploads);
+    const { refused, rejected } = await this.upload(table, plan.uploads);
     const dates = (state: State) => new Map([...state.decks].map(([id, deck]) => [id, deck.updatedAt]));
     const seen = dates(start);
     await this.transaction((draft) => {
@@ -429,23 +447,25 @@ export class Library {
         draft.remove("decks", id);
         draft.remove("synced", id);
       }
-      for (const [id, date] of start.deletions) if (deletions.get(id) === date) draft.remove("deletions", id);
+      for (const [id, date] of start.deletions) if (deletions.get(id) === date && !rejected.has(id)) draft.remove("deletions", id);
       for (const { id, updatedAt } of decks.values()) {
         const version = versionOf(updatedAt);
         if (seen.get(id) === updatedAt && !refused.has(id) && synced.get(id) !== version) draft.put("synced", id, version);
       }
       draft.setOwner(user);
     });
+    return rejected;
   }
 
-  private async syncVersions(table: Table, remote: ReturnType<typeof records>["versions"], user: string) {
+  /** Restituisce i mazzi con una versione rifiutata dalla tabella. */
+  private async syncVersions(table: Table, remote: ReturnType<typeof records>["versions"], skipped: ReadonlySet<string>, user: string): Promise<Set<string>> {
     const start = await this.snapshot();
     const plan = versionSyncPlan({
       local: [...start.versions.values()], decks: [...start.decks.values()], deletions: start.versionDeletions, remote,
-      ignored: new Set([...start.unreadable, ...start.unreadableVersions]), user,
+      ignored: new Set([...start.unreadable, ...start.unreadableVersions, ...skipped]), user,
     });
-    const refused = await this.upload(table, plan.uploads);
-    const seen = new Map([...start.versions].map(([key, version]) => [key, version.updatedAt]));
+    const { refused, rejected } = await this.upload(table, plan.uploads);
+    const seen = new Map([...start.versions].filter(([, version]) => !skipped.has(version.deckID)).map(([key, version]) => [key, version.updatedAt]));
     await this.transaction((draft) => {
       const { versions, versionDeletions, synced } = draft.state;
       const untouched = (key: string) => versions.get(key)?.updatedAt === start.versions.get(key)?.updatedAt;
@@ -464,13 +484,16 @@ export class Library {
         draft.remove("synced", key);
       }
       for (const [key, date] of start.versionDeletions) {
-        if (versionDeletions.get(key) === date) draft.remove("versionDeletions", key);
+        // Quelle dei mazzi saltati non sono state comunicate: restano in sospeso.
+        if (versionDeletions.get(key) !== date || rejected.has(key) || skipped.has(key.split("#v#")[0]!)) continue;
+        draft.remove("versionDeletions", key);
       }
       for (const [key, { updatedAt }] of versions) {
         const version = versionOf(updatedAt);
         if (seen.get(key) === updatedAt && !refused.has(key) && synced.get(key) !== version) draft.put("synced", key, version);
       }
     });
+    return new Set([...rejected].map((key) => key.split("#v#")[0]!));
   }
 
   /** Confermato: i mazzi di questo browser passano a `user`. Le eliminazioni in sospeso erano dell'altro. */
