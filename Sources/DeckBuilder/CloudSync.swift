@@ -156,8 +156,9 @@ extension AppModel {
 
         do {
             let table = DeckTable(credentials: try await currentCredentials())
+            // Anche se un mazzo è stato rifiutato gli altri sono allineati, e quello aperto può essere sparito.
+            defer { fixSelection() }
             try await library.sync(table: table, user: user)
-            fixSelection()
             // Scollegato mentre si sincronizzava: l'esito non riguarda più nessun account.
             guard cloudUser == user else { return }
             lastSync = .now

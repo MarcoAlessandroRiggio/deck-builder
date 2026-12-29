@@ -69,6 +69,20 @@ public struct AWSError: LocalizedError, Sendable {
     public var code: String
     public var message: String
     public var errorDescription: String? { message.isEmpty ? code : "\(code): \(message)" }
+
+    /// La tabella non accetta questo elemento (di solito supera i 400 KB): riprovare non serve, ma gli altri possono
+    /// passare. Ogni altro errore (rete, accesso, troppe richieste) riguarda tutti.
+    var rejectsItem: Bool { code == "ValidationException" || code == "HTTP 413" }
+}
+
+/// La sincronizzazione è finita, ma la tabella ha rifiutato alcuni mazzi (o loro versioni).
+public struct SyncRejected: LocalizedError, Equatable, Sendable {
+    public var names: [String]
+
+    public var errorDescription: String? {
+        "La tabella non accetta \(names.map { "«\($0)»" }.joined(separator: ", ")): forse le note sono troppo lunghe. "
+            + "Gli altri mazzi sono sincronizzati."
+    }
 }
 
 /// La tabella dei mazzi creata dal repository deck-builder-infra.

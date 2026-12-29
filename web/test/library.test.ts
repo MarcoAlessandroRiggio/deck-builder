@@ -9,7 +9,7 @@ import { encodeDeck, newDeck, newID, parseDeck, swiftDate, versionOf, type Deck 
 import { LoginAgain } from "../src/discord.js";
 import { Unreachable } from "../src/network.js";
 import { backupsPerDeck, Library, OwnerChanged, type Area, type Store, type Table } from "../src/library.js";
-import { attributes, partitionOf, sharedPartition, versionKey, type Item, type RemoteItem } from "../src/sync.js";
+import { attributes, ItemRejected, partitionOf, sharedPartition, SyncRejected, versionKey, type Item, type RemoteItem } from "../src/sync.js";
 import { newVersion } from "../src/versions.js";
 
 const start = Date.UTC(2026, 11, 28);
@@ -301,6 +301,52 @@ test("se la rete cade a metà non si perde nulla", async () => {
   assert.deepEqual([names(library), library.pending], [["A", "B"], 2]);
   await library.sync(cloud.as(ada));
   assert.deepEqual([library.pending, cloud.items.size], [0, 2]);
+});
+
+test("un mazzo rifiutato non ferma gli altri e resta da sincronizzare", async () => {
+  const library = await browser().tab();
+  const cloud = cloudTable();
+  const big = await library.create("Enorme");
+  await library.sync(cloud.as(ada));
+  // Ora si condivide: la copia di prima non va segnata come eliminata se la nuova non passa.
+  await library.edit([big.id], (deck) => ({ ...deck, shared: true }));
+  await library.saveVersion(big.id);
+  const fine = await library.create("Normale");
+  cloud.set(newDeck("Da iPhone", { updatedAt: swiftDate(start) }));
+  cloud.during = ({ key, body }) => { if (key === big.id && body !== undefined) throw new ItemRejected("troppo grande"); };
+  await assert.rejects(library.sync(cloud.as(ada)), (error) => {
+    assert.ok(error instanceof SyncRejected);
+    assert.deepEqual(error.names, ["Enorme"]);
+    return true;
+  });
+  assert.deepEqual(names(library), ["Da iPhone", "Enorme", "Normale"]);
+  assert.ok(cloud.deck(fine.id) && cloud.deck(big.id));
+  // Il mazzo e la sua versione.
+  assert.equal(library.pending, 2);
+  cloud.during = undefined;
+  await library.sync(cloud.as(ada));
+  assert.deepEqual([library.pending, cloud.deck(big.id), cloud.deck(big.id, sharedPartition)?.name], [0, undefined, "Enorme"]);
+});
+
+test("una versione rifiutata, o eliminata mentre il mazzo non passa, resta in sospeso", async () => {
+  const library = await browser().tab();
+  const cloud = cloudTable();
+  const deck = await library.create("Mio");
+  await library.saveVersion(deck.id);
+  cloud.during = ({ key }) => { if (key.includes("#v#")) throw new ItemRejected("no"); };
+  await assert.rejects(library.sync(cloud.as(ada)), SyncRejected);
+  assert.equal(library.pending, 1);
+  cloud.during = undefined;
+  await library.sync(cloud.as(ada));
+
+  await library.edit([deck.id], rename("Altro"));
+  await library.deleteVersion(library.versions(deck.id)[0]!);
+  cloud.during = ({ key }) => { if (key === deck.id) throw new ItemRejected("no"); };
+  await assert.rejects(library.sync(cloud.as(ada)), SyncRejected);
+  assert.equal(library.pending, 2);
+  cloud.during = undefined;
+  await library.sync(cloud.as(ada));
+  assert.equal(library.pending, 0);
 });
 
 test("i mazzi di un altro utente non si caricano senza conferma", async () => {

@@ -160,7 +160,14 @@ private func folder() -> URL {
 private actor FakeTable {
     var items: [RemoteDeck]
     private(set) var puts = 0
-    init(_ items: [RemoteDeck]) { self.items = items }
+    /// Le chiavi scritte, in ordine.
+    private(set) var written: [String] = []
+    /// Chiave → codice dell'errore con cui se ne rifiuta la scrittura (solo se ha un contenuto).
+    private let refusals: [String: String]
+    init(_ items: [RemoteDeck], refusals: [String: String] = [:]) {
+        self.items = items
+        self.refusals = refusals
+    }
 
     func answer(_ request: URLRequest) throws -> (Data, Int) {
         let body = try #require(request.httpBody)
@@ -168,7 +175,13 @@ private actor FakeTable {
         guard let values = json["ExpressionAttributeValues"] as? [String: [String: String]],
             let partition = values[":pk"]?["S"]
         else {
+            let item = try #require(json["Item"] as? [String: [String: String]])
+            let key = item["sk"]?["S"] ?? ""
+            if item["body"] != nil, let code = refusals[key] {
+                return (Data(#"{"__type":"x#\#(code)","message":"no"}"#.utf8), 400)
+            }
             puts += 1
+            written.append(key)
             return (Data("{}".utf8), 200)
         }
         let page = items.filter { $0.partition == partition }.map { item in
@@ -222,6 +235,57 @@ private func table(_ fake: FakeTable) -> DeckTable {
     #expect(library.decks.map(\.id) == [kept.id])
     #expect(library.backups().first?.deck.id == gone.id)
     #expect(await fake.puts == 1)
+}
+
+@MainActor @Test func aRejectedDeckDoesNotStopTheOthers() async throws {
+    let root = folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let library = DeckLibrary(folder: root)
+    var big = Deck(name: "Enorme")
+    // Era personale e ora è condiviso: la copia vecchia in tabella non va segnata come eliminata.
+    let old = try RemoteDeck(deck: big, partition: RemoteDeck.partition(user: "io"))
+    big.shared = true
+    big.updatedAt += 1
+    let fine = Deck(name: "Normale")
+    library.insert(big)
+    library.insert(fine)
+    let bigVersion = library.saveVersion(of: big.id)
+    #expect(bigVersion)
+    let new = Deck(name: "Da iPhone")
+    let fake = FakeTable(
+        [old, try RemoteDeck(deck: new, partition: RemoteDeck.partition(user: "io"))],
+        refusals: [big.id.uuidString: "ValidationException"])
+
+    await #expect(throws: SyncRejected(names: ["Enorme"])) { try await library.sync(table: table(fake), user: "io") }
+    #expect(Set(library.decks.map(\.name)) == ["Enorme", "Normale", "Da iPhone"])
+    #expect(await fake.written == [fine.id.uuidString])
+    #expect(library.syncOwner == "io")
+}
+
+@MainActor @Test func anErrorThatConcernsEveryoneStopsTheSync() async throws {
+    let root = folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let library = DeckLibrary(folder: root)
+    let deck = Deck(name: "Mio")
+    library.insert(deck)
+    let fake = FakeTable([], refusals: [deck.id.uuidString: "ThrottlingException"])
+    await #expect(throws: AWSError.self) { try await library.sync(table: table(fake), user: "io") }
+    #expect(library.syncOwner == nil)
+}
+
+@MainActor @Test func aRejectedVersionDoesNotStopTheSync() async throws {
+    let root = folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let library = DeckLibrary(folder: root)
+    let deck = Deck(name: "Mio")
+    library.insert(deck)
+    library.saveVersion(of: deck.id)
+    let version = try #require(library.versions(of: deck.id).first)
+    let key = RemoteVersion.key(deck: deck.id, version: version.id)
+    let fake = FakeTable([], refusals: [key: "ValidationException"])
+    await #expect(throws: SyncRejected(names: ["Mio"])) { try await library.sync(table: table(fake), user: "io") }
+    #expect(await fake.written == [deck.id.uuidString])
+    #expect(library.versions(of: deck.id).count == 1)
 }
 
 @Test func twoBackupsInTheSameMillisecondBothSurvive() throws {
