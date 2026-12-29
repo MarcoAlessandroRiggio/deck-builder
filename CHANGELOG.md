@@ -15,6 +15,12 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 - Mac e iPhone: un registro degli errori (sincronizzazione, salvataggi, accesso, aggiornamenti) che resta sul dispositivo e si
   esporta dalle Impostazioni con *Esporta registro…*, per farsi aiutare quando qualcosa non va.
 
+### Corretto
+- Mac e iPhone: cambiando utente mentre una sincronizzazione è ancora in corso, i mazzi del primo non possono più finire nello
+  spazio del secondo.
+- Mac e iPhone: chiudendo l'app con l'avviso «Cambiare utente?» aperto resta l'accesso di prima; dopo aver premuto *Scollega* la
+  sessione non può più ricomparire.
+
 ## 0.1.82 — 2026-12-29
 
 ### Corretto

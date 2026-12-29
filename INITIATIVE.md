@@ -25,8 +25,9 @@ restano alcuni punti che possono fermare aggiornamenti o sincronizzazione senza 
 - [x] 5. Campi sconosciuti conservati anche dentro `DeckEntry` (app e sito).
 - [x] 6. Log locali esportabili dalle app e un allarme sugli errori delle Lambda (scritto: vale dopo il deploy qui sotto).
 - [ ] Deploy dell'allarme in `deck-builder-infra`, con `AlertEmail`, e conferma della mail di AWS (li fa il proprietario).
-- [ ] 7. Accesso e cambio utente di Mac e iPhone in `DeckCore`, con i test.
+- [x] 7. Accesso e cambio utente di Mac e iPhone in `DeckCore`, con i test.
 - [ ] 8. Rifiniture: icona dell'app Mac, esportazione di tutti i mazzi, procedura di ripristino, `aws-cdk-lib` aggiornato.
+- [ ] Prova a mano: accedere, scollegarsi e rientrare con Discord su Mac e iPhone dopo il passo 7.
 - [ ] Prova a mano: un aggiornamento vero del Mac senza token, da una release alla successiva.
 
 Decisioni (29/12/2026): si isolano solo i rifiuti che riguardano un elemento (`ValidationException`, 413); rete, accesso e

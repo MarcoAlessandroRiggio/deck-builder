@@ -70,12 +70,12 @@ struct SettingsView: View {
     @ViewBuilder
     private var cloud: some View {
         Section {
-            if let user = model.cloudUser {
+            if let user = model.cloud.user {
                 LabeledContent("Utente", value: user)
-                if let error = model.cloudError { Text(error).font(.caption).foregroundStyle(.red) }
-                Button("Sincronizza ora") { Task { await model.sync() } }.disabled(model.isSyncing)
-                if !model.usesDiscord || model.needsLogin { signInButton }
-                Button("Scollega", role: .destructive) { model.disconnect() }
+                if let error = model.cloud.error { Text(error).font(.caption).foregroundStyle(.red) }
+                Button("Sincronizza ora") { Task { await model.cloud.sync() } }.disabled(model.cloud.isSyncing)
+                if !model.cloud.usesDiscord || model.cloud.needsLogin { signInButton }
+                Button("Scollega", role: .destructive) { model.cloud.disconnect() }
             } else {
                 signInButton
             }
@@ -87,11 +87,11 @@ struct SettingsView: View {
         // Ogni via di chiusura passa da un pulsante: la scelta si fa lì, non quando l'avviso scompare.
         .alert(
             "Cambiare utente?",
-            isPresented: Binding(get: { model.accountSwitch != nil }, set: { _ in }),
-            presenting: model.accountSwitch
+            isPresented: Binding(get: { model.cloud.accountSwitch != nil }, set: { _ in }),
+            presenting: model.cloud.accountSwitch
         ) { change in
-            Button("Carica i mazzi come \(change.new)") { Task { await model.confirmAccountSwitch() } }
-            Button("Annulla", role: .cancel) { model.cancelAccountSwitch() }
+            Button("Carica i mazzi come \(change.new)") { Task { await model.cloud.confirmAccountSwitch() } }
+            Button("Annulla", role: .cancel) { model.cloud.cancelAccountSwitch() }
         } message: { change in
             Text("I mazzi di questo iPhone sono di «\(change.previous)». Se continui finiscono nello spazio di «\(change.new)», che li vedrà. Per averne di diversi, annulla ed elimina prima quelli di questo iPhone.")
         }
@@ -101,7 +101,7 @@ struct SettingsView: View {
     private var signInButton: some View {
         HStack {
             Button("Accedi con Discord", action: signIn)
-                .disabled(connecting || !model.allowsCloud || DiscordConfig.standard.broker == nil)
+                .disabled(connecting || !model.cloud.isEnabled || DiscordConfig.standard.broker == nil)
             if connecting { ProgressView().controlSize(.small) }
         }
         if !failure.isEmpty { Text(failure).font(.caption).foregroundStyle(.red) }
@@ -116,7 +116,7 @@ struct SettingsView: View {
                 let authorization = DiscordAuthorization()
                 let callback = try await webAuthentication.authenticate(
                     using: authorization.url, callbackURLScheme: DiscordConfig.standard.callbackScheme)
-                try await model.signIn(authorization, callback: callback)
+                try await model.cloud.signIn(authorization, callback: callback)
                 model.library.log.succeeded("Accesso")
             } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
                 // Pagina chiusa dalla persona: niente da segnalare.

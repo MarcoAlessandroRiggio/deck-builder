@@ -93,7 +93,7 @@ struct DeckListView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) { SyncStatus() }
-            .refreshable { await model.sync() }
+            .refreshable { await model.cloud.sync() }
             #if DEBUG
             // Solo per provare: PHONE_OPEN=<nome mazzo> apre quel mazzo; PHONE_SETTINGS=1 le impostazioni;
             // PHONE_COUNTER=1 il contatore di vita; PHONE_PRICES=1 i prezzi (con lo slug, quelli di quella carta).
@@ -209,14 +209,14 @@ struct SyncStatus: View {
     @Environment(PhoneModel.self) private var model
 
     var body: some View {
-        if model.cloudUser != nil {
+        if model.cloud.user != nil {
             HStack(spacing: 6) {
-                if model.isSyncing {
+                if model.cloud.isSyncing {
                     ProgressView().controlSize(.small)
                     Text("Sincronizzo…")
-                } else if let error = model.cloudError {
+                } else if let error = model.cloud.error {
                     Label("Non sincronizzato: \(error)", systemImage: "exclamationmark.icloud").lineLimit(2)
-                } else if let date = model.lastSync {
+                } else if let date = model.cloud.lastSync {
                     Label("Sincronizzato \(date.formatted(date: .omitted, time: .shortened))", systemImage: "checkmark.icloud")
                 }
             }

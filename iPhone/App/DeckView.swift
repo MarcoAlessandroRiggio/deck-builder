@@ -268,7 +268,7 @@ struct DeckView: View {
                     Button("Rendi personale (sparisce agli altri)", systemImage: "person") {
                         change { $0.shared = nil }
                     }
-                } else if model.cloudUser != nil {
+                } else if model.cloud.user != nil {
                     Button("Condividi", systemImage: "person.2") { change { $0.shared = true } }
                 }
                 Button("Copia la lista", systemImage: "doc.on.doc") {

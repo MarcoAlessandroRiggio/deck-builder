@@ -68,9 +68,9 @@ struct DeckBuilderApp: App {
                     FolderMenu(deck: deck, undo: model.windowUndo, model: model)
                 }
                 Divider()
-                Button("Sincronizza mazzi") { Task { await model.syncDecks() } }
+                Button("Sincronizza mazzi") { Task { await model.cloud.sync() } }
                     .keyboardShortcut("r")
-                    .disabled(model.cloudUser == nil || model.isCloudSyncing)
+                    .disabled(model.cloud.user == nil || model.cloud.isSyncing)
                 Button("Aggiorna carte") { Task { await model.syncCards() } }
                     .disabled(model.isSyncing)
             }

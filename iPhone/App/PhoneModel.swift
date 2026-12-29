@@ -17,27 +17,8 @@ final class PhoneModel {
     private(set) var isLoadingCards = false
     var cardsMessage = ""
 
-    // Sincronizzazione con la tabella (stessa dell'app Mac)
-    var cloudUser: String? {
-        didSet { if allowsCloud { UserDefaults.standard.set(cloudUser, forKey: "cloudUser") } }
-    }
-    var cloudError: String?
-    var lastSync: Date?
-    private(set) var isSyncing = false
-    /// Falso nelle istanze di prova (PHONE_DATA): non toccano mai la tabella vera.
-    let allowsCloud = ProcessInfo.processInfo.environment["PHONE_DATA"] == nil
-
-    @ObservationIgnored private var account: CloudAccount?
-    /// Un accesso che aspetta la conferma: i mazzi di questo iPhone sono di un altro utente.
-    var accountSwitch: AccountSwitch?
-    @ObservationIgnored private var pendingSignIn: (account: CloudAccount, user: String, previous: DiscordSession?)?
-    /// L'accesso è stato fatto con Discord (chi non l'ha fatto non sincronizza).
-    var usesDiscord = false {
-        didSet { if allowsCloud { UserDefaults.standard.set(usesDiscord, forKey: "cloudDiscord") } }
-    }
-    /// La sessione Discord è scaduta o revocata: serve rifare l'accesso.
-    var needsLogin = false
-    @ObservationIgnored private var pendingSync: Task<Void, Never>?
+    /// Accesso, cambio di utente e sincronizzazione (in `DeckCore`, come sul Mac).
+    let cloud: CloudSession
     private let folder: URL
     private var cardsCache: URL { folder.appending(path: "cards.json") }
 
@@ -46,16 +27,14 @@ final class PhoneModel {
             ?? URL.applicationSupportDirectory.appending(path: "DeckBuilder")
         library = DeckLibrary(folder: folder)
         library.log.started()
+        // Le istanze di prova (PHONE_DATA) non toccano mai la tabella vera.
+        cloud = CloudSession(
+            library: library, store: KeychainStore(),
+            isEnabled: ProcessInfo.processInfo.environment["PHONE_DATA"] == nil)
         remoteImages = RemoteImageStore(folder: folder.appending(path: "image-cache"))
         prices = PriceCache(folder: folder.appending(path: "price-cache"))
         cardmarketFolder = folder.appending(path: "price-cache/cardmarket")
         cardTraderFolder = folder.appending(path: "price-cache/cardtrader")
-        if allowsCloud {
-            cloudUser = UserDefaults.standard.string(forKey: "cloudUser")
-            usesDiscord = UserDefaults.standard.bool(forKey: "cloudDiscord")
-        }
-        library.didChange = { [weak self] in self?.scheduleSync() }
-
         if let data = try? Data(contentsOf: cardsCache), let cached = try? CardCatalog.decode(data) {
             catalog = cached
         }
@@ -88,142 +67,20 @@ final class PhoneModel {
         }
     }
 
-    // MARK: Sincronizzazione
-
-    /// Completa l'accesso con Discord, controlla di poter leggere i propri mazzi e fa il primo allineamento.
-    /// Se i mazzi di questo iPhone sono di un altro utente, si ferma e chiede conferma (`accountSwitch`).
-    func signIn(_ authorization: DiscordAuthorization, callback: URL) async throws {
-        let session = try await DiscordClient().signIn(authorization, callback: callback)
-        // Se l'accesso nuovo non riesce, la sessione che c'era (ancora valida) non va persa.
-        let previous = Keychain.loadDiscord()
-        try Keychain.saveDiscord(session)
-        let signedIn = CloudAccount(session: session) { try Keychain.saveDiscord($0) }
-        let user: String
-        do {
-            let lease = try await signedIn.lease()
-            _ = try await DeckTable(credentials: lease.credentials)
-                .items(in: RemoteDeck.partition(user: lease.user))
-            user = lease.user
-        } catch {
-            if let previous { try? Keychain.saveDiscord(previous) } else { Keychain.deleteDiscord() }
-            throw error
-        }
-        if case .confirm(let before) = SyncOwner.decision(
-            saved: library.syncOwner, signingIn: user, hasDecks: !library.decks.isEmpty)
-        {
-            pendingSignIn = (signedIn, user, previous)
-            accountSwitch = AccountSwitch(previous: before, new: user)
-            return
-        }
-        await finishSignIn(signedIn, user: user)
-    }
-
-    /// La persona ha confermato: i mazzi di questo iPhone passano al nuovo utente.
-    func confirmAccountSwitch() async {
-        guard let pending = pendingSignIn else { return }
-        pendingSignIn = nil
-        accountSwitch = nil
-        library.adoptOwner(pending.user)
-        await finishSignIn(pending.account, user: pending.user)
-    }
-
-    /// La persona ha annullato: resta l'accesso di prima, se c'era.
-    func cancelAccountSwitch() {
-        if let pending = pendingSignIn {
-            if let previous = pending.previous { try? Keychain.saveDiscord(previous) } else { Keychain.deleteDiscord() }
-        }
-        pendingSignIn = nil
-        accountSwitch = nil
-    }
-
-    private func finishSignIn(_ signedIn: CloudAccount, user: String) async {
-        account = signedIn
-        cloudUser = user
-        usesDiscord = true
-        needsLogin = false
-        cloudError = nil
-        await sync()
-    }
-
-    /// Toglie l'accesso da questo iPhone. Non revoca il token: la revoca scollegherebbe anche gli altri dispositivi.
-    func disconnect() {
-        Keychain.deleteDiscord()
-        account = nil
-        usesDiscord = false
-        needsLogin = false
-        cloudUser = nil
-        cloudError = nil
-        lastSync = nil
-    }
-
-    private func currentCredentials() async throws -> AWSCredentials {
-        if let account { return try await account.lease().credentials }
-        if let session = Keychain.loadDiscord() {
-            let restored = CloudAccount(session: session) { try Keychain.saveDiscord($0) }
-            account = restored
-            return try await restored.lease().credentials
-        }
-        throw DiscordError.loginAgain
-    }
-
-    /// Dopo una modifica aspetta qualche secondo, per non scrivere a ogni tocco.
-    func scheduleSync() {
-        guard cloudUser != nil else { return }
-        pendingSync?.cancel()
-        pendingSync = Task {
-            try? await Task.sleep(for: .seconds(3))
-            if !Task.isCancelled { Task { await sync() } }
-        }
-    }
-
-    func sync() async {
-        guard allowsCloud, let user = cloudUser else { return }
-        guard !isSyncing else { return scheduleSync() }
-        isSyncing = true
-        defer { isSyncing = false }
-        do {
-            let table = DeckTable(credentials: try await currentCredentials())
-            try await library.sync(table: table, user: user)
-            // Scollegato mentre si sincronizzava: l'esito non riguarda più nessun account.
-            guard cloudUser == user else { return }
-            lastSync = .now
-            library.log.succeeded("Sincronizzazione")
-            cloudError = nil
-            needsLogin = false
-        } catch {
-            guard cloudUser == user else { return }
-            if error as? DiscordError == .loginAgain {
-                needsLogin = true
-                account = nil
-            }
-            cloudError = error.localizedDescription
-            library.log.failed("Sincronizzazione", error)
-        }
-    }
-
     // MARK: CardTrader
 
     /// Perché i prezzi di CardTrader non si possono chiedere, oppure nil. Passano dal nostro server, che riconosce
     /// chi chiede dall'accesso Discord.
     var cardTraderUnavailable: String? {
         if CardTraderConfig.standard.server == nil { return "Il server per CardTrader non è ancora configurato." }
-        return usesDiscord ? nil : "Per i prezzi accedi con Discord nelle Impostazioni."
+        return cloud.usesDiscord ? nil : "Per i prezzi accedi con Discord nelle Impostazioni."
     }
 
     func cardTrader() -> CardTrader? {
         guard cardTraderUnavailable == nil, let server = CardTraderConfig.standard.server else { return nil }
-        return CardTrader(server: server, folder: cardTraderFolder) { [weak self] renew in
-            guard let self else { throw CancellationError() }
-            return try await self.discordToken(renew: renew)
+        return CardTrader(server: server, folder: cardTraderFolder) { [cloud] renew in
+            try await cloud.accessToken(renew: renew)
         }
-    }
-
-    private func discordToken(renew: Bool) async throws -> String {
-        if account == nil, let session = Keychain.loadDiscord() {
-            account = CloudAccount(session: session) { try Keychain.saveDiscord($0) }
-        }
-        guard let account else { throw DiscordError.loginAgain }
-        return try await account.accessToken(renew: renew)
     }
 
     // MARK: Mazzi
@@ -282,4 +139,10 @@ enum Keychain {
     private static func remove(_ item: (service: String, account: String)) {
         SecItemDelete(query(item) as CFDictionary)
     }
+}
+
+struct KeychainStore: DiscordSessionStore {
+    func load() -> DiscordSession? { Keychain.loadDiscord() }
+    func save(_ session: DiscordSession) throws { try Keychain.saveDiscord(session) }
+    func delete() { Keychain.deleteDiscord() }
 }
