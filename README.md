@@ -125,6 +125,7 @@ I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-in
 - Se la tabella non accetta un mazzo (per esempio con note lunghissime) l’app dice quale; gli altri si sincronizzano lo stesso.
 - Se qualcosa non va, Impostazioni ▸ *Esporta registro…* (Mac e iPhone) salva un file di testo con avvii ed errori, senza password né token, da mandare a chi ti aiuta. L'app non lo invia mai da sola.
 - Prima di sostituire o eliminare un mazzo l’app ne mette da parte una copia (le ultime 10 per mazzo): si ritrovano sul Mac in File ▸ “Recupera mazzo…” e su iPhone nelle Impostazioni, e si recuperano come nuovo mazzo personale.
+- Per tenere una copia altrove: File ▸ *Esporta tutti i mazzi…* (su iPhone nelle Impostazioni) salva in un file tutti i mazzi con le loro versioni. *Ripristina da un archivio…* rimette quelli che mancano, come mazzi personali nuovi, e non cambia quelli che hai già.
 - Se macOS chiede di leggere il Portachiavi, scegli *Consenti sempre*: vale anche per le versioni successive.
 
 ## Play Sorcery Online

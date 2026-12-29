@@ -13,7 +13,8 @@ esac
 xcrun swift build -c release
 APP=build/DeckBuilder.app
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp icon/AppIcon.icns "$APP/Contents/Resources/"
 cp "$(xcrun swift build -c release --show-bin-path)/DeckBuilder" "$APP/Contents/MacOS/"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -22,6 +23,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>local.deckbuilder</string>
   <key>CFBundleName</key><string>Deck Builder</string>
   <key>CFBundleExecutable</key><string>DeckBuilder</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1.$BUILD_NUMBER</string>
   <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>

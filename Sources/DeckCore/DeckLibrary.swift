@@ -172,12 +172,16 @@ public final class DeckLibrary {
         let deck = backup.recovered()
         insert(deck)
         // Il mazzo recuperato ha un id nuovo: le versioni di quello di prima si copiano.
-        for var version in versions(of: backup.deck.id) {
+        copy(versions(of: backup.deck.id), to: deck.id)
+        return deck
+    }
+
+    func copy(_ versions: [DeckVersion], to deck: UUID) {
+        for var version in versions {
             version.id = UUID()
-            version.deckID = deck.id
+            version.deckID = deck
             store(version)
         }
-        return deck
     }
 
     // MARK: Sincronizzazione

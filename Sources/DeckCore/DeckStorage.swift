@@ -18,14 +18,27 @@ public struct DeckBackup: Codable, Identifiable, Sendable {
     /// Il mazzo da reinserire: una copia personale con identità nuova, così la sincronizzazione non la elimina
     /// di nuovo e non tocca l'originale.
     public func recovered() -> Deck {
-        var copy = deck
-        copy.id = UUID()
+        var copy = deck.personalCopy()
         copy.name += " (recuperato)"
+        return copy
+    }
+}
+
+extension Deck {
+    /// Lo stesso mazzo con un'identità nuova, personale e senza caricamenti.
+    func personalCopy() -> Deck {
+        var copy = self
+        copy.id = UUID()
         copy.published = [:]
         copy.pso = nil
         copy.shared = nil
         copy.updatedAt = .now
         return copy
+    }
+
+    /// Ciò che la persona ha scritto, tranne il nome e la cartella: non le date, la condivisione o i caricamenti.
+    func hasSameContent(as other: Deck) -> Bool {
+        notes == other.notes && entries == other.entries && tags == other.tags && cardTags == other.cardTags
     }
 }
 
@@ -127,9 +140,7 @@ public struct DeckStorage: Sendable {
 
     /// Mette da parte `old` se `new` ne cambia il contenuto (non per le sole date o i caricamenti).
     public func backup(_ old: Deck, ifReplacedBy new: Deck) throws {
-        let same = old.name == new.name && old.notes == new.notes && old.entries == new.entries
-            && old.tags == new.tags && old.cardTags == new.cardTags
-        if !same { try backup(old, reason: .replaced) }
+        if old.name != new.name || !old.hasSameContent(as: new) { try backup(old, reason: .replaced) }
     }
 
     public func backup(_ deck: Deck, reason: DeckBackup.Reason, at date: Date = .now) throws {
