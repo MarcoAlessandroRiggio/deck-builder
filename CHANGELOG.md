@@ -11,6 +11,8 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ## Non rilasciato
 
+## 0.1.87 — 2026-12-29
+
 ### Aggiunto
 - Mac e iPhone: *Esporta tutti i mazzi…* salva in un solo file tutti i mazzi con le loro versioni, e *Ripristina da un
   archivio…* rimette quelli che mancano senza cambiare quelli che ci sono già (menu File sul Mac, Impostazioni su iPhone).
