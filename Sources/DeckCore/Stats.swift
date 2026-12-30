@@ -108,29 +108,3 @@ public enum DeckRules {
         return issues
     }
 }
-
-public struct SampleHand: Sendable {
-    public private(set) var hand: [String] = []
-    private var atlas: [String]
-    private var spellbook: [String]
-
-    /// Mano iniziale: 3 siti e 3 incantesimi.
-    public init(deck: Deck) {
-        func pile(_ zone: Zone) -> [String] {
-            deck.entries.filter { $0.zone == zone }
-                .flatMap { Array(repeating: $0.card, count: $0.count) }
-                .shuffled()
-        }
-        atlas = pile(.atlas)
-        spellbook = pile(.spellbook)
-        for _ in 0..<3 { draw(.atlas) }
-        for _ in 0..<3 { draw(.spellbook) }
-    }
-
-    public func remaining(_ zone: Zone) -> Int { zone == .atlas ? atlas.count : spellbook.count }
-
-    public mutating func draw(_ zone: Zone) {
-        if zone == .atlas, let card = atlas.popLast() { hand.append(card) }
-        if zone == .spellbook, let card = spellbook.popLast() { hand.append(card) }
-    }
-}

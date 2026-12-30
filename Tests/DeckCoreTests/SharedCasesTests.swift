@@ -40,6 +40,12 @@ import Testing
             "odds": { try self.odds($0, catalog: analyticsCatalog) },
             "thresholdTables": { try self.thresholdTable($0, catalog: analyticsCatalog) },
             "merlin": { try self.merlin($0, catalog: analyticsCatalog) },
+            "hands": hand,
+            "handSides": {
+                .number(HandLayout.side(
+                    sites: try $0["sites"].read(), spells: try $0["spells"].read(), width: try $0["width"].read(),
+                    height: try $0["height"].read()))
+            },
             "psoBodies": { try self.psoBody($0, catalog: library) },
             "psoTakings": { try self.psoTaking($0, catalog: library) },
             "psoStatuses": { try self.psoStatus($0, catalog: library) },
@@ -331,6 +337,27 @@ import Testing
     // MARK: Play Sorcery Online
 
     /// Il risultato, oppure il messaggio dell'errore.
+    /// `steps`: il nome di un mazzo da cui pescare, i numeri delle carte da cambiare, o una carta e dove spostarla.
+    private func hand(_ input: Object) throws -> JSONValue {
+        var hand = SampleHand(atlas: try input["atlas"].read(), spellbook: try input["spellbook"].read())
+        for step in try input["steps"].read([JSONValue].self) {
+            switch step {
+            case .string: hand.draw(try JSONValue?.some(step).read())
+            case .object(let move):
+                hand.move(try move["move"].read(), to: try need(SampleHand.Place(rawValue: try move["to"].read())))
+            default: hand.mulligan(try JSONValue?.some(step).read())
+            }
+        }
+        func plain(_ place: SampleHand.Place) -> JSONValue {
+            .of(hand.cards(in: place).map { "\($0.id) \($0.zone.rawValue)/\($0.card)" })
+        }
+        return .object([
+            "cards": plain(.hand), "cemetery": plain(.cemetery), "banished": plain(.banished), "latest": .of(hand.latest.sorted()),
+            "canMulligan": .bool(hand.canMulligan),
+            "remaining": .of([hand.remaining(.atlas), hand.remaining(.spellbook)]),
+        ])
+    }
+
     private func outcome(_ work: () throws -> JSONValue) throws -> JSONValue {
         do { return try work() } catch let error as PSOError {
             return .object(["error": .string(error.localizedDescription)])

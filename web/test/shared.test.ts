@@ -29,7 +29,8 @@ import { best, noFilter, search, searchAdjust } from "../src/search.js";
 import {
   syncPlan, toApply, versionKey, versionSyncPlan, type RemoteDeck, type RemoteItem, type RemoteVersion,
 } from "../src/sync.js";
-import { courtIndex, courtLabels, deckStats } from "../src/stats.js";
+import { courtIndex, courtLabels, deckStats, SampleHand, type Place } from "../src/stats.js";
+import { handSide } from "../src/view-logic.js";
 import { fingerprint, hash, matches, newestFirst, preserving, previous, saving } from "../src/versions.js";
 
 // Da `web/build/js/test`.
@@ -215,6 +216,20 @@ const answers: Record<string, (input: any) => unknown> = {
       accessVerdict: merlinLabels[index.accessVerdict], shareVerdict: merlinLabels[index.shareVerdict],
     } : null;
   },
+  hands: ({ atlas, spellbook, steps }) => {
+    const hand = new SampleHand(atlas, spellbook);
+    for (const step of steps) {
+      if (typeof step === "string") hand.draw(step as "atlas" | "spellbook");
+      else if (Array.isArray(step)) hand.mulligan(new Set(step));
+      else hand.move(step.move, step.to);
+    }
+    const plainPlace = (place: Place) => hand.at(place).map(({ id, zone, card }) => `${id} ${zone}/${card}`);
+    return {
+      cards: plainPlace("hand"), cemetery: plainPlace("cemetery"), banished: plainPlace("banished"), latest: [...hand.latest].sort((a, b) => a - b),
+      canMulligan: hand.canMulligan, remaining: [hand.remaining("atlas"), hand.remaining("spellbook")],
+    };
+  },
+  handSides: ({ sites, spells, width, height }) => handSide(sites, spells, width, height),
   psoBodies: ({ deck, current }) => outcome(() => bodyFor(deckFrom(deck), current ?? undefined, library)),
   psoTakings: ({ deck: value, remote, account }) => {
     const deck = freeze(deckFrom(value));

@@ -124,10 +124,11 @@ private func sampleDeck() -> Deck {
 
 @Test func sampleHandDrawsThreeAndThree() {
     var hand = SampleHand(deck: sampleDeck())
-    #expect(hand.hand.count == 6)
+    #expect(hand.cards.count == 6)
     #expect(hand.remaining(.spellbook) == 1)
     hand.draw(.atlas)  // atlas esaurito
-    #expect(hand.hand.count == 6)
+    #expect(hand.cards.count == 6)
+    #expect(hand.canMulligan)
 }
 
 @Test func decksSurviveARoundTripOnDisk() throws {

@@ -11,7 +11,15 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ## Non rilasciato
 
+### Aggiunto
+- Mac e web app: nella *Mano di prova* c'è il *Mulligan…*: si scelgono fino a 3 carte, che vanno in fondo al loro mazzo, e se ne
+  pescano altrettante. Una volta sola, prima di pescare o di spostare carte.
+- Mac e web app: nella *Mano di prova* ci sono il *Cimitero* e l'*Esilio*. Le carte si trascinano dalla mano ai due riquadri, da uno
+  all'altro e di nuovo in mano; le stesse mosse sono nel menu contestuale della carta e, sul sito, sotto la carta ingrandita.
+
 ### Cambiato
+- Mac e web app: la *Mano di prova* ha un aspetto nuovo. Siti sopra (dritti anche sul sito) e incantesimi sotto, ognuno con il suo
+  pulsante *Pesca*; le carte si adattano alla finestra, quelle appena arrivate hanno un bordo colorato e un clic le ingrandisce.
 - iPhone: `reinstall.sh`, lanciato da un terminale, dice lì se l'app è stata installata ed esce con un errore se non lo è.
 
 ## 0.1.87 — 2026-12-29
