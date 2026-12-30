@@ -15,6 +15,8 @@
 # piccola app notifier/ (compilata qui la prima volta); al primo avviso vanno autorizzate in Impostazioni di Sistema
 # ▸ Notifiche ▸ «Deck Builder per iPhone», meglio con stile «Avvisi» così restano a schermo finché non rispondi.
 #
+# Lanciato da un terminale dice lì com'è andata ed esce con un errore se l'app non è stata installata.
+#
 # Variabili: DEVICE_ID (UDID o nome del telefono, se ce n'è più di uno), MAX_AGE_DAYS (4), WARN_AGE_DAYS (5),
 # FORCE=1 (reinstalla subito), TEST_NOTIFY=1 (manda una notifica di prova ed esce).
 set -u
@@ -32,7 +34,11 @@ SCRIPT="$ROOT/iPhone/scripts/reinstall.sh"
 PREFIX=$(sed -n 's/^BUNDLE_ID_PREFIX *= *//p' "$ROOT/iPhone/Config/Local.xcconfig" 2>/dev/null | tail -1)
 [ -n "$PREFIX" ] || { echo "manca BUNDLE_ID_PREFIX in iPhone/Config/Local.xcconfig" >&2; exit 1; }
 
-log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; }
+# Lanciato a mano da un terminale: l'esito va detto anche lì, non solo nel log.
+BY_HAND=0
+[ -t 1 ] && BY_HAND=1
+say() { if [ "$BY_HAND" = 1 ]; then echo "$*"; fi; }
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; say "$*"; }
 
 # Una data (CreationDate o ExpirationDate) del profilo di firma dentro l'app, in secondi; niente se non si legge.
 profile_date() {
@@ -77,7 +83,7 @@ fi
 LOCK="$STATE/lock"
 if ! mkdir "$LOCK" 2>/dev/null; then
     # Un blocco rimasto da più di un'ora è di un'esecuzione interrotta.
-    if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +60 2>/dev/null)" ]; then rmdir "$LOCK"; mkdir "$LOCK" || exit 0; else exit 0; fi
+    if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +60 2>/dev/null)" ]; then rmdir "$LOCK"; mkdir "$LOCK" || exit 0; else say "un'altra reinstallazione è in corso"; exit "$BY_HAND"; fi
 fi
 trap 'rmdir "$LOCK"' EXIT
 
@@ -89,6 +95,7 @@ case "$MAX_AGE_DAYS" in ''|*[!0-9]*) MAX_AGE_DAYS=4 ;; esac
 case "$WARN_AGE_DAYS" in ''|*[!0-9]*) WARN_AGE_DAYS=5 ;; esac
 AGE_DAYS=$(( (NOW - LAST) / 86400 ))
 if [ "${FORCE:-0}" != 1 ] && [ "$LAST" -gt 0 ] && [ "$AGE_DAYS" -lt "$MAX_AGE_DAYS" ]; then
+    say "firma di $AGE_DAYS giorni fa, si rinnova dopo $MAX_AGE_DAYS: niente da fare (FORCE=1 reinstalla subito)"
     exit 0
 fi
 
@@ -197,6 +204,9 @@ if [ "$RESULT" = 2 ]; then
     if [ "${FORCE:-0}" = 1 ] || { [ "$LAST" -gt 0 ] && [ "$AGE_DAYS" -ge "$WARN_AGE_DAYS" ]; }; then
         notify_daily unreachable "La firma sta per scadere e l'iPhone non si trova: sbloccalo sulla stessa rete Wi-Fi del Mac (o collegalo), poi premi Riprova."
     fi
-    exit 0
+    say "NON installata: sblocca l'iPhone e tienilo sulla stessa rete Wi-Fi, o collega il cavo, e riprova"
+    # Per l'agente un telefono lontano è normale; a mano invece è un tentativo fallito.
+    exit "$BY_HAND"
 fi
+[ "$RESULT" = 0 ] || say "NON installata: dettagli in $STATE (build.log, install.log)"
 exit "$RESULT"

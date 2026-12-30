@@ -289,9 +289,6 @@ Dall'assessment di robustezza (dicembre 2026), voci non fatte (le altre sono nel
 
 Dall'iniziativa *Pronto per l'uso quotidiano del gruppo*:
 - Provare una volta, con calma, il ripristino della tabella su AWS (README di `deck-builder-infra`): finora solo dati finti.
-- `deck-builder-infra`: cambiare `AlertEmail` fa fallire il deploy, perché l'avviso di spesa ha un nome fisso e AWS non riesce a
-  sostituirlo (tutto torna com'era). Togliere `budgetName`, con un test. Fino ad allora: deploy senza il parametro.
-- `iPhone/scripts/reinstall.sh` non dice nel terminale se l'installazione è riuscita: l'esito è solo nel log.
 
 Dall'iniziativa *Confronto fra due liste*:
 - Applicare le differenze al mazzo: non chiesto finora.
