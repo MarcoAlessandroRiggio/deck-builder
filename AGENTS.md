@@ -296,6 +296,10 @@ npm run publish-site        # carica il sito a mano: di norma lo fa la CI. Solo 
 
 Le pull request eseguono build e test ma non pubblicano nulla.
 
+Se *Test e build* fallisce dopo 15 minuti senza aver eseguito nessun passo («The job was not acquired by Runner»), GitHub non
+aveva un Mac libero: il codice non c'entra, si rilancia con `gh run rerun <id> --failed`. Su `main` finché non passa la release
+non esce.
+
 I test che richiedono rete o dati veri si attivano con variabili d'ambiente e **in CI non girano**. Basta che la
 variabile esista (anche `=0` la attiva):
 

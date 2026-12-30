@@ -13,42 +13,6 @@ Le cose che vogliamo fare, con i passi, i follow-up e le domande aperte. Lo tien
 
 ---
 
-## Pronto per l'uso quotidiano del gruppo
-
-**Stato:** In corso (dal 29/12/2026). **Perché:** dall'assessment del 29/12/2026: il progetto regge per il gruppo privato,
-restano alcuni punti che possono fermare aggiornamenti o sincronizzazione senza che nessuno se ne accorga.
-
-- [x] 1. Aggiornamenti Mac senza token GitHub (il repository è pubblico), con un avviso se la ricerca fallisce da giorni.
-- [x] 2. Un mazzo rifiutato dalla tabella non ferma più la sincronizzazione degli altri (app e sito).
-- [x] 3. Azioni di `ci.yml` fissate a un commit, come in `web.yml`.
-- [x] 4. Impostazioni di GitHub: `main` solo da pull request con i test obbligatori, ricerca dei segreti.
-- [x] 5. Campi sconosciuti conservati anche dentro `DeckEntry` (app e sito).
-- [x] 6. Log locali esportabili dalle app e un allarme sugli errori delle Lambda (scritto: vale dopo il deploy qui sotto).
-- [ ] Deploy dell'allarme in `deck-builder-infra`, con `AlertEmail`, e conferma della mail di AWS (li fa il proprietario).
-- [x] 7. Accesso e cambio utente di Mac e iPhone in `DeckCore`, con i test.
-- [x] 8a. Esportazione e ripristino di tutti i mazzi; procedura di ripristino della tabella (README di `deck-builder-infra`);
-  `aws-cdk-lib` aggiornato.
-- [x] 8b. Icona di Mac e iPhone: tre carte con i quattro elementi, scelta dal proprietario il 29/12/2026.
-- [x] Prova a mano: accedere, scollegarsi e rientrare con Discord dopo il passo 7, sul Mac.
-- [ ] La stessa prova su iPhone.
-- [ ] Prova a mano: *Esporta tutti i mazzi…* e *Ripristina da un archivio…* sul Mac (su iPhone provati nel simulatore).
-- [ ] Prova a mano: il ripristino della tabella su AWS, una volta, prima che serva.
-- [ ] Prova a mano: un aggiornamento vero del Mac senza token, da una release alla successiva.
-
-Decisioni (29/12/2026): si isolano solo i rifiuti che riguardano un elemento (`ValidationException`, 413); rete, accesso e
-troppe richieste fermano ancora tutto. Se il mazzo è rifiutato si saltano anche i suoi segnaposto e le sue versioni.
-I campi sconosciuti di una carta la seguono solo quando si spostano tutte le copie: di una parte non si sa se valgano.
-Il registro non parte mai da solo: lo esporta la persona. L'allarme conta le risposte 5xx (3 in un'ora), non `Errors`, perché le
-Lambda rispondono 502 anche ai guasti che gestiscono; PSO e i prezzi non scrivono nel registro, l'errore si vede a schermo.
-
-Il ripristino aggiunge soltanto: ogni mazzo entra come personale con un'identità nuova, perché con la sua la sincronizzazione
-potrebbe eliminarlo di nuovo. Per lo stesso motivo non si ricopiano elementi vecchi nella tabella: se ne ricava un archivio.
-
-Il proprietario ha scelto le pull request (29/12/2026), non un'approvazione prima della release. Nessuna approvazione
-richiesta: chi apre una pull request non può approvare la propria.
-
----
-
 ## Ricerca carte con i prezzi (iPhone)
 
 **Stato:** In corso (fatte Trolls of the Realm, Cardmarket e CardTrader, provata sul telefono). **Perché:** cercare una carta e vedere a video quanto costa su Cardmarket,
@@ -313,7 +277,7 @@ contatore di vita sono solo su iPhone: fuori dal piano.
 ## Follow-up a sé
 
 Dall'assessment di robustezza (dicembre 2026), voci non fatte (le altre sono nel changelog):
-- Campi sconosciuti anche dentro `DeckEntry`; limite alle versioni «nel futuro» già in tabella (oggi si correggono
+- Limite alle versioni «nel futuro» già in tabella (oggi si correggono
   solo quelle locali); il Mac non imposta `kSecAttrAccessible`; Portachiavi unico per Mac e iPhone (oggi duplicato).
 - Aggiornamento: l'app installata firmata ad hoc non confronta il team (voluto); non c'è un test con un certificato vero.
 - Copie di riserva dei mazzi eliminati: non si potano mai (sono dati di recupero, poco spazio); da decidere se
@@ -322,6 +286,12 @@ Dall'assessment di robustezza (dicembre 2026), voci non fatte (le altre sono nel
   torna al giro dopo, senza perdite.
 - Il menu «Sposta in» della galleria (Mac) non esclude l'Avatar come gli altri due: da uniformare a
   `Zone.moveTargets`. Lo stato dei caricamenti PSO (`outdated` in `PSOViews`) è deciso nella view.
+
+Dall'iniziativa *Pronto per l'uso quotidiano del gruppo*:
+- Provare una volta, con calma, il ripristino della tabella su AWS (README di `deck-builder-infra`): finora solo dati finti.
+- `deck-builder-infra`: cambiare `AlertEmail` fa fallire il deploy, perché l'avviso di spesa ha un nome fisso e AWS non riesce a
+  sostituirlo (tutto torna com'era). Togliere `budgetName`, con un test. Fino ad allora: deploy senza il parametro.
+- `iPhone/scripts/reinstall.sh` non dice nel terminale se l'installazione è riuscita: l'esito è solo nel log.
 
 Dall'iniziativa *Confronto fra due liste*:
 - Applicare le differenze al mazzo: non chiesto finora.
@@ -344,6 +314,8 @@ Dall'iniziativa *Analytics: siti con soglia dal testo e mulligan*:
 
 ## Concluse
 
+- *Pronto per l'uso quotidiano del gruppo*: vedi `CHANGELOG.md`, da 0.1.81 a 0.1.87; provata su Mac e iPhone il 30/12/2026
+  (aggiornamento automatico, accesso con Discord, esportazione e ripristino), allarme sulle Lambda attivo.
 - *Indice di Merlino in Analytics (Mac)*: vedi `CHANGELOG.md`, 0.1.68.
 - *Contatore usabile da una persona sola: mana, turno unico, colori, schermo acceso (iPhone)*: vedi `CHANGELOG.md`, 0.1.51;
   provato sul telefono.
