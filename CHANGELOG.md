@@ -14,6 +14,9 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 ### Cambiato
 - iPhone: `reinstall.sh`, lanciato da un terminale, dice lì se l'app è stata installata ed esce con un errore se non lo è.
 
+### Corretto
+- iPhone: nel *Confronto*, con le carte uguali nascoste, il titolo di ogni zona conta tutte le sue carte e non solo quelle cambiate.
+
 ## 0.1.87 — 2026-12-29
 
 ### Aggiunto

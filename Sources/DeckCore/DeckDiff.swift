@@ -23,9 +23,17 @@ public struct DeckDiff: Equatable, Sendable {
     public struct Section: Equatable, Sendable, Identifiable {
         public var zone: Zone
         public var rows: [Row]
-        public var mine: Int { rows.reduce(0) { $0 + $1.mine } }
-        public var theirs: Int { rows.reduce(0) { $0 + $1.theirs } }
+        /// Le carte di tutta la zona nelle due liste, anche quando `rows` tiene solo le differenze.
+        public let mine: Int
+        public let theirs: Int
         public var id: Zone { zone }
+
+        init(zone: Zone, rows: [Row]) {
+            self.zone = zone
+            self.rows = rows
+            mine = rows.reduce(0) { $0 + $1.mine }
+            theirs = rows.reduce(0) { $0 + $1.theirs }
+        }
     }
 
     /// Le zone con almeno una carta in una delle due liste, con tutte le carte (anche quelle uguali).
@@ -54,8 +62,9 @@ public struct DeckDiff: Equatable, Sendable {
     public func visibleSections(includingEqual: Bool) -> [Section] {
         if includingEqual { return sections }
         return sections.compactMap { section in
-            let rows = section.rows.filter { $0.delta != 0 }
-            return rows.isEmpty ? nil : Section(zone: section.zone, rows: rows)
+            var changed = section
+            changed.rows.removeAll { $0.delta == 0 }
+            return changed.rows.isEmpty ? nil : changed
         }
     }
 }

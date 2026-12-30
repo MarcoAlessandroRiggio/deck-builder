@@ -37,6 +37,17 @@ private func deck(_ entries: [(String, Zone, Int)]) -> Deck {
     #expect(diff.visibleSections(includingEqual: true).map(\.zone) == [.spellbook, .atlas])
 }
 
+@Test func zoneTotalsCountTheWholeZoneWhenEqualCardsAreHidden() {
+    let diff = DeckDiff(
+        deck([("bolt", .spellbook, 4), ("axe", .spellbook, 3)]),
+        deck([("bolt", .spellbook, 4), ("axe", .spellbook, 1)]),
+        catalog: catalog)
+    let shown = diff.visibleSections(includingEqual: false)
+
+    #expect(shown[0].rows.map(\.card) == ["axe"])
+    #expect(shown[0].mine == 7 && shown[0].theirs == 5)
+}
+
 @Test func diffShowsCardMovedBetweenZonesInBoth() {
     let diff = DeckDiff(
         deck([("bolt", .spellbook, 1)]), deck([("bolt", .collection, 1)]), catalog: catalog)
