@@ -18,7 +18,7 @@ import {
 import { answer, material } from "../src/analysis.js";
 import { merlinIndex } from "../src/merlin.js";
 import { thresholdTable } from "../src/odds.js";
-import { SampleHand } from "../src/stats.js";
+import { SampleHand, toggling } from "../src/stats.js";
 
 const card = (slug: string, engine: Partial<Card["engine"]> = {}, printings: Card["printings"] = []): Card => ({
   name: slug.toUpperCase(), slug, printings,
@@ -320,15 +320,22 @@ test("la mano di prova pesca tre siti e tre incantesimi, senza doppioni né cart
     { card: "sito", zone: "atlas" as const, count: 5 }, { card: "magia", zone: "spellbook" as const, count: 2 },
     { card: "altra", zone: "spellbook" as const, count: 2 }, { card: "riserva", zone: "collection" as const, count: 9 },
   ];
-  const sample = new SampleHand(entries);
-  assert.equal(sample.hand.length, 6);
+  const sample = SampleHand.deal(entries);
+  assert.equal(sample.cards.length, 6);
   assert.deepEqual([sample.remaining("atlas"), sample.remaining("spellbook")], [2, 1]);
   for (let i = 0; i < 5; i += 1) { sample.draw("atlas"); sample.draw("spellbook"); }
-  assert.deepEqual([...sample.hand].sort(), ["altra", "altra", "magia", "magia", "sito", "sito", "sito", "sito", "sito"]);
-  assert.deepEqual(new SampleHand([]).hand, []);
+  assert.deepEqual(sample.cards.map(({ card }) => card).sort(), ["altra", "altra", "magia", "magia", "sito", "sito", "sito", "sito", "sito"]);
+  assert.deepEqual(SampleHand.deal([]).cards, []);
   // Ogni ordine può uscire: con numeri diversi la mano cambia.
-  const hand = (random: number) => new SampleHand(entries, () => random).hand.slice(3).join();
+  const hand = (random: number) => SampleHand.deal(entries, () => random).from("spellbook").map(({ card }) => card).join();
   assert.notEqual(hand(0), hand(0.99));
+});
+
+test("per il mulligan si scelgono al massimo tre carte", () => {
+  const three = [4, 1, 2].reduce((chosen, id) => toggling(id, chosen), new Set<number>() as ReadonlySet<number>);
+  assert.deepEqual([...three], [4, 1, 2]);
+  assert.deepEqual([...toggling(5, three)], [4, 1, 2]);
+  assert.deepEqual([...toggling(1, three)], [4, 2]);
 });
 
 test("l'asse del grafico contiene il valore più alto con pochi numeri tondi", () => {

@@ -333,6 +333,22 @@ Dall'iniziativa *Analytics: siti con soglia dal testo e mulligan*:
 - Con il mulligan e una soglia di quattro elementi la tabella impiega fino a ~0,1 s: se cresce, rendere
   incrementale il calcolo per mano iniziale.
 
+---
+
+## Mano di prova: aspetto nuovo, mulligan, cimitero ed esilio (Mac e web app)
+
+**Stato:** In attesa (fatta e controllata a occhio con mazzi di prova; manca la prova dell'utente). **Perché:** la schermata non piaceva:
+siti coricati (sito) o sparsi fra gli incantesimi (Mac), carte in ordine sparso, comandi lontani, nessun mulligan.
+
+Scelte dell'utente (30/12/2026): aspetto approvato sulle immagini di prova; solo Mac e sito, non iPhone; con il mulligan.
+
+- [x] Regole (`SampleHand`) e misure (`HandLayout`) in `DeckCore`, con test e casi condivisi (`hands`, `handSides`).
+- [x] Schermata Mac (`SampleHandView`) e del sito (`sample-hand.ts`).
+- [x] Cimitero ed esilio, con le carte da trascinare (chiesto dall'utente il 30/12/2026). Spostare una carta chiude il mulligan.
+- [ ] Prova a mano dell'utente, in particolare il trascinamento sul Mac (sul sito è provato nel browser).
+
+---
+
 ## Concluse
 
 - *Pronto per l'uso quotidiano del gruppo*: vedi `CHANGELOG.md`, da 0.1.81 a 0.1.87; provata su Mac e iPhone il 30/12/2026

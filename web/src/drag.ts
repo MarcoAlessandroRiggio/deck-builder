@@ -4,7 +4,9 @@
 export type Dragged =
   /** Voci del mazzo (`entryID`) e il tag da cui partono, se la vista è per tag. */
   | { kind: "cards"; ids: string[]; tag?: string }
-  | { kind: "deck"; id: string };
+  | { kind: "deck"; id: string }
+  /** Una carta della mano di prova. */
+  | { kind: "held"; id: number };
 
 let current: Dragged | undefined;
 let target: HTMLElement | undefined;

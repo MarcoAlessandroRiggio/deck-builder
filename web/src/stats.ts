@@ -91,12 +91,47 @@ export function courtIndex({ entries }: Entries, catalog: Catalog): CourtIndex |
 
 type Pile = Extract<Zone, "atlas" | "spellbook">;
 
-/** Tre siti e tre incantesimi, poi si pesca da dove si vuole. */
-export class SampleHand {
-  readonly hand: string[] = [];
-  private readonly piles: Record<Pile, string[]>;
+/** Una carta in mano: le copie uguali restano distinte, ognuna con il suo numero. */
+export interface Held { readonly id: number; readonly card: string; readonly zone: Pile }
 
-  constructor(entries: readonly DeckEntry[], random: () => number = Math.random) {
+/** Dove può stare una carta pescata, con il nome e il comando che ci porta una carta (`SampleHand.Place`). */
+export const places = {
+  hand: { label: "Mano", command: "Riprendi in mano" },
+  cemetery: { label: "Cimitero", command: "Metti nel cimitero" },
+  banished: { label: "Esilio", command: "Metti in esilio" },
+} as const;
+export type Place = keyof typeof places;
+export const allPlaces = Object.keys(places) as Place[];
+
+/** Quante carte si possono cambiare con il mulligan. */
+export const mulliganLimit = 3;
+
+/** Tre siti e tre incantesimi, un mulligan facoltativo, poi si pesca e si spostano le carte (`SampleHand` in `DeckCore`). */
+export class SampleHand {
+  /** Le carte in mano. */
+  readonly cards: Held[] = [];
+  private readonly away: Record<Exclude<Place, "hand">, Held[]> = { cemetery: [], banished: [] };
+  /** Le carte arrivate con l'ultima pescata o con il mulligan; nessuna nella mano iniziale. */
+  latest: ReadonlySet<number> = new Set();
+  /** Si cambia una volta sola, prima di pescare o di spostare carte. */
+  canMulligan: boolean;
+  /** In cima c'è l'ultima carta dell'elenco. */
+  private readonly piles: Record<Pile, string[]>;
+  private nextID = 0;
+
+  /** Da due mazzi già in ordine, con la prima carta in cima. */
+  constructor(atlas: readonly string[], spellbook: readonly string[]) {
+    this.piles = { atlas: [...atlas].reverse(), spellbook: [...spellbook].reverse() };
+    for (const zone of ["atlas", "spellbook"] as const) {
+      for (let i = 0; i < 3; i += 1) {
+        const card = this.take(zone);
+        if (card) this.cards.push(card);
+      }
+    }
+    this.canMulligan = this.cards.length > 0;
+  }
+
+  static deal(entries: readonly DeckEntry[], random: () => number = Math.random) {
     const pile = (zone: Pile) => {
       const cards = entries.filter((entry) => entry.zone === zone).flatMap(({ card, count }) => Array<string>(count).fill(card));
       for (let i = cards.length - 1; i > 0; i -= 1) {
@@ -105,14 +140,65 @@ export class SampleHand {
       }
       return cards;
     };
-    this.piles = { atlas: pile("atlas"), spellbook: pile("spellbook") };
-    for (const zone of ["atlas", "spellbook"] as const) for (let i = 0; i < 3; i += 1) this.draw(zone);
+    return new SampleHand(pile("atlas"), pile("spellbook"));
   }
 
   remaining(zone: Pile) { return this.piles[zone].length; }
 
-  draw(zone: Pile) {
-    const card = this.piles[zone].pop();
-    if (card !== undefined) this.hand.push(card);
+  from(zone: Pile) { return this.cards.filter((held) => held.zone === zone); }
+
+  /** Le carte di un posto, nell'ordine in cui ci sono arrivate. */
+  at(place: Place): readonly Held[] { return this.list(place); }
+
+  placeOf(id: number) { return allPlaces.find((place) => this.list(place).some((held) => held.id === id)); }
+
+  /** Il mazzo ha dato almeno una carta di questa zona, dovunque sia adesso. */
+  hasDrawn(zone: Pile) { return allPlaces.some((place) => this.list(place).some((held) => held.zone === zone)); }
+
+  /** Sposta una carta in fondo a un altro posto; se c'è già, o non esiste, non fa nulla. */
+  move(id: number, place: Place) {
+    const old = this.placeOf(id);
+    if (old === undefined || old === place) return;
+    const from = this.list(old);
+    this.list(place).push(...from.splice(from.findIndex((held) => held.id === id), 1));
+    this.latest = new Set([...this.latest].filter((other) => other !== id));
+    this.canMulligan = false;
   }
+
+  private list(place: Place) { return place === "hand" ? this.cards : this.away[place]; }
+
+  draw(zone: Pile) {
+    const card = this.take(zone);
+    if (!card) return;
+    this.cards.push(card);
+    this.latest = new Set([card.id]);
+    this.canMulligan = false;
+  }
+
+  /** Le carte scelte vanno in fondo al loro mazzo e altrettante ne prendono il posto; se non si può, non fa nulla. */
+  mulligan(chosen: ReadonlySet<number>) {
+    const places = [...this.cards.keys()].filter((index) => chosen.has(this.cards[index]!.id));
+    if (!this.canMulligan || places.length === 0 || places.length > mulliganLimit) return;
+    for (const index of places) this.piles[this.cards[index]!.zone].unshift(this.cards[index]!.card);
+    const latest = new Set<number>();
+    for (const index of places) {
+      const card = this.take(this.cards[index]!.zone);
+      if (!card) continue;
+      this.cards[index] = card;
+      latest.add(card.id);
+    }
+    this.latest = latest;
+    this.canMulligan = false;
+  }
+
+  private take(zone: Pile): Held | undefined {
+    const card = this.piles[zone].pop();
+    return card === undefined ? undefined : { id: this.nextID++, card, zone };
+  }
+}
+
+/** La scelta delle carte da cambiare dopo un clic su una di esse: oltre il limite non se ne aggiungono. */
+export function toggling(id: number, chosen: ReadonlySet<number>): ReadonlySet<number> {
+  if (chosen.has(id)) return new Set([...chosen].filter((other) => other !== id));
+  return chosen.size < mulliganLimit ? new Set([...chosen, id]) : chosen;
 }

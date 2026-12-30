@@ -128,7 +128,8 @@ export function openMenu(label: string, at: { x: number; y: number }, items: Men
       buttons.at(next % buttons.length)?.focus();
     },
   }, ...buttons);
-  document.body.append(menu);
+  // Fuori dalla finestra aperta il menu non riceverebbe i clic.
+  ([...document.querySelectorAll("dialog[open]")].at(-1) ?? document.body).append(menu);
   menu.showPopover();
   const { width, height } = menu.getBoundingClientRect();
   menu.style.left = `${Math.max(8, Math.min(at.x, innerWidth - width - 8))}px`;

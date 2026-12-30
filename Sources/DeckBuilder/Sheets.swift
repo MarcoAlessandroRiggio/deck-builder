@@ -242,39 +242,6 @@ struct RecoverSheet: View {
     }
 }
 
-struct SampleHandSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var hand: SampleHand?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Mano di prova").font(.title2.bold())
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
-                    ForEach(Array((hand?.hand ?? []).enumerated()), id: \.offset) { _, slug in
-                        if let card = model.catalog[slug] { CardImage(card: card, maxPixels: 420) }
-                    }
-                }
-            }
-            HStack {
-                Button("Nuova mano") { deal() }
-                Button("Pesca dall'Atlas (\(hand?.remaining(.atlas) ?? 0))") { hand?.draw(.atlas) }
-                    .disabled(hand?.remaining(.atlas) == 0)
-                Button("Pesca dallo Spellbook (\(hand?.remaining(.spellbook) ?? 0))") { hand?.draw(.spellbook) }
-                    .disabled(hand?.remaining(.spellbook) == 0)
-                Spacer()
-                Button("Chiudi") { dismiss() }.keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(20)
-        .frame(width: 720, height: 560)
-        .onAppear(perform: deal)
-    }
-
-    private func deal() { hand = model.selectedDeck.map(SampleHand.init) }
-}
-
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var newAccount = ""

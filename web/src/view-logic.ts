@@ -152,3 +152,25 @@ export function addingName(typed: string, names: readonly string[]): readonly st
 
 /** Quante carte si vedono in una pila della galleria: oltre quattro basta il numero. */
 export const pileLayers = (count: number) => Math.min(Math.max(count, 1), 4);
+
+// MARK: Mano di prova
+
+/** Come `HandLayout` in `DeckCore`: lo spazio fra le carte e la larghezza di una carta divisa per l'altezza. */
+export const handSpacing = 12;
+const cardRatio = 0.716;
+
+/**
+ * Il lato lungo più grande con cui siti (orizzontali) e incantesimi (verticali) stanno in `width` × `height`; sotto il
+ * minimo le carte restano leggibili e si scorre.
+ */
+export function handSide(sites: number, spells: number, width: number, height: number) {
+  const tall = (count: number, wide: number, high: number) => {
+    if (count === 0) return 0;
+    const rows = Math.ceil(count / Math.max(1, Math.floor((width + handSpacing) / (wide + handSpacing))));
+    return rows * high + (rows - 1) * handSpacing;
+  };
+  for (let side = 300; side > 128; side -= 1) {
+    if (side <= width && tall(sites, side, side * cardRatio) + tall(spells, side * cardRatio, side) <= height) return side;
+  }
+  return 128;
+}

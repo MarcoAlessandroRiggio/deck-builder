@@ -142,7 +142,7 @@ struct CardImage: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10)
-                .aspectRatio(0.716, contentMode: .fit)
+                .aspectRatio(card.engine.type == "Site" ? 1 / 0.716 : 0.716, contentMode: .fit)
                 .background(.quaternary)
             }
         }
