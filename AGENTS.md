@@ -110,7 +110,8 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `Decklist.swift`, `Curiosa.swift` | esportazione/importazione testuale e import da link Curiosa |
 | `PSO.swift`, `PSOClient.swift` | Play Sorcery Online: dati e decisioni (corpo da inviare, collegamento `Deck.pso`, stato e azione) e richieste alla Lambda `PsoBroker`, che custodisce secret e token |
 | `DeckDiff.swift`, `Comparison.swift` | confronto fra due liste, zona per zona (senza Maybeboard); `Comparison` tiene le scelte della schermata (mazzo, altra lista, testo o link) e decide qual è «l'altra lista»; la pagina Analytics (Mac) affianca due `DeckStatsView`. Usati da Mac e iPhone |
-| `Stats.swift` | `DeckStats`, `DeckRules` (limiti di copie per rarità, minimi del mazzo, massimo Collection; l'eccezione "any number of" nel testo della carta) e `SampleHand` |
+| `Stats.swift` | `DeckStats`, `DeckRules` (limiti di copie per rarità, minimi del mazzo, massimo Collection; l'eccezione "any number of" nel testo della carta) |
+| `SampleHand.swift` | mano di prova: `SampleHand` (3 siti e 3 incantesimi, mulligan di al massimo 3 carte una volta sola, prima di pescare o di spostare carte; `Place`: mano, cimitero, esilio; carte appena arrivate) e `HandLayout` (misura delle carte perché le due sezioni stiano nella finestra). Usata da Mac e sito |
 | `DeckStorage.swift`, `DeckLibrary.swift` | un file JSON per mazzo, con copie di riserva (`DeckBackup`, in `decks-backups`) prima di sostituzioni ed eliminazioni; `DeckLibrary` (`@MainActor @Observable`) raccoglie i mazzi, le modifiche con annulla, le eliminazioni e la sincronizzazione (usata da Mac e iPhone; nei test la tabella si finge con `DeckTable.transport`) |
 | `DeckArchive.swift` | archivio di tutti i mazzi e delle versioni in un file (`format` 1; un elemento illeggibile non ferma gli altri) e ripristino: aggiunge soltanto, con identità nuove. Lo produce anche `scripts/archive.mjs` di `deck-builder-infra` dalla tabella: se cambia il formato, cambia anche lì |
 | `DeckSync.swift`, `AWS.swift` | piano di sincronizzazione con DynamoDB; firma SigV4, STS e DynamoDB senza SDK |
@@ -135,7 +136,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 `DeckLibrary`. Ogni modifica a un mazzo passa da `AppModel.update(_:undo:_:)`, che la gira alla libreria (salvataggio,
 annullamento, sincronizzazione).
 `DeckBuilderApp` (ingresso e menu), `ContentView` (barra laterale), `DeckEditorView`, `AnalyticsView`, `InspectorPane` (anteprima), `CardViews`, `ElementIcon`, `MerlinIcon` (segno dell'indice di Merlino), `CourtIcon` (segno dell'indice delle corti), `FlowLayout` (componenti), `DeckListPane` (elenco a tre colonne), `DeckGalleryView`
-(immagini), `AddCardsPane` (ricerca e, a destra, `DeckSidePane`: l'aggiunta di carte avviene dentro la finestra del mazzo, non in un foglio), `Sheets` (import, pubblicazione, mano di prova, impostazioni), `CloudSync`
+(immagini), `AddCardsPane` (ricerca e, a destra, `DeckSidePane`: l'aggiunta di carte avviene dentro la finestra del mazzo, non in un foglio), `Sheets` (import, pubblicazione, impostazioni), `SampleHandView` (mano di prova), `CloudSync`
 (Portachiavi e schermate della sincronizzazione), `VersionsView` (versioni del mazzo), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone), `FolderDrop` (rilascio sulle cartelle),
 `Archive` (esportazione e ripristino di tutti i mazzi),
 `ThresholdOddsView` (probabilità di soglia, dentro Analytics), `CompareView` (sezione Confronto), `PSOViews` (account, caricamento e import PSO).
@@ -208,7 +209,7 @@ npm run publish-site        # carica il sito a mano: di norma lo fa la CI. Solo 
 - **Ogni modifica passa da `Library`** (`edit`, `insert`, `trash`…): rilegge l'archivio sotto un blocco comune a tutte le
   schede e scrive in una sola transazione. `note` è come `edit` ma fuori da *Annulla* (collegamenti e caricamenti PSO). Mai scrivere in IndexedDB o in tabella da altre parti. Le scritture in tabella sono vere e
   arrivano a Mac e iPhone: si prova con `/demo`, non con l'account di qualcuno.
-- **Casi condivisi con Swift** (`Tests/Shared/cases.json`): formato, modifiche, limiti, ricerca, raggruppamenti, confronti, versioni, liste, statistiche, soglie, indici, PSO, annulla e sincronizzazione si provano
+- **Casi condivisi con Swift** (`Tests/Shared/cases.json`): formato, modifiche, limiti, ricerca, raggruppamenti, confronti, versioni, liste, statistiche, soglie, indici, mano di prova, PSO, annulla e sincronizzazione si provano
   sugli stessi casi in `SharedCasesTests.swift` e `web/test/shared.test.ts`. Il riferimento è `DeckCore`: se cambia una regola,
   o si aggiunge un caso, `SHARED_CASES_WRITE=1 swift test --filter SharedCases` riscrive i risultati (`expected`): rileggi le
   differenze, poi adegua il TypeScript. Mai scriverli a mano. Elenco dei mazzi e immagini non sono ancora lì.
