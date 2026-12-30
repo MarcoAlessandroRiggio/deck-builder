@@ -181,7 +181,7 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
 Sito statico in TypeScript per chi non ha un Mac: si gestiscono i mazzi e si modificano le carte
 (ricerca, copie, spostamenti, tag, raggruppamenti, trascinamento, liste, versioni, confronto, Analytics, mano di prova, Play Sorcery Online), anche senza connessione. Nessuna dipendenza nel sito: solo
 `typescript` e i tipi di Node per compilare e provare. L'infrastruttura (S3, CloudFront, `/broker`, `/pso`) è in
-`deck-builder-infra`; stato e passi in `INITIATIVE.md`.
+`deck-builder-infra`.
 
 ```bash
 cd web && npm ci
