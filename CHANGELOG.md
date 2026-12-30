@@ -11,6 +11,11 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ## Non rilasciato
 
+### Aggiunto
+- iPhone: nel contatore di vita c'è un orologio da scacchi facoltativo, spento di serie (menu «…» o Impostazioni). Ogni giocatore ha
+  20 minuti e riceve 10 secondi quando passa il turno (si possono cambiare); si passa il turno toccando la propria fascia, c'è la
+  pausa e a tempo finito il telefono avvisa, senza bloccare vita e mana.
+
 ### Cambiato
 - iPhone: `reinstall.sh`, lanciato da un terminale, dice lì se l'app è stata installata ed esce con un errore se non lo è.
 

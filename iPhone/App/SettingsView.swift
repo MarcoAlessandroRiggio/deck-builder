@@ -48,6 +48,14 @@ struct SettingsView: View {
             } footer: {
                 Text("Mentre il contatore è aperto lo schermo non si oscura; fuori dal contatore torna normale.")
             }
+            Section {
+                // Le altre righe non hanno icone: servono solo nel menu del contatore.
+                ClockOptions().labelStyle(.titleOnly)
+            } header: {
+                Text("Orologio del contatore")
+            } footer: {
+                Text("Un orologio da scacchi: ogni giocatore ha il suo tempo e riceve l'incremento quando passa il turno. Tempo e incremento cambiati a partita cominciata valgono dalla prossima.")
+            }
             cloud
             Section {
                 NavigationLink("Recupera mazzo…") { RecoverView() }

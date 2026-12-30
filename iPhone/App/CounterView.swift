@@ -15,17 +15,28 @@ struct CounterView: View {
     @AppStorage("keepScreenOn") private var keepScreenOn = false
     /// La metà dell'avversario è rivolta verso di lui, per il telefono sul tavolo; dal menu si raddrizza.
     @AppStorage("counterFlipOpponent") private var flipOpponent = true
+    @AppStorage(ClockOptions.enabledKey) private var clockEnabled = false
+    @AppStorage(ClockOptions.minutesKey) private var clockMinutes = ChessClock.Settings.defaultMinutes
+    @AppStorage(ClockOptions.incrementKey) private var clockIncrement = ChessClock.Settings.defaultIncrement
     @State private var game = LifeCounter.restored(from: UserDefaults.standard.data(forKey: storageKey))
     @State private var confirmingNewGame = false
     @State private var showingHistory = false
 
+    /// Le scelte sull'orologio; `nil` se è spento.
+    private var clockSettings: ChessClock.Settings? {
+        clockEnabled ? ChessClock.Settings(minutes: clockMinutes, increment: clockIncrement) : nil
+    }
+
+    /// L'orologio da mostrare: spento, il contatore è come se non ci fosse.
+    private var clock: ChessClock? { clockEnabled ? game.clock : nil }
+
     var body: some View {
         VStack(spacing: 0) {
-            PlayerHalf(player: $game.players[0], name: Self.names[0], color: Self.colors[0], showsMana: false)
+            half(0, showsMana: false)
                 .rotationEffect(.degrees(flipOpponent ? 180 : 0))
                 .background { halfBackground(0) }
             controls
-            PlayerHalf(player: $game.players[1], name: Self.names[1], color: Self.colors[1], showsMana: true)
+            half(1, showsMana: true)
                 .background { halfBackground(1) }
         }
         .background(Color.black)
@@ -41,6 +52,16 @@ struct CounterView: View {
                 game.settle()
             }
         }
+        // Il tempo si calcola dalle date: qui si aspetta solo il momento in cui finisce, per fermarlo e avvisare.
+        .task(id: clock?.expiryDate) {
+            guard let date = clock?.expiryDate else { return }
+            try? await Task.sleep(for: .seconds(max(date.timeIntervalSinceNow, 0) + 0.05))
+            guard !Task.isCancelled else { return }
+            game.clock?.settle()
+        }
+        .onChange(of: clockSettings, initial: true) { game.applyClock(clockSettings) }
+        .sensoryFeedback(.impact, trigger: clock?.active)
+        .sensoryFeedback(.error, trigger: clock?.isExpired() ?? false) { _, expired in expired }
         .onAppear(perform: applyScreenSetting)
         .onChange(of: keepScreenOn) { applyScreenSetting() }
         .onChange(of: scenePhase) { if scenePhase == .active { applyScreenSetting() } }
@@ -56,6 +77,11 @@ struct CounterView: View {
         }
     }
 
+    private func half(_ index: Int, showsMana: Bool) -> some View {
+        PlayerHalf(player: $game.players[index], name: Self.names[index], color: Self.colors[index],
+                   showsMana: showsMana, clock: clock, index: index) { game.clock?.tap(index) }
+    }
+
     /// Il colore del giocatore, fino ai bordi dello schermo, anche a Death's Door (lo dicono il corvo e la scritta).
     /// Sta fuori dalla metà, che può essere capovolta, perché il bordo sicuro da coprire è quello vero.
     private func halfBackground(_ index: Int) -> some View {
@@ -69,6 +95,10 @@ struct CounterView: View {
             controlButton("Annulla l'ultimo cambiamento", symbol: "arrow.uturn.backward") { game.undoLast() }
                 .disabled(!game.canUndo)
             Spacer()
+            if let clock {
+                pauseButton(clock)
+                Spacer()
+            }
             screenButton
             Spacer()
             controlButton("Storico", symbol: "clock.arrow.circlepath") {
@@ -78,6 +108,7 @@ struct CounterView: View {
             Spacer()
             Menu {
                 Toggle("Capovolgi l'avversario", systemImage: "arrow.up.arrow.down", isOn: $flipOpponent)
+                ClockOptions()
                 Button("Nuova partita", systemImage: "arrow.counterclockwise", role: .destructive) {
                     confirmingNewGame = true
                 }
@@ -90,16 +121,25 @@ struct CounterView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 2)
         .confirmationDialog("Iniziare una nuova partita?", isPresented: $confirmingNewGame, titleVisibility: .visible) {
-            Button("Nuova partita", role: .destructive) { game.newGame() }
+            Button("Nuova partita", role: .destructive) { game.newGame(clock: clockSettings) }
         } message: {
-            Text("La vita torna a 20 per entrambi; storico e mana si azzerano.")
+            Text("La vita torna a 20 per entrambi; storico e mana si azzerano."
+                + (clockEnabled ? " L'orologio riparte da \(clockMinutes) minuti." : ""))
         }
     }
 
-    /// Tiene acceso lo schermo; è la stessa opzione delle Impostazioni.
+    private func pauseButton(_ clock: ChessClock) -> some View {
+        let running = clock.isRunning()
+        return controlButton(running ? "Metti in pausa l'orologio" : "Fai ripartire l'orologio",
+                             symbol: running ? "pause.fill" : "play.fill") { game.clock?.togglePause() }
+            .disabled(!clock.hasStarted || clock.isExpired())
+    }
+
+    /// Tiene acceso lo schermo; è la stessa opzione delle Impostazioni. Con l'orologio acceso resta la sola icona, per
+    /// fare posto alla pausa.
     private var screenButton: some View {
         Button { keepScreenOn.toggle() } label: {
-            Label(keepScreenOn ? "Schermo acceso" : "Schermo auto", systemImage: keepScreenOn ? "sun.max.fill" : "moon.zzz")
+            screenLabel
                 .font(.subheadline.bold())
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -113,6 +153,13 @@ struct CounterView: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Schermo sempre acceso")
         .accessibilityValue(keepScreenOn ? "Attivo" : "Non attivo")
+    }
+
+    @ViewBuilder
+    private var screenLabel: some View {
+        let label = Label(keepScreenOn ? "Schermo acceso" : "Schermo auto",
+                          systemImage: keepScreenOn ? "sun.max.fill" : "moon.zzz")
+        if clock == nil { label } else { label.labelStyle(.iconOnly) }
     }
 
     private func controlButton(_ label: String, symbol: String, action: @escaping () -> Void) -> some View {
@@ -136,11 +183,20 @@ private struct PlayerHalf: View {
     let color: Color
     /// Il mana si conta solo per sé: la metà dell'avversario ha la sola vita.
     let showsMana: Bool
+    /// L'orologio, se è acceso: la sua fascia prende il posto del nome.
+    let clock: ChessClock?
+    /// Il posto del giocatore in `LifeCounter.players`.
+    let index: Int
+    let tapClock: () -> Void
 
     var body: some View {
         VStack(spacing: 4) {
-            // Il nome lascia il posto al conto dei tocchi di fila, che altrimenti gli si sovrapporrebbe.
-            Text(name).font(.headline).foregroundStyle(color).opacity(player.pendingDelta == nil ? 1 : 0)
+            if let clock {
+                ClockBand(clock: clock, index: index, name: name, color: color, pendingText: pendingText, action: tapClock)
+            } else {
+                // Il nome lascia il posto al conto dei tocchi di fila, che altrimenti gli si sovrapporrebbe.
+                Text(name).font(.headline).foregroundStyle(color).opacity(player.pendingDelta == nil ? 1 : 0)
+            }
             life.frame(maxHeight: .infinity)
             if showsMana { mana }
         }
@@ -175,17 +231,22 @@ private struct PlayerHalf: View {
             .accessibilityValue(player.isAtDeathsDoor ? "Death's Door" : "\(player.life)")
         }
         // Più in alto del numero, al posto del nome: così non lo copre.
-        .overlay(alignment: .top) { pendingBadge.offset(y: -26) }
+        // Con l'orologio il conto sta nella fascia.
+        .overlay(alignment: .top) { if clock == nil { pendingBadge.offset(y: -26) } }
         .animation(.snappy, value: player.pendingDelta)
         .sensoryFeedback(.selection, trigger: player.life)
+    }
+
+    private var pendingText: String? {
+        player.pendingDelta.map { $0 > 0 ? "+\($0)" : $0 < 0 ? "\u{2212}\(-$0)" : "0" }
     }
 
     /// Il conto dei tocchi di fila (es. −7), sopra la vita finché la variazione non entra nello storico: chi toglie
     /// tanto non deve contare i tocchi. Non riceve tocchi: sotto ci sono i pulsanti della vita.
     @ViewBuilder
     private var pendingBadge: some View {
-        if let delta = player.pendingDelta {
-            Text(delta > 0 ? "+\(delta)" : delta < 0 ? "\u{2212}\(-delta)" : "0")
+        if let delta = player.pendingDelta, let pendingText {
+            Text(pendingText)
                 .font(.system(size: 40, weight: .heavy, design: .rounded))
                 .monospacedDigit()
                 .contentTransition(.numericText(value: Double(delta)))

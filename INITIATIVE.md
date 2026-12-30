@@ -89,6 +89,30 @@ Scelte del proprietario (27/12/2026), dopo aver tolto la prima versione (commit 
 
 ---
 
+## Orologio da scacchi nel contatore (iPhone)
+
+**Stato:** In attesa (codice fatto; manca la prova sul telefono). **Perché:** chiesto dall'utente il 30/12/2026, facoltativo.
+
+Scelte dell'utente (30/12/2026), dopo aver provato un prototipo:
+
+- Una fascia per giocatore al posto del nome: toccando quella accesa si passa il turno (niente pulsante dei turni).
+- 20 minuti a testa e 10 secondi di incremento, modificabili.
+- A tempo scaduto avvisa e si ferma; vita e mana si usano ancora.
+
+Decisioni prese lavorando: si accende dal menu «…» e dalle Impostazioni; da fermo, la fascia toccata decide chi riparte; l'orologio
+continua con l'app in background o il contatore chiuso; *Annulla* e storico non lo toccano; spegnerlo lo mette in pausa.
+
+- [x] Logica in `DeckCore` (`ChessClock`), con test; partite salvate da prima ancora leggibili.
+- [x] Fascia, pausa e opzioni, viste nel simulatore (iPhone 16, 16 Pro Max e un riquadro grande come un iPhone SE).
+- [x] Aspetto e comportamento approvati dall'utente sugli screenshot (30/12/2026).
+- [ ] Prova sul telefono: tocchi durante una partita e vibrazione.
+
+### Follow-up
+
+- Un suono, o una notifica, se il tempo finisce con l'app in background: non chiesto.
+
+---
+
 ## Partite dai registri di PSO (Mac)
 
 **Stato:** In attesa (tolta dall'app il 27/12/2026, si reintrodurrà quando servirà). **Perché:** raccogliere le

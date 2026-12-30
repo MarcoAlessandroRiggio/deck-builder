@@ -167,6 +167,9 @@ public struct PlayerCounter: Codable, Equatable, Sendable {
 /// Slegato dai mazzi: si salva solo sul telefono e non si sincronizza.
 public struct LifeCounter: Codable, Equatable, Sendable {
     public var players: [PlayerCounter]
+    /// L'orologio da scacchi, facoltativo: manca se non si è mai acceso in questa partita (e nelle partite salvate da
+    /// versioni che non l'avevano).
+    public var clock: ChessClock?
 
     public init() {
         players = [PlayerCounter(), PlayerCounter()]
@@ -247,14 +250,27 @@ public struct LifeCounter: Codable, Equatable, Sendable {
         .map(\.line)
     }
 
-    public mutating func newGame() {
+    /// Ricomincia, con l'orologio pieno se è acceso (`settings`).
+    public mutating func newGame(clock settings: ChessClock.Settings? = nil) {
         self = LifeCounter()
+        clock = settings.map(ChessClock.init(settings:))
+    }
+
+    /// Applica le scelte sull'orologio (`nil` se è spento). A partita cominciata tempo e incremento nuovi valgono dalla
+    /// prossima; spegnerlo lo mette in pausa, così uno spegnimento per sbaglio non fa perdere i tempi.
+    public mutating func applyClock(_ settings: ChessClock.Settings?, at now: Date = .now) {
+        guard let settings else {
+            clock?.pause(at: now)
+            return
+        }
+        if clock?.hasStarted != true { clock = ChessClock(settings: settings) }
     }
 
     /// Lo stato salvato, o una partita nuova se manca o non si legge.
     public static func restored(from data: Data?) -> LifeCounter {
-        guard let data, let counter = try? JSONDecoder().decode(LifeCounter.self, from: data),
+        guard let data, var counter = try? JSONDecoder().decode(LifeCounter.self, from: data),
               counter.players.count == 2 else { return LifeCounter() }
+        if counter.clock?.isValid == false { counter.clock = nil }
         return counter
     }
 
