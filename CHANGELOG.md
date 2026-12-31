@@ -12,6 +12,9 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 ## Non rilasciato
 
 ### Aggiunto
+- iPhone: nel contatore di vita c'è un orologio da scacchi facoltativo, spento di serie (menu «…» o Impostazioni). Ogni giocatore ha
+  20 minuti e riceve 10 secondi quando passa il turno (si possono cambiare); si passa il turno toccando la propria fascia, c'è la
+  pausa e a tempo finito il telefono avvisa, senza bloccare vita e mana.
 - Mac e web app: nella *Mano di prova* c'è il *Mulligan…*: si scelgono fino a 3 carte, che vanno in fondo al loro mazzo, e se ne
   pescano altrettante. Una volta sola, prima di pescare o di spostare carte.
 - Mac e web app: nella *Mano di prova* ci sono il *Cimitero* e l'*Esilio*. Le carte si trascinano dalla mano ai due riquadri, da uno
