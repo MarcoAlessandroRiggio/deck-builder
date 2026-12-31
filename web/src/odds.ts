@@ -32,7 +32,7 @@ export const requirementLabel = ({ threshold }: Requirement) =>
 /** Come un sito dà soglia: quella stampata, un elemento a scelta, o la copia del migliore in gioco. */
 const kinds = ["printed", "anyElement", "mirror"] as const;
 type SiteKind = (typeof kinds)[number];
-const textKinds = new Map<string, SiteKind>([["valley_of_delight", "anyElement"], ["mirror_realm", "mirror"]]);
+export const textKinds = new Map<string, SiteKind>([["valley_of_delight", "anyElement"], ["mirror_realm", "mirror"]]);
 
 /** I siti dell'Atlas raggruppati per la soglia che danno. */
 export interface Profile {

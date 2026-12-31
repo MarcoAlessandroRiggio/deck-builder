@@ -353,6 +353,8 @@ Scelte dell'utente (30/12/2026): aspetto approvato sulle immagini di prova; solo
 
 - *Pronto per l'uso quotidiano del gruppo*: vedi `CHANGELOG.md`, da 0.1.81 a 0.1.87; provata su Mac e iPhone il 30/12/2026
   (aggiornamento automatico, accesso con Discord, esportazione e ripristino), allarme sulle Lambda attivo.
+- *Composizione dell'Atlas in Analytics (Mac e web app)*: vedi `CHANGELOG.md`, *Non rilasciato*. L'utente ha scelto i siti per
+  elemento e il confronto con lo Spellbook, senza copie, rarità e Genesis; su iPhone no.
 - *Indice di Merlino in Analytics (Mac)*: vedi `CHANGELOG.md`, 0.1.68.
 - *Contatore usabile da una persona sola: mana, turno unico, colori, schermo acceso (iPhone)*: vedi `CHANGELOG.md`, 0.1.51;
   provato sul telefono.

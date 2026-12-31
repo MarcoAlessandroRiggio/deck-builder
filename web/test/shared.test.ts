@@ -29,6 +29,7 @@ import { best, noFilter, search, searchAdjust } from "../src/search.js";
 import {
   syncPlan, toApply, versionKey, versionSyncPlan, type RemoteDeck, type RemoteItem, type RemoteVersion,
 } from "../src/sync.js";
+import { atlasComposition } from "../src/atlas.js";
 import { courtIndex, courtLabels, deckStats, SampleHand, type Place } from "../src/stats.js";
 import { handSide } from "../src/view-logic.js";
 import { fingerprint, hash, matches, newestFirst, preserving, previous, saving } from "../src/versions.js";
@@ -187,10 +188,12 @@ const answers: Record<string, (input: any) => unknown> = {
     const deck = deckFrom(value);
     const { curve, types, averageCost, elements: byElement } = deckStats(deck, analyticsCatalog);
     const courts = courtIndex(deck, analyticsCatalog);
+    const atlas = atlasComposition(deck, analyticsCatalog);
     return {
       curve: [...curve].sort(([a], [b]) => a - b)
         .flatMap(([cost, slices]) => [...slices].sort(([a], [b]) => (a < b ? -1 : 1)).map(([type, count]) => [cost, type, count])),
       types, average: rounded(averageCost), elements: elements.map((e) => [byElement[e].cards, byElement[e].highest, byElement[e].sites]),
+      atlas: { ...atlas, rows: atlas.rows.map((row) => ({ ...row, askedShare: rounded(row.askedShare), givenShare: rounded(row.givenShare) })) },
       courts: courts ? { ...courts, tax: rounded(courts.tax), verdict: courtLabels[courts.verdict] } : null,
       spellbook: spellbookCards(deck, analyticsCatalog).map((card) => card.slug), textSites: textSites(deck, analyticsCatalog).map((card) => card.slug),
     };
