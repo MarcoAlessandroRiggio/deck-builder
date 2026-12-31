@@ -95,6 +95,11 @@ struct DeckStatsView: View {
                 }
                 .padding(.top, 4)
             }
+            section("Atlas") {
+                AtlasCompositionView(
+                    atlas: AtlasComposition(deck: deck, catalog: model.catalog),
+                    textSites: ThresholdOdds.textSites(in: deck, catalog: model.catalog).map(\.name))
+            }
             section("Probabilità di soglia") {
                 ThresholdOddsView(deck: deck, catalog: model.catalog)
             }
@@ -168,6 +173,73 @@ struct ElementTableView: View {
             }
         }
     }
+}
+
+/// La composizione dell'Atlas: per elemento i siti che lo danno e, in quota, la soglia chiesta e quella data; sotto, i
+/// siti che danno più elementi o nessuno. I calcoli sono in `AtlasComposition`.
+private struct AtlasCompositionView: View {
+    let atlas: AtlasComposition
+    let textSites: [String]
+
+    var body: some View {
+        if atlas.total == 0 {
+            Text("L'Atlas è vuoto.").foregroundStyle(.secondary)
+        } else {
+            Grid(alignment: .trailing, horizontalSpacing: 20, verticalSpacing: 6) {
+                GridRow {
+                    Text(atlas.total == 1 ? "1 sito" : "\(atlas.total) siti").gridColumnAlignment(.leading)
+                    Text("Siti")
+                    Text("Dell'Atlas")
+                    Text("Soglia chiesta")
+                    Text("Soglia data")
+                    Text("").gridColumnAlignment(.leading)
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                ForEach(atlas.rows, id: \.element) { row in
+                    GridRow {
+                        Label {
+                            Text(row.element.label)
+                        } icon: {
+                            row.element.icon.foregroundStyle(row.element.color)
+                        }
+                        .fixedSize()
+                        Text("\(row.sites)")
+                        Text(Self.percent(atlas.share(row.sites))).foregroundStyle(.secondary)
+                        Text(Self.percent(row.askedShare))
+                        Text(Self.percent(row.givenShare))
+                        // Il posto resta anche senza segno, così le colonne non si spostano.
+                        Label("Pochi siti", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption).foregroundStyle(.orange).fixedSize()
+                            .opacity(row.isShort ? 1 : 0)
+                            .accessibilityHidden(!row.isShort)
+                    }
+                    .monospacedDigit()
+                }
+                Divider()
+                count("Più di un elemento", atlas.multiple)
+                count("Nessuna soglia", atlas.none)
+                if atlas.fromText > 0 { count("Soglia dal testo", atlas.fromText) }
+            }
+            Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func count(_ title: String, _ sites: Int) -> some View {
+        GridRow {
+            Text(title).fixedSize()
+            Text("\(sites)")
+            Text(Self.percent(atlas.share(sites))).foregroundStyle(.secondary)
+        }
+        .monospacedDigit()
+    }
+
+    private var note: String {
+        "Soglia chiesta dallo Spellbook e data dai siti, in quota fra gli elementi. «Pochi siti»: la quota data è almeno "
+            + "10 punti sotto a quella chiesta, o nessun sito dà l'elemento."
+            + (textSites.isEmpty ? "" : " Dal testo, fuori dalle quote: \(textSites.joined(separator: ", ")).")
+    }
+
+    private static func percent(_ value: Double) -> String { value.formatted(.percent.precision(.fractionLength(0))) }
 }
 
 /// Lo schema comune degli indici: disegno, voto su 100 con il giudizio, barra, righe di dettaglio e nota.

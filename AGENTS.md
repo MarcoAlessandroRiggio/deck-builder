@@ -111,6 +111,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `PSO.swift`, `PSOClient.swift` | Play Sorcery Online: dati e decisioni (corpo da inviare, collegamento `Deck.pso`, stato e azione) e richieste alla Lambda `PsoBroker`, che custodisce secret e token |
 | `DeckDiff.swift`, `Comparison.swift` | confronto fra due liste, zona per zona (senza Maybeboard); `Comparison` tiene le scelte della schermata (mazzo, altra lista, testo o link) e decide qual è «l'altra lista»; la pagina Analytics (Mac) affianca due `DeckStatsView`. Usati da Mac e iPhone |
 | `Stats.swift` | `DeckStats`, `DeckRules` (limiti di copie per rarità, minimi del mazzo, massimo Collection; l'eccezione "any number of" nel testo della carta) |
+| `AtlasComposition.swift` | composizione dell'Atlas (Analytics, Mac e sito): siti per elemento, con più elementi, senza soglia o con soglia dal testo (a parte); quota della soglia chiesta dallo Spellbook e di quella data dai siti; `isShort` se mancano almeno 10 punti o nessun sito dà l'elemento |
 | `SampleHand.swift` | mano di prova: `SampleHand` (3 siti e 3 incantesimi, mulligan di al massimo 3 carte una volta sola, prima di pescare o di spostare carte; `Place`: mano, cimitero, esilio; carte appena arrivate) e `HandLayout` (misura delle carte perché le due sezioni stiano nella finestra). Usata da Mac e sito |
 | `DeckStorage.swift`, `DeckLibrary.swift` | un file JSON per mazzo, con copie di riserva (`DeckBackup`, in `decks-backups`) prima di sostituzioni ed eliminazioni; `DeckLibrary` (`@MainActor @Observable`) raccoglie i mazzi, le modifiche con annulla, le eliminazioni e la sincronizzazione (usata da Mac e iPhone; nei test la tabella si finge con `DeckTable.transport`) |
 | `DeckArchive.swift` | archivio di tutti i mazzi e delle versioni in un file (`format` 1; un elemento illeggibile non ferma gli altri) e ripristino: aggiunge soltanto, con identità nuove. Lo produce anche `scripts/archive.mjs` di `deck-builder-infra` dalla tabella: se cambia il formato, cambia anche lì |
@@ -196,7 +197,7 @@ npm run publish-site        # carica il sito a mano: di norma lo fa la CI. Solo 
   `library.ts` (mazzi nel browser: modifiche, annulla, copie di riserva, sincronizzazione), `idb.ts` (IndexedDB), `cloud.ts`
   (quando sincronizzare), `catalog.ts`, `search.ts` (filtri e ricerca), `decklist.ts` (liste testuali), `grouping.ts` (raggruppamenti e sezioni),
   `comparison.ts` (differenze fra due liste), `compare-pane.ts` e `versions-dialog.ts` (schermate Confronto e Versioni),
-  `stats.ts` (statistiche, indice delle corti, mano di prova), `odds.ts` (probabilità di soglia e tabella), `merlin.ts`,
+  `stats.ts` (statistiche, indice delle corti, mano di prova), `atlas.ts` (composizione dell'Atlas), `odds.ts` (probabilità di soglia e tabella), `merlin.ts`,
   `analysis.ts` (i calcoli lenti, eseguiti da `analysis-worker.ts`; la pagina li chiede con `analysis-client.ts`),
   `stats-view.ts` (statistiche di una lista, usate da `analytics-pane.ts` e dal Confronto), `chart.ts` (grafico a colonne),
   `index-icons.ts` (i disegni di `MerlinIcon` e `CourtIcon`: se cambiano là, cambiano qui), `sample-hand.ts`,

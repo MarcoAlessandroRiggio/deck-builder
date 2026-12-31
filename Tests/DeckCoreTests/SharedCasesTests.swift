@@ -277,6 +277,7 @@ import Testing
         let deck: Deck = try input["deck"].read()
         let stats = DeckStats(deck: deck, catalog: catalog)
         let courts = CourtIndex(deck: deck, catalog: catalog)
+        let atlas = AtlasComposition(deck: deck, catalog: catalog)
         return .object([
             "curve": .array(stats.curveSlices.map { .array([.of($0.cost), .string($0.type), .of($0.count)]) }),
             "types": .array(stats.typeCounts.map { .array([.string($0.type), .of($0.count)]) }),
@@ -284,6 +285,17 @@ import Testing
             "elements": .array(Element.allCases.map {
                 .of([stats.elementCards[$0] ?? 0, stats.maxThreshold[$0] ?? 0, stats.siteThreshold[$0] ?? 0])
             }),
+            "atlas": .object([
+                "total": .of(atlas.total), "multiple": .of(atlas.multiple), "none": .of(atlas.none),
+                "fromText": .of(atlas.fromText),
+                "rows": .array(atlas.rows.map {
+                    .object([
+                        "element": .string($0.element.rawValue), "sites": .of($0.sites), "asked": .of($0.asked),
+                        "given": .of($0.given), "askedShare": .number(rounded($0.askedShare)),
+                        "givenShare": .number(rounded($0.givenShare)), "short": .of($0.isShort),
+                    ])
+                }),
+            ]),
             "courts": courts.map {
                 .object([
                     "elites": .of($0.elites), "uniques": .of($0.uniques), "spells": .of($0.spells),
