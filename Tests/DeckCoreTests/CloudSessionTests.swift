@@ -92,7 +92,11 @@ private struct Device {
     let session: CloudSession
 
     /// `user`: chi è già collegato, e a cui appartengono i mazzi.
-    init(user: String? = nil, session stored: DiscordSession? = nil, decks: [String] = [], isEnabled: Bool = true) {
+    /// `delay`: quanto aspetta una modifica prima di sincronizzarsi da sola.
+    init(
+        user: String? = nil, session stored: DiscordSession? = nil, decks: [String] = [], isEnabled: Bool = true,
+        delay: Duration = .milliseconds(20)
+    ) {
         let id = UUID().uuidString
         store = Store(stored ?? user.map { saved($0) })
         library = DeckLibrary(folder: FileManager.default.temporaryDirectory.appending(path: id))
@@ -112,7 +116,7 @@ private struct Device {
                 var table = DeckTable(credentials: credentials)
                 table.transport = { try await cloud.answer($0) }
                 return table
-            }, delay: .milliseconds(20))
+            }, delay: delay)
     }
 
     func signIn(_ user: String) async throws {
@@ -186,7 +190,9 @@ private struct Device {
     }
 
     @Test func confirmingGivesTheDecksToTheNewUser() async throws {
-        let device = Device(user: "ada", decks: ["Fuoco", "Vecchio"])
+        // L'eliminazione deve restare in sospeso: con l'attesa breve, su un computer lento Ada si sincronizza prima
+        // che entri Bea.
+        let device = Device(user: "ada", decks: ["Fuoco", "Vecchio"], delay: .seconds(600))
         defer { device.clean() }
         device.library.trash(device.library.decks[1])
         #expect(!device.library.deletions.isEmpty)
