@@ -2,6 +2,7 @@
 // nel Confronto. I calcoli lenti arrivano dal worker; finché mancano restano quelli di prima, attenuati.
 
 import { material, type Answers, type Job, type Material, type Odds } from "./analysis.js";
+import { atlasComposition } from "./atlas.js";
 import { analyse } from "./analysis-client.js";
 import { elementIcon } from "./card-parts.js";
 import { elementLabels, elements, type Catalog, type Element as SpellElement } from "./catalog.js";
@@ -39,6 +40,7 @@ export class StatsView {
   private readonly summary = h("section", { class: "box summary" });
   private readonly curve = h("section", { class: "box curve" });
   private readonly elements = h("section", { class: "box elements" });
+  private readonly composition = h("section", { class: "box atlas" });
   private readonly calculator = h("div", { class: "calculator" });
   private readonly table = h("div", { class: "odds-table" });
   private readonly merlin = h("section", { class: "box index", hidden: true });
@@ -74,7 +76,7 @@ export class StatsView {
         this.askOdds();
       },
     }, mulliganLabel(count)));
-    this.node = h("div", { class: "stats" }, h("div", { class: "stats-grid" }, this.summary, this.curve, this.elements,
+    this.node = h("div", { class: "stats" }, h("div", { class: "stats-grid" }, this.summary, this.curve, this.elements, this.composition,
       h("section", { class: "box odds" }, h("div", { class: "box-head" }, h("h2", {}, "Probabilità di soglia"),
         h("div", { class: "segments", role: "group", "aria-label": "Mulligan", title: "Siti della mano iniziale cambiati al più al mulligan: solo quelli che non servono" },
           ...this.mulligans)), this.fold, this.calculator, this.table),
@@ -99,6 +101,7 @@ export class StatsView {
       this.drawSummary();
       this.drawCurve();
       this.drawElements();
+      this.drawAtlas();
       this.drawCourts();
       this.drawCalculator();
       this.askTable();
@@ -161,6 +164,30 @@ export class StatsView {
         return h("tr", { class: cards || sites ? "" : "none" }, h("th", { scope: "row" }, elementIcon(element), nameOf(element)),
           ...[cards, highest, sites].map((value) => h("td", {}, String(value))));
       }))));
+  }
+
+  private drawAtlas() {
+    const deck = { entries: this.entries };
+    const { total: all, rows, multiple, none, fromText } = atlasComposition(deck, this.host.catalog);
+    const title = h("h2", {}, "Atlas");
+    if (all === 0) return this.composition.replaceChildren(title, h("p", { class: "soft" }, "L’Atlas è vuoto."));
+    const share = (count: number) => h("td", { class: "soft" }, percent(count / all, 0));
+    const texts = textSites(deck, this.host.catalog).map((card) => card.name);
+    const extra = (name: string, count: number) => h("tr", {}, h("th", { scope: "row" }, name), h("td", {}, String(count)), share(count),
+      h("td", {}), h("td", {}), h("td", {}));
+    this.composition.replaceChildren(title, h("div", { class: "scroll" }, h("table", {},
+      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, siteCount(all)),
+        ...["Siti", "Dell’Atlas", "Soglia chiesta", "Soglia data"].map((name) => h("th", { scope: "col" }, name)),
+        h("th", { scope: "col", "aria-label": "Avviso" }))),
+      h("tbody", {}, ...rows.map(({ element, sites, asked, askedShare, givenShare, short }) =>
+        h("tr", { class: sites || asked ? "" : "none" }, h("th", { scope: "row" }, elementIcon(element), nameOf(element)),
+          h("td", {}, String(sites)), share(sites), h("td", {}, percent(askedShare, 0)), h("td", {}, percent(givenShare, 0)),
+          h("td", { class: "warn" }, ...(short ? [h("span", { class: "verdict borderline" }, mark("borderline", "Pochi siti"), h("span", { class: "words", "aria-hidden": "true" }, "Pochi siti"))] : []))))),
+      h("tbody", {}, extra("Più di un elemento", multiple), extra("Nessuna soglia", none),
+        ...(fromText ? [extra("Soglia dal testo", fromText)] : [])))),
+    h("p", { class: "soft note" }, "Soglia chiesta dallo Spellbook e data dai siti, in quota fra gli elementi. «!», pochi siti: la quota data è almeno "
+      + "10 punti sotto a quella chiesta, o nessun sito dà l’elemento."
+      + (texts.length ? ` Dal testo, fuori dalle quote: ${texts.join(", ")}.` : "")));
   }
 
   private drawCurve() {

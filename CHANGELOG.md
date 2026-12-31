@@ -16,6 +16,8 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
   pescano altrettante. Una volta sola, prima di pescare o di spostare carte.
 - Mac e web app: nella *Mano di prova* ci sono il *Cimitero* e l'*Esilio*. Le carte si trascinano dalla mano ai due riquadri, da uno
   all'altro e di nuovo in mano; le stesse mosse sono nel menu contestuale della carta e, sul sito, sotto la carta ingrandita.
+- Mac e web app: in *Analytics* (e nel *Confronto*) il riquadro *Atlas* dice quanti siti danno ogni elemento, quanti ne danno più
+  di uno o nessuno, e confronta la soglia chiesta dallo Spellbook con quella data dai siti, segnalando gli elementi con pochi siti.
 
 ### Cambiato
 - Mac e web app: la *Mano di prova* ha un aspetto nuovo. Siti sopra (dritti anche sul sito) e incantesimi sotto, ognuno con il suo
