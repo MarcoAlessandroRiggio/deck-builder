@@ -122,6 +122,7 @@ struct CloudSettings: View {
         Section("Sincronizzazione") {
             if let user = model.cloud.user {
                 LabeledContent("Utente", value: user)
+                LabeledContent("Aggiornamenti in tempo reale", value: model.cloud.isLive ? "Attivi" : "Non collegati")
                 if let error = model.cloud.error { Text(error).font(.caption).foregroundStyle(.red) }
                 HStack {
                     Button("Sincronizza ora") { Task { await model.cloud.sync() } }.disabled(model.cloud.isSyncing)

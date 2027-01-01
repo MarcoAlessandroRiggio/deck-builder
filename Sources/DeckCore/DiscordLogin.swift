@@ -87,7 +87,7 @@ public struct DiscordAuthorization: Sendable {
         return base64URL(Data((0..<32).map { _ in UInt8.random(in: .min ... .max, using: &generator) }))
     }
 
-    private static func base64URL(_ data: Data) -> String {
+    static func base64URL(_ data: Data) -> String {
         data.base64EncodedString()
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
@@ -115,6 +115,8 @@ public struct CloudLease: Decodable, Equatable, Sendable {
     public var secretAccessKey: String
     public var sessionToken: String
     public var expiration: Date
+    /// Dove ascoltare gli avvisi in tempo reale; nil se il server li ha spenti.
+    public var events: LiveEndpoint?
 
     public var credentials: AWSCredentials {
         AWSCredentials(accessKeyID: accessKeyID, secretAccessKey: secretAccessKey, sessionToken: sessionToken)

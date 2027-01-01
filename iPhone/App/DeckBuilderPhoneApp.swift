@@ -13,7 +13,13 @@ struct DeckBuilderPhoneApp: App {
         }
         // Tornando all'app si riallinea con la tabella.
         .onChange(of: scenePhase) {
-            if scenePhase == .active { Task { await model.cloud.sync() } }
+            switch scenePhase {
+            case .active:
+                model.cloud.startListening()
+                Task { await model.cloud.sync() }
+            case .background: model.cloud.stopListening()
+            default: break
+            }
         }
     }
 }

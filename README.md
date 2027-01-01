@@ -126,6 +126,9 @@ I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-in
 - L’allineamento avviene all’avvio, tornando all’app, pochi secondi dopo una modifica e con ⌘R.
 - Se lo stesso mazzo cambia in due posti, **vince la modifica più recente** e l’altra va persa.
 - Un mazzo eliminato altrove finisce nel Cestino.
+- Con l'app aperta le modifiche fatte altrove arrivano da sole in pochi secondi (*Aggiornamenti in tempo reale* nelle
+  Impostazioni). Su iPhone solo in primo piano: riaprendola si allinea subito. Se due persone cambiano lo stesso mazzo condiviso
+  quasi insieme vince la modifica più recente.
 - Se la tabella non accetta un mazzo (per esempio con note lunghissime) l’app dice quale; gli altri si sincronizzano lo stesso.
 - Se qualcosa non va, Impostazioni ▸ *Esporta registro…* (Mac e iPhone) salva un file di testo con avvii ed errori, senza password né token, da mandare a chi ti aiuta. L'app non lo invia mai da sola.
 - Prima di sostituire o eliminare un mazzo l’app ne mette da parte una copia (le ultime 10 per mazzo): si ritrovano sul Mac in File ▸ “Recupera mazzo…” e su iPhone nelle Impostazioni, e si recuperano come nuovo mazzo personale.

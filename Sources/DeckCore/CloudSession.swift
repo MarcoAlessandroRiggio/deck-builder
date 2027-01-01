@@ -52,6 +52,8 @@ public final class CloudSession {
     public private(set) var error: String?
     public private(set) var lastSync: Date?
     public private(set) var isSyncing = false
+    /// Collegato agli avvisi in tempo reale: le modifiche fatte altrove arrivano da sole.
+    public private(set) var isLive = false
     /// Un accesso che aspetta la conferma: i mazzi di questa installazione sono di un altro utente.
     public private(set) var accountSwitch: AccountSwitch?
     /// Falso nelle istanze di prova: non toccano mai la tabella vera, il Portachiavi né le preferenze.
@@ -70,13 +72,22 @@ public final class CloudSession {
     @ObservationIgnored private let client: DiscordClient
     @ObservationIgnored private let table: @Sendable (AWSCredentials) -> DeckTable
     @ObservationIgnored private let delay: Duration
+    @ObservationIgnored private let live: LiveConnection
+    @ObservationIgnored private let liveRetry: @Sendable (Int) -> Duration
+    @ObservationIgnored private var listener: Task<Void, Never>?
+    /// L'app vuole gli avvisi (è aperta, o in primo piano su iPhone).
+    @ObservationIgnored private var wantsLive = false
 
-    /// `client`, `table` e `delay` si sostituiscono nei test.
+    /// `client`, `table`, `delay`, `socket` e `liveRetry` si sostituiscono nei test.
     public init(
         library: DeckLibrary, store: any DiscordSessionStore, isEnabled: Bool, defaults: UserDefaults = .standard,
         client: DiscordClient = DiscordClient(),
         table: @escaping @Sendable (AWSCredentials) -> DeckTable = { DeckTable(credentials: $0) },
-        delay: Duration = .seconds(3)
+        delay: Duration = .seconds(3),
+        socket: @escaping @Sendable (URL, [String]) -> any LiveSocket = { SystemSocket(url: $0, protocols: $1) },
+        liveRetry: @escaping @Sendable (Int) -> Duration = {
+            LiveProtocol.retryDelay(attempt: $0, chance: .random(in: 0...1))
+        }
     ) {
         self.library = library
         self.store = store
@@ -85,6 +96,8 @@ public final class CloudSession {
         self.client = client
         self.table = table
         self.delay = delay
+        live = LiveConnection(open: socket)
+        self.liveRetry = liveRetry
         if isEnabled {
             user = defaults.string(forKey: "cloudUser")
             usesDiscord = defaults.bool(forKey: "cloudDiscord")
@@ -140,6 +153,7 @@ public final class CloudSession {
     /// Toglie l'accesso da questo dispositivo. Non revoca il token: la revoca scollegherebbe anche gli altri.
     public func disconnect() {
         scheduled?.cancel()
+        stopListener()
         access?.writer.stop()
         access = nil
         if isEnabled { store.delete() }
@@ -174,6 +188,8 @@ public final class CloudSession {
         usesDiscord = true
         needsLogin = false
         error = nil
+        stopListener()
+        if wantsLive { startListening() }
     }
 
     private func makeAccess(_ session: DiscordSession, active: Bool) -> Access {
@@ -213,6 +229,64 @@ public final class CloudSession {
         }
         running = task
         await task.value
+    }
+
+    // MARK: Avvisi in tempo reale
+
+    /// Da chiamare all'avvio e tornando sull'app: si collega agli avvisi, o riprova subito se il collegamento era caduto.
+    /// Senza collegamento tutto funziona lo stesso, sincronizzando quando si torna sull'app.
+    public func startListening() {
+        wantsLive = true
+        guard isEnabled, let user, !isLive else { return }
+        stopListener()
+        listener = Task { await listen(user) }
+    }
+
+    /// Su iPhone, quando l'app va in secondo piano: iOS chiuderebbe comunque il collegamento.
+    public func stopListening() {
+        wantsLive = false
+        stopListener()
+    }
+
+    private func stopListener() {
+        listener?.cancel()
+        listener = nil
+        isLive = false
+    }
+
+    private func listen(_ user: String) async {
+        var attempt = 0
+        while !Task.isCancelled {
+            var connected: ContinuousClock.Instant?
+            do {
+                let lease = try await currentAccount().lease()
+                // Avvisi spenti dal server, o sessione di un altro: lo dirà la sincronizzazione.
+                guard !Task.isCancelled, lease.user == user, let endpoint = lease.events else { return }
+                try await live.run(
+                    endpoint: endpoint, credentials: lease.credentials, user: user,
+                    ready: {
+                        guard !Task.isCancelled else { return }
+                        connected = .now
+                        isLive = true
+                        library.log.succeeded("Tempo reale")
+                        // Gli avvisi passati mentre non si era collegati sono persi.
+                        Task { await sync() }
+                    },
+                    changed: { changes in
+                        guard !Task.isCancelled, changes.isEmpty || !changes.allSatisfy(library.knows) else { return }
+                        Task { await sync() }
+                    })
+            } catch {
+                guard !Task.isCancelled else { return }
+                isLive = false
+                if error as? DiscordError == .loginAgain { return }
+                // La rete che manca e un collegamento che cade (stop, 24 ore) sono normali; un rifiuto del server no.
+                if error is LiveError || (error as? URLError)?.code == .badServerResponse { library.log.failed("Tempo reale", error) }
+            }
+            if let connected, connected.duration(to: .now) > .seconds(60) { attempt = 0 }
+            try? await Task.sleep(for: liveRetry(attempt))
+            attempt += 1
+        }
     }
 
     private func align(_ user: String) async {

@@ -7,6 +7,7 @@ import { loadCatalog } from "../src/cards-cache.js";
 import type { Catalog } from "../src/catalog.js";
 import { encodeDeck, encodeVersion, newDeck, newID, swiftDate, versionOf, type Deck, type DeckEntry } from "../src/deck.js";
 import type { Table } from "../src/library.js";
+import type { LiveSocket } from "../src/live.js";
 import { Unreachable } from "../src/network.js";
 import { PSOClient } from "../src/pso-client.js";
 import { copyLimit } from "../src/rules.js";
@@ -47,6 +48,37 @@ const network = async () => {
   await new Promise((resolve) => setTimeout(resolve, 150));
   if (demo.offline) throw new Unreachable();
 };
+// Gli avvisi in tempo reale finti: anche fra due schede. `demo.sockets` sono i collegamenti aperti; `.close()` li fa cadere.
+const notices = new BroadcastChannel("demo-notices");
+const sockets = new Set<any>();
+Object.assign(demo, { sockets });
+const deliver = (data: string) => sockets.forEach((socket) => socket.onmessage?.({ data }));
+notices.onmessage = ({ data }) => deliver(data);
+function announce(id: string, ver: number) {
+  const data = JSON.stringify({ type: "data", id: "decks-0", event: JSON.stringify({ changes: [{ id, ver }] }) });
+  setTimeout(() => { deliver(data); notices.postMessage(data); }, 300);
+}
+function fakeSocket(): LiveSocket {
+  const reply = (value: object) => setTimeout(() => socket.onmessage?.({ data: JSON.stringify(value) }), 50);
+  const socket: any = {
+    send(text: string) {
+      const { type, id } = JSON.parse(text);
+      if (type === "connection_init") reply({ type: "connection_ack", connectionTimeoutMs: 300_000 });
+      if (type === "subscribe") reply({ type: "subscribe_success", id });
+    },
+    close() { if (sockets.delete(socket)) socket.onclose?.(); },
+  };
+  sockets.add(socket);
+  setTimeout(() => socket.onopen?.(), 50);
+  return socket;
+}
+const live = {
+  open: async () => {
+    if (demo.offline) throw new Unreachable();
+    return { user, credentials: { accessKeyID: "finta", secretAccessKey: "finta" }, events: { host: "h", realtime: "r" } };
+  },
+  socket: fakeSocket,
+};
 const table: Table = {
   query: async (partition) => { await network(); return items().filter((item) => item.pk!.S === partition); },
   put: async (item) => {
@@ -56,6 +88,7 @@ const table: Table = {
     const old = all.find(same);
     if (old && Number(old.ver!.N) > item.version) return false;
     localStorage.setItem(tableKey, JSON.stringify([...all.filter((other) => !same(other)), attributes(item)]));
+    announce(item.key, item.version);
     return true;
   },
 };
@@ -160,7 +193,7 @@ if (query.has("reset")) {
 if (!localStorage.getItem(tableKey)) await seed();
 const root = document.getElementById("app")!;
 const enter = () => run({
-  root, name, pso, ...linking, open: async () => ({ user, table }), forget: () => {}, signIn: () => location.reload(), fail,
+  root, name, pso, live, ...linking, open: async () => ({ user, table }), forget: () => {}, signIn: () => location.reload(), fail,
   askToSignIn: () => showMessage(root, "Demo", "Sei uscito.", ["Rientra", () => location.reload()]),
 }, true).catch(fail);
 function fail(error: unknown) {

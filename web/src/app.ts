@@ -577,7 +577,8 @@ export function start(root: HTMLElement, { library, cloud, catalog, pso, linking
       : cloud.state === "login" ? ["Accesso scaduto: le modifiche restano in questo browser.", "Accedi di nuovo", signIn]
       : cloud.state === "offline" ? ["Senza connessione: le modifiche restano in questo browser e si sincronizzano dopo.", "Riprova", () => cloud.sync()]
       : cloud.state === "error" ? [`Non sincronizzato. ${cloud.message}`, "Riprova", () => cloud.sync()]
-      : [waiting ? "Modifiche da sincronizzare" : cloud.lastSync ? `Sincronizzato alle ${time.format(cloud.lastSync)}` : "",
+      : [waiting ? "Modifiche da sincronizzare" : cloud.lastSync ? `Sincronizzato alle ${time.format(cloud.lastSync)}${
+        cloud.live ? " · in tempo reale" : ""}` : "",
         "Sincronizza", () => cloud.sync()];
     return h("div", { class: "status" },
       h("p", { class: cloud.state === "error" || cloud.state === "login" ? "warning" : "soft" }, text),

@@ -43,11 +43,13 @@ struct ContentView: View {
         .onChange(of: undoManager, initial: true) { model.windowUndo = undoManager }
         // All'avvio e tornando all'app si prendono le modifiche fatte altrove.
         .task {
+            model.cloud.startListening()
             await model.cloud.sync()
             // Gli account PSO si leggono subito: la finestra di caricamento li trova già pronti.
             try? await model.loadPSOAccounts()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.cloud.startListening()
             Task { await model.cloud.sync() }
         }
         .alert("Attenzione", isPresented: Binding(

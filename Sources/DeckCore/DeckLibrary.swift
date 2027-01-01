@@ -107,6 +107,17 @@ public final class DeckLibrary {
 
     // MARK: Versioni
 
+    /// Vero se qui c'è già questa modifica (o una più recente): l'avviso è, di solito, di ciò che ha scritto questo dispositivo.
+    func knows(_ change: LiveChange) -> Bool {
+        let parts = change.id.components(separatedBy: "#v#").compactMap(UUID.init(uuidString:))
+        let date = switch parts.count {
+        case 1: deck(parts[0])?.updatedAt
+        case 2: versions(of: parts[0]).first { $0.id == parts[1] }?.updatedAt
+        default: nil as Date?
+        }
+        return date.map { RemoteDeck.version(of: $0) >= change.ver } ?? false
+    }
+
     public func versions(of deck: UUID) -> [DeckVersion] { versions[deck] ?? [] }
 
     /// *Salva versione*. Dice se ha scritto qualcosa: la lista dell'ultima versione non serve di nuovo.
