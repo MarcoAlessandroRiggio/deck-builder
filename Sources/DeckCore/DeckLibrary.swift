@@ -27,6 +27,7 @@ public final class DeckLibrary {
     private var deletionsFile: URL { folder.appending(path: "deletions.json") }
     private var versionDeletionsFile: URL { folder.appending(path: "version-deletions.json") }
     private var ownerFile: URL { folder.appending(path: "sync-owner.txt") }
+    private var lastOpenedFile: URL { folder.appending(path: "last-deck.txt") }
 
     public init(folder: URL) {
         self.folder = folder
@@ -48,6 +49,25 @@ public final class DeckLibrary {
     }
 
     public func deck(_ id: UUID) -> Deck? { decks.first { $0.id == id } }
+
+    /// L'ultimo mazzo aperto su questo dispositivo. Sta nella cartella dati, e non nelle preferenze, così
+    /// un'installazione di prova non cambia quello dell'app vera.
+    public var lastOpened: UUID? {
+        get {
+            (try? String(contentsOf: lastOpenedFile, encoding: .utf8))
+                .flatMap { UUID(uuidString: $0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        }
+        set {
+            guard let newValue, newValue != lastOpened else { return }
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try? Data(newValue.uuidString.utf8).write(to: lastOpenedFile, options: .atomic)
+        }
+    }
+
+    /// Il mazzo da mostrare all'avvio: l'ultimo aperto o, se non si sa o non c'è più, l'ultimo modificato.
+    public var startingDeck: Deck? {
+        lastOpened.flatMap { deck($0) } ?? decks.max { $0.updatedAt < $1.updatedAt }
+    }
 
     public func insert(_ deck: Deck) {
         decks.append(deck)

@@ -16,6 +16,9 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
   secondi mentre l'app è aperta (su iPhone in primo piano, sul sito con la scheda visibile). Senza collegamento ci si sincronizza
   come prima. Lo stato si legge nelle Impostazioni e, sul sito, accanto all'ora della sincronizzazione.
 
+### Cambiato
+- Mac e web app: all'avvio si riapre l'ultimo mazzo visto su quel dispositivo, invece del primo dell'elenco.
+
 ## 0.1.102 — 2026-12-31
 
 ### Aggiunto

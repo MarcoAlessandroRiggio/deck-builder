@@ -310,9 +310,10 @@ test("le preferenze illeggibili tornano di serie", () => {
   for (const json of [null, "", "{", "7", '{"grouping":"toString","columns":[1,0,1],"side":"x"}']) {
     assert.deepEqual(preferences(json), standard);
   }
-  const saved = { grouping: "tag", gallery: true, preview: false, columns: [1, 2, 3], side: 300, merlinSites: 7, merlinShare: 40, labels: ["Casa"] };
+  const saved = { grouping: "tag", gallery: true, preview: false, columns: [1, 2, 3], side: 300, merlinSites: 7, merlinShare: 40, labels: ["Casa"], deck: "m1" };
   assert.deepEqual(preferences(JSON.stringify(saved)), saved);
   assert.equal(preferences('{"side":9000}').side, 520);
+  assert.equal(preferences('{"deck":7}').deck, undefined);
 });
 
 test("la mano di prova pesca tre siti e tre incantesimi, senza doppioni né carte di altre zone", () => {

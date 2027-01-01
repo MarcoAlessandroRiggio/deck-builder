@@ -793,8 +793,13 @@ export function start(root: HTMLElement, { library, cloud, catalog, pso, linking
     const focus = root.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.focus : undefined;
     const scroll = root.querySelector(".sidebar")?.scrollTop ?? 0;
 
-    deck = library.deck(deckID) ?? library.deck(avatarGroups(library.decks, catalog)[0]?.folders[0]?.decks[0]?.id);
+    // All’inizio si riapre l’ultimo mazzo visto. Finché i mazzi non ci sono, quello ricordato non si tocca.
+    deck = library.deck(deckID ?? prefs.deck) ?? library.deck(avatarGroups(library.decks, catalog)[0]?.folders[0]?.decks[0]?.id);
     deckID = deck?.id;
+    if (deckID !== undefined && deckID !== prefs.deck) {
+      prefs.deck = deckID;
+      remember();
+    }
     // Se la carta con il fuoco sparisce, si passa a quella che ne prende il posto.
     const place = items.findIndex((item) => `card ${item.id}` === focus);
     items = !deck ? [] : prefs.gallery

@@ -258,6 +258,8 @@ npm run publish-site        # carica il sito a mano: di norma lo fa la CI. Solo 
   o test.
 - `Deck` è `Codable` ed è salvato su disco e su DynamoDB: i campi nuovi devono essere opzionali o avere un valore di
   default, così i mazzi vecchi si caricano ancora (vedi `shared: Bool?` e il test `decksSavedBeforeSharingStillLoad`).
+- `last-deck.txt` (nella cartella dati) tiene l'ultimo mazzo aperto, che il Mac riapre all'avvio (`DeckLibrary.startingDeck`); il sito
+  lo tiene nelle preferenze del browser (`prefs.deck`). Non si sincronizza.
 - I mazzi eliminati vanno nel Cestino (`DeckStorage.trash`); `deletions.json` tiene i segnaposto per la sincronizzazione.
 - **Nessuna dipendenza esterna** nel `Package.swift`: AWS (SigV4, STS, DynamoDB) è scritto a mano. Non aggiungerne.
 

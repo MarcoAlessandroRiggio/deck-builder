@@ -37,6 +37,7 @@ final class AppModel {
             if case .deck(let id) = selection {
                 analyticsDeckID = id
                 comparison.deckID = id
+                library.lastOpened = id
             }
             if selection != oldValue { isAdding = false }
         }
@@ -100,8 +101,9 @@ final class AppModel {
         remoteImages = RemoteImageStore(folder: dataFolder.appending(path: "image-cache"))
         accounts = UserDefaults.standard.stringArray(forKey: "accounts") ?? []
 
-        selection = library.decks.first.map { .deck($0.id) }
-        analyticsDeckID = library.decks.first?.id
+        let starting = library.startingDeck?.id
+        selection = starting.map { .deck($0) }
+        analyticsDeckID = starting
         comparison.deckID = analyticsDeckID
         cloud.didSync = { [weak self] in self?.fixSelection() }
 

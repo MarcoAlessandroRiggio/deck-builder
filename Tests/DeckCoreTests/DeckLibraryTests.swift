@@ -354,3 +354,30 @@ private func table(_ fake: FakeTable) -> DeckTable {
     library.trash(deck)
     #expect(RemoteDeck.version(of: library.deletions[deck.id]!) > RemoteDeck.version(of: edited))
 }
+
+@MainActor @Test func theLastOpenedDeckIsShownAgainAtLaunch() {
+    let root = folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let library = DeckLibrary(folder: root)
+    #expect(library.startingDeck == nil)
+    let decks = ["A", "B", "C"].map { Deck(name: $0) }
+    decks.forEach(library.insert)
+    library.lastOpened = decks[1].id
+
+    #expect(DeckLibrary(folder: root).startingDeck?.name == "B")
+}
+
+@MainActor @Test func withoutALastOpenedDeckTheLastModifiedIsShown() {
+    let root = folder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let library = DeckLibrary(folder: root)
+    let decks = ["A", "B", "C"].map { Deck(name: $0) }
+    decks.forEach(library.insert)
+    library.update(decks[1].id) { $0.notes = "n" }
+    #expect(library.startingDeck?.name == "B")
+
+    // Aperto un mazzo che poi sparisce (anche da un altro dispositivo): si torna all'ultimo modificato.
+    library.lastOpened = decks[2].id
+    library.trash(decks[2])
+    #expect(library.startingDeck?.name == "B")
+}
