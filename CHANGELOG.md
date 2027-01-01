@@ -18,6 +18,12 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ### Cambiato
 - Mac e web app: all'avvio si riapre l'ultimo mazzo visto su quel dispositivo, invece del primo dell'elenco.
+- Rinnovo dell'app per iPhone: con più iPhone abbinati al Mac lo script non prende più il primo che trova, ma chiede di
+  indicarlo (`DEVICE_ID` in `iPhone/Config/Local.xcconfig`). Se in Xcode manca l'Apple ID, log e notifica lo dicono.
+
+### Corretto
+- Rinnovo dell'app per iPhone: ora la scadenza riparte davvero da 7 giorni. Prima Xcode riusava il profilo di firma ancora
+  valido, quindi il rinnovo anticipato reinstallava l'app senza spostare la scadenza.
 
 ## 0.1.102 — 2026-12-31
 

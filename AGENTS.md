@@ -168,7 +168,9 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
   `lifeCounter`). Con `simctl`: prefisso `SIMCTL_CHILD_`.
 - Rinnovo della firma gratuita (7 giorni): `iPhone/scripts/reinstall.sh` (compila e installa con `devicectl`, solo se
   la firma installata ha più di `MAX_AGE_DAYS` giorni, contati dalla creazione del profilo: `last-install` tiene quella data,
-  perché Xcode può riusare un profilo vecchio). Se il telefono risponde al ping ma Xcode lo dà `unavailable`, lo script
+  perché Xcode può riusare un profilo vecchio). Prima di compilare mette da parte i profili di quest'app, altrimenti Xcode
+  riusa quello ancora valido e la scadenza non si sposta; se la compilazione fallisce li rimette. Con più iPhone abbinati
+  serve `DEVICE_ID` in `Local.xcconfig`. Se il telefono risponde al ping ma Xcode lo dà `unavailable`, lo script
   chiude `CoreDeviceService` e `remotepairingd` (non con un `xcodebuild` in corso) e riprova e `install-agent.sh` (agente `launchd` ogni 6 ore). Stato in
   `~/Library/Application Support/DeckBuilderPhone`, log in `~/Library/Logs/DeckBuilderPhone`. Le notifiche con il pulsante
   «Riprova» le manda `iPhone/scripts/notifier` (app AppKit con `UserNotifications`, compilata da `reinstall.sh` in

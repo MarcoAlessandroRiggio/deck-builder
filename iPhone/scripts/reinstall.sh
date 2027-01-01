@@ -10,6 +10,9 @@
 # remotepairingd) sono rimasti bloccati. In quel caso lo script li chiude (ripartono da soli) e riprova una volta.
 # Non lo fa mentre è in corso un'altra compilazione con xcodebuild.
 #
+# Prima di compilare mette da parte i profili di firma di quest'app salvati sul Mac: finché ne trova uno valido Xcode lo
+# riusa, e reinstallare non sposterebbe la scadenza. Se la compilazione non riesce li rimette dov'erano.
+#
 # Quando qualcosa non va (telefono non trovato vicino alla scadenza, compilazione o installazione non riuscite)
 # arriva una notifica con il pulsante «Riprova», che rilancia lo script con FORCE=1. Le notifiche vengono dalla
 # piccola app notifier/ (compilata qui la prima volta); al primo avviso vanno autorizzate in Impostazioni di Sistema
@@ -17,7 +20,10 @@
 #
 # Lanciato da un terminale dice lì com'è andata ed esce con un errore se l'app non è stata installata.
 #
-# Variabili: DEVICE_ID (UDID o nome del telefono, se ce n'è più di uno), MAX_AGE_DAYS (4), WARN_AGE_DAYS (5),
+# Con più iPhone abbinati al Mac serve DEVICE_ID (UDID o nome), di norma in iPhone/Config/Local.xcconfig: lo script non
+# sceglie da solo.
+#
+# Variabili: DEVICE_ID (vince su quello di Local.xcconfig), MAX_AGE_DAYS (4), WARN_AGE_DAYS (5),
 # FORCE=1 (reinstalla subito), TEST_NOTIFY=1 (manda una notifica di prova ed esce).
 set -u
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
@@ -34,6 +40,8 @@ SCRIPT="$ROOT/iPhone/scripts/reinstall.sh"
 PREFIX=$(sed -n 's/^BUNDLE_ID_PREFIX *= *//p' "$ROOT/iPhone/Config/Local.xcconfig" 2>/dev/null | tail -1)
 [ -n "$PREFIX" ] || { echo "manca BUNDLE_ID_PREFIX in iPhone/Config/Local.xcconfig" >&2; exit 1; }
 
+DEVICE_ID="${DEVICE_ID:-$(sed -n 's/^DEVICE_ID *= *//p' "$ROOT/iPhone/Config/Local.xcconfig" | tail -1 | sed 's/ *$//')}"
+
 # Lanciato a mano da un terminale: l'esito va detto anche lì, non solo nel log.
 BY_HAND=0
 [ -t 1 ] && BY_HAND=1
@@ -45,6 +53,35 @@ profile_date() {
     local value
     value=$(security cms -D -i "$1/embedded.mobileprovision" 2>/dev/null | plutil -extract "$2" raw -o - - 2>/dev/null) \
         && date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "$value" +%s 2>/dev/null
+}
+
+# Dove Xcode tiene i profili (la seconda cartella è quella delle versioni vecchie) e dove si mettono da parte.
+PROFILE_DIRS=("$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" "$HOME/Library/MobileDevice/Provisioning Profiles")
+ASIDE="$STATE/old-profiles"
+
+# Mette da parte i profili di quest'app, e solo i suoi: l'identificativo nel profilo è «<team>.<bundle id>».
+set_profiles_aside() {
+    local index file id
+    for index in 0 1; do
+        for file in "${PROFILE_DIRS[$index]}"/*.mobileprovision; do
+            [ -f "$file" ] || continue
+            id=$(security cms -D -i "$file" 2>/dev/null \
+                | plutil -extract Entitlements.application-identifier raw -o - - 2>/dev/null) || continue
+            [ "${id#*.}" = "$PREFIX.deckbuilder" ] || continue
+            mkdir -p "$ASIDE/$index" && mv -f "$file" "$ASIDE/$index/"
+        done
+    done
+}
+
+# Li rimette al loro posto (compilazione non riuscita o script interrotto).
+restore_profiles() {
+    local index file
+    for index in 0 1; do
+        for file in "$ASIDE/$index"/*.mobileprovision; do
+            [ -f "$file" ] && mv -f "$file" "${PROFILE_DIRS[$index]}/"
+        done
+    done
+    rm -rf "$ASIDE"
 }
 
 # Notifica con il pulsante «Riprova» (con --info solo informativa). Compila l'app di supporto se manca o se il
@@ -85,7 +122,7 @@ if ! mkdir "$LOCK" 2>/dev/null; then
     # Un blocco rimasto da più di un'ora è di un'esecuzione interrotta.
     if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +60 2>/dev/null)" ]; then rmdir "$LOCK"; mkdir "$LOCK" || exit 0; else say "un'altra reinstallazione è in corso"; exit "$BY_HAND"; fi
 fi
-trap 'rmdir "$LOCK"' EXIT
+trap 'restore_profiles; rmdir "$LOCK"' EXIT
 
 NOW=$(date +%s)
 LAST=$(cat "$STATE/last-install" 2>/dev/null || echo 0)
@@ -102,12 +139,12 @@ fi
 # Si installa quello che c'è nella cartella: il log dice cosa, per non scambiarlo con l'ultima versione pubblicata.
 log "sorgenti: ramo $(git -C "$ROOT" branch --show-current 2>/dev/null), commit $(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null)$([ -n "$(git -C "$ROOT" status --porcelain 2>/dev/null)" ] && echo ', con modifiche non committate')"
 
-# Il telefono: il primo iPhone fisico abbinato (o quello indicato in DEVICE_ID). A riposo risulta «disconnected»
+# Il telefono: l'iPhone fisico abbinato, o quello indicato in DEVICE_ID se ce n'è più di uno. A riposo risulta «disconnected»
 # anche se è sulla rete: la raggiungibilità si verifica subito dopo, aprendo il collegamento.
 JSON="$STATE/devices.json"
 rm -f "$JSON"
 xcrun devicectl list devices --json-output "$JSON" >/dev/null 2>&1
-FOUND=$(python3 - "$JSON" "${DEVICE_ID:-}" <<'PY'
+FOUND=$(python3 - "$JSON" "$DEVICE_ID" <<'PY'
 import json, sys
 try:
     devices = json.load(open(sys.argv[1]))["result"]["devices"]
@@ -121,10 +158,15 @@ for d in devices:
     if props.get("developerModeStatus") not in (None, "enabled"): continue
     if want and want not in (hw.get("udid"), props.get("name"), d.get("identifier")): continue
     print(hw.get("udid", d.get("identifier")), props.get("name", ""), sep="\t")
-    break
 PY
 )
 rm -f "$JSON"
+if [ "$(printf '%s\n' "$FOUND" | wc -l)" -gt 1 ]; then
+    log "più iPhone abbinati, non so quale usare: scrivi DEVICE_ID = <UDID> in iPhone/Config/Local.xcconfig"
+    say "$FOUND"
+    notify_daily device "Ci sono più iPhone abbinati al Mac: indica quale usare con DEVICE_ID in iPhone/Config/Local.xcconfig, poi premi Riprova."
+    exit 1
+fi
 IFS=$'\t' read -r UDID NAME <<< "$FOUND"
 # Il nome sulla rete (mDNS): «iPhone di Anna» risponde a iPhone-di-Anna.local.
 HOST="$(printf '%s' "$NAME" | tr ' ' '-' | tr -cd '[:alnum:]-').local"
@@ -141,16 +183,25 @@ attempt() {
 
     log "installazione su $UDID (ultima: $AGE_DAYS giorni fa)"
     cd "$ROOT/iPhone" || return 1
+    set_profiles_aside
     if ! xcodebuild -project DeckBuilderPhone.xcodeproj -scheme DeckBuilderPhone -destination "id=$UDID" \
         -destination-timeout 20 -derivedDataPath "$STATE/build" -allowProvisioningUpdates build \
         > "$STATE/build.log" 2>&1; then
+        restore_profiles
         # Se xcodebuild non vede il telefono non è la compilazione a essere rotta: è il telefono a non rispondere.
         grep -q -E "Timed out waiting for all destinations|Browsing on the local area network|Unable to find a destination matching" "$STATE/build.log" \
             && return 2
+        if grep -q "error: No Accounts" "$STATE/build.log"; then
+            log "in Xcode manca l'Apple ID: aggiungilo in Xcode ▸ Settings ▸ Accounts"
+            notify_daily account "In Xcode manca l'Apple ID e l'app non si può firmare: accedi in Xcode ▸ Settings ▸ Accounts, poi premi Riprova."
+            return 1
+        fi
         log "compilazione non riuscita: $(grep -m3 'error:' "$STATE/build.log" | tr '\n' ' ')"
         notify_daily build "Compilazione dell'app per iPhone non riuscita (dettagli in ~/Library/Logs/DeckBuilderPhone). Premi Riprova per ritentare."
         return 1
     fi
+    # C'è un profilo nuovo: quelli vecchi non servono più.
+    rm -rf "$ASIDE"
 
     APP="$STATE/build/Build/Products/Debug-iphoneos/DeckBuilderPhone.app"
     if xcrun devicectl device install app --device "$UDID" "$APP" > "$STATE/install.log" 2>&1; then
