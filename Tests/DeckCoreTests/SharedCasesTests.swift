@@ -46,6 +46,14 @@ import Testing
                     sites: try $0["sites"].read(), spells: try $0["spells"].read(), width: try $0["width"].read(),
                     height: try $0["height"].read()))
             },
+            "liveMessages": { self.liveMessage(LiveMessage(try $0["text"].read())) },
+            "liveAuthorizations": {
+                .of(LiveProtocol.authorization(
+                    channel: try $0["channel"].read(String?.self),
+                    endpoint: .init(host: "api.test", realtime: "rt.test"),
+                    credentials: .init(accessKeyID: "AKID", secretAccessKey: "chiave", sessionToken: "sessione"),
+                    date: Date(timeIntervalSince1970: 1_798_804_800)))
+            },
             "psoBodies": { try self.psoBody($0, catalog: library) },
             "psoTakings": { try self.psoTaking($0, catalog: library) },
             "psoStatuses": { try self.psoStatus($0, catalog: library) },
@@ -411,6 +419,16 @@ import Testing
     // MARK: Sincronizzazione
 
     /// In ingresso il contenuto è un oggetto, oppure un testo quando non deve potersi leggere.
+    private func liveMessage(_ message: LiveMessage) -> JSONValue {
+        switch message {
+        case .connected(let timeout): .object(["connected": .of(Int(timeout / .milliseconds(1)))])
+        case .subscribed(let id): .object(["subscribed": .string(id)])
+        case .refused(let reason): .object(["refused": .string(reason)])
+        case .changes(let changes): .object(["changes": .of(changes)])
+        case .other: .object([:])
+        }
+    }
+
     private func body(_ value: JSONValue?) throws -> String? {
         switch value {
         case nil, .null: nil

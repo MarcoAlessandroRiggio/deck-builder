@@ -9,6 +9,16 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
+## Non rilasciato
+
+### Aggiunto
+- Mac, iPhone e web app: le modifiche fatte su un altro dispositivo, o da altri sui mazzi condivisi, arrivano da sole in pochi
+  secondi mentre l'app è aperta (su iPhone in primo piano, sul sito con la scheda visibile). Senza collegamento ci si sincronizza
+  come prima. Lo stato si legge nelle Impostazioni e, sul sito, accanto all'ora della sincronizzazione.
+
+### Cambiato
+- Mac e web app: all'avvio si riapre l'ultimo mazzo visto su quel dispositivo, invece del primo dell'elenco.
+
 ## 0.1.102 — 2026-12-31
 
 ### Aggiunto

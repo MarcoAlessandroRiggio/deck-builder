@@ -491,3 +491,18 @@ test("ciò che si ricorda di un caricamento non passa da Annulla e non lo blocca
   assert.deepEqual([library.deck(id)!.name, library.deck(id)!.published], ["Prova", { Casa: "1" }]);
   assert.equal(await library.undo(), false);
 });
+
+test("un avviso di ciò che ha scritto questo browser si riconosce", async () => {
+  const library = await browser().tab();
+  const { id, updatedAt } = await library.create("Prova");
+  await library.edit([id], listed(1));
+  await library.saveVersion(id);
+  const version = library.versions(id)[0]!;
+  const ver = versionOf(library.deck(id)!.updatedAt);
+  assert.ok(ver > versionOf(updatedAt));
+  const key = versionKey(id, version.id);
+  assert.deepEqual(
+    [[id, ver], [id, ver + 1], [key, versionOf(version.updatedAt)], [newID(), 1]].map(([id, ver]) =>
+      library.knows({ id: id as string, ver: ver as number })),
+    [true, false, true, false]);
+});

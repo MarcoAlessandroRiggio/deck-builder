@@ -13,6 +13,33 @@ Le cose che vogliamo fare, con i passi, i follow-up e le domande aperte. Lo tien
 
 ---
 
+## Aggiornamenti in tempo reale (Mac, iPhone, web app)
+
+**Stato:** In corso (codice fatto e provato con il server vero su Mac e iPhone; restano alcune prove). **Perché:** chiesto
+dall'utente il 01/01/2027: oggi un'app aperta non vede le modifiche fatte altrove finché non ci si torna sopra.
+
+Scelte (piano approvato dall'utente il 01/01/2027): AppSync Events; l'avviso dice solo che cosa è cambiato; niente notifiche push su
+iPhone (serve l'account Apple a pagamento). Costo stimato a prezzo pieno: meno di 1 $ al mese (sotto, con il peso vero).
+
+- [x] Infrastruttura (`deck-builder-infra`, ramo `tempo-reale`): Stream, `Notifier`, canali, permessi, CSP, allarme.
+- [x] `LiveUpdates.swift` e `CloudSession`, usati da Mac e iPhone, con test.
+- [x] Sito (`live.ts`), con test e casi condivisi; provato con `/demo`, che ha un canale finto.
+- [x] Deploy dell'infrastruttura (01/01/2027).
+- [x] `EventsRealtimeHost` in `web/dev/csp.mjs`, **prima** di pubblicare il sito.
+- [x] Sito → Mac con il server vero (01/01/2027): modifica alle 14:44:54, salvata sul Mac alle 14:44:59 con il browser in
+  primo piano, subito dopo l'avviso.
+- [x] iPhone con il server vero (01/01/2027): si collega e una modifica fatta altrove compare da sola (visto dall'utente).
+- [ ] Resto della prova: una modifica fatta dall'iPhone che arriva al Mac, mazzo condiviso, Mac in stop, rete
+  assente, collegamento oltre un'ora (le credenziali scadono: se AWS chiude, l'app si ricollega da sola).
+- [x] Peso vero della tabella (01/01/2027): 78 KB in tutto, non i 500 KB a sincronizzazione della stima. Costo rivisto a prezzo
+  pieno: circa 0,07 $ al mese, circa 0,80 $ nel caso pesante.
+
+### Follow-up
+
+- Unire carta per carta le modifiche fatte insieme allo stesso mazzo: oggi vince la più recente.
+
+---
+
 ## Orologio da scacchi nel contatore (iPhone)
 
 **Stato:** In attesa (codice fatto; manca la prova sul telefono). **Perché:** chiesto dall'utente il 30/12/2026, facoltativo.

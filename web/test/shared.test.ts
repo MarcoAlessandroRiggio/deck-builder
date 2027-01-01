@@ -17,6 +17,7 @@ import {
 import {
   count, gallerySections, groupings, mainGroups, sideGroups, tagDestination, tagSuggestions, typeSections, type Group,
 } from "../src/grouping.js";
+import { liveAuthorization, parseLive } from "../src/live.js";
 import { merlinIndex, merlinLabels } from "../src/merlin.js";
 import {
   atlasProfile, probabilities, requirementLabel, spellbookCards, textSites, thresholdTable, weakness,
@@ -96,6 +97,7 @@ function operate(deck: Deck, step: any): Deck {
 }
 
 const answers: Record<string, (input: any) => unknown> = {
+  liveMessages: ({ text }) => parseLive(text),
   formats: ({ body, id, shared }) => plain(parseDeck(body, id, shared)),
   versionFormats: ({ body, id, deckID }) => plainVersion(parseVersion(body, id, deckID)),
   // Congelato: una modifica sul posto rovinerebbe l'annullamento.
@@ -253,8 +255,16 @@ const answers: Record<string, (input: any) => unknown> = {
 };
 
 test("ogni sezione dei casi condivisi è provata", () => {
-  assert.deepEqual(Object.keys(sections).sort(), ["catalog", "library", "analyticsCatalog", ...Object.keys(answers)].sort());
+  assert.deepEqual(Object.keys(sections).sort(), ["catalog", "library", "analyticsCatalog", "liveAuthorizations", ...Object.keys(answers)].sort());
 });
+
+for (const { name, channel, expected } of sections.liveAuthorizations) {
+  test(`liveAuthorizations: ${name}`, async () => {
+    const credentials = { accessKeyID: "AKID", secretAccessKey: "chiave", sessionToken: "sessione" };
+    const date = new Date("2027-01-01T12:00:00Z");
+    assert.deepEqual(await liveAuthorization(channel, { host: "api.test", realtime: "rt.test" }, credentials, date), expected);
+  });
+}
 
 for (const [section, answer] of Object.entries(answers)) {
   test(`come DeckCore: ${section}`, () => {

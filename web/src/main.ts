@@ -41,6 +41,13 @@ const enter = (entered: boolean, linking?: URLSearchParams) => run({
     const lease = await account.credentials();
     return { user: lease.user, table: tableWith(lease, send) };
   },
+  live: {
+    open: async () => {
+      const { user, events, ...credentials } = await account.credentials();
+      return { user, credentials, ...(events ? { events } : {}) };
+    },
+    socket: (url, protocols) => new WebSocket(url, protocols),
+  },
 }, entered).catch(fail);
 
 const query = new URLSearchParams(location.search);

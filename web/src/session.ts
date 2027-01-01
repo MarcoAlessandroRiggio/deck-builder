@@ -6,6 +6,7 @@ import { Cloud } from "./cloud.js";
 import { LoginAgain } from "./discord.js";
 import type { PSOClient } from "./pso-client.js";
 import { openStore } from "./idb.js";
+import { Live, type LiveEnvironment } from "./live.js";
 import { Library, OwnerChanged, type Table } from "./library.js";
 import { showMessage } from "./ui.js";
 
@@ -15,6 +16,8 @@ export interface Session {
   name: string;
   /** Chi è entrato e la sua tabella; fallisce con `LoginAgain` se l'accesso non vale più. */
   open: () => Promise<{ user: string; table: Table }>;
+  /** Gli avvisi in tempo reale. */
+  live: Pick<LiveEnvironment, "open" | "socket">;
   pso: PSOClient;
   /** Si torna da PSO con questa query. */
   linking?: URLSearchParams;
@@ -28,7 +31,7 @@ export interface Session {
 const shortName = (user: string) => user.replace(/^deckbuilder-/, "");
 
 /** `entered`: si torna ora dall'accesso, quindi prima di mostrare i mazzi si controlla di chi sono. */
-export async function run({ root, name, open, pso, linking, forget, signIn, askToSignIn, fail }: Session, entered: boolean) {
+export async function run({ root, name, open, live: connection, pso, linking, forget, signIn, askToSignIn, fail }: Session, entered: boolean) {
   showMessage(root, "Deck Builder", "Carico i mazzi…");
   const channel = new BroadcastChannel(name);
   const library = new Library({
@@ -49,7 +52,21 @@ export async function run({ root, name, open, pso, linking, forget, signIn, askT
     }
   });
 
+  const live = new Live({
+    ...connection,
+    onState: (connected) => {
+      cloud.live = connected;
+      cloud.onChange();
+      if (connected) void cloud.sync();
+    },
+    // Di solito un avviso già noto è di ciò che ha scritto questo browser.
+    onChanges: (changes) => {
+      if (changes.length === 0 || !changes.every((change) => library.knows(change))) void cloud.sync();
+    },
+  });
+
   const signOut = async () => {
+    live.stop();
     stop?.();
     showMessage(root, "Deck Builder", "Esco…");
     await library.wipe(forget);
@@ -58,6 +75,7 @@ export async function run({ root, name, open, pso, linking, forget, signIn, askT
   };
 
   function askOwner({ previous, user }: OwnerChanged) {
+    live.stop();
     stop?.();
     stop = undefined;
     asking = true;
@@ -88,6 +106,7 @@ export async function run({ root, name, open, pso, linking, forget, signIn, askT
     stop = start(root, { library, cloud, catalog, pso, linking, signOut, signIn });
     linking = undefined;
     if (cloud.lastSync === undefined) void cloud.sync();
+    if (document.visibilityState === "visible") live.start();
   }
 
   channel.onmessage = ({ data }) => {
@@ -95,6 +114,9 @@ export async function run({ root, name, open, pso, linking, forget, signIn, askT
     else void library.reload().catch(() => {});
   };
   const resume = () => {
+    // Una scheda nascosta non ascolta: si allinea quando torna in vista.
+    if (stop && document.visibilityState === "visible") live.start();
+    else live.stop();
     const recent = cloud.lastSync !== undefined && Date.now() - cloud.lastSync < 30_000;
     const wanted = !recent || library.pending > 0 || cloud.state === "offline";
     if (stop && document.visibilityState === "visible" && wanted) void cloud.sync();

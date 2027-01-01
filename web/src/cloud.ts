@@ -12,6 +12,8 @@ export class Cloud {
   message = "";
   /** Millisecondi dell'ultima sincronizzazione riuscita. */
   lastSync: number | undefined;
+  /** Collegato agli avvisi in tempo reale: le modifiche fatte altrove arrivano da sole. */
+  live = false;
   onChange: () => void = () => {};
   private timer: ReturnType<typeof setTimeout> | undefined;
   private running: Promise<void> | undefined;

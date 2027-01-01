@@ -125,6 +125,8 @@ export interface Preferences {
   merlinShare: number;
   /** Le etichette dei caricamenti a mano su PSO. */
   labels: readonly string[];
+  /** L’ultimo mazzo aperto in questo browser, da riaprire la volta dopo. */
+  deck?: string;
 }
 
 /** Ciò che il browser ricorda della schermata; quello che non si legge torna com'è di serie. */
@@ -141,6 +143,7 @@ export function preferences(json: string | null): Preferences {
     side: Number.isFinite(saved?.side) ? sideWidthWithin(saved.side) : sideWidth.standard,
     merlinSites: within(merlinSites, saved?.merlinSites), merlinShare: within(merlinShare, saved?.merlinShare),
     labels: Array.isArray(saved?.labels) ? [...new Set<string>(saved.labels.filter((label: unknown) => typeof label === "string" && label))] : [],
+    ...(typeof saved?.deck === "string" ? { deck: saved.deck } : {}),
   };
 }
 

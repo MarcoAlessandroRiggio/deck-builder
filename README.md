@@ -53,6 +53,7 @@ Un aggiornamento si installa solo se è firmato dallo stesso team dell’app in 
 
 ## Uso
 
+- **Avvio:** l'app Mac e il sito riaprono l'ultimo mazzo visto su quel dispositivo.
 - **Aggiungere carte:** il bottone “Aggiungi carte” (⌘F) mostra la ricerca con le anteprime e, a destra, il mazzo sempre visibile (la carta appena aggiunta è evidenziata; a destra il mazzo è diviso per tipo e Collection e Maybeboard si possono chiudere e le carte si trascinano fra mazzo, Collection e Maybeboard); “Fine” o Esc tornano al mazzo. Sotto ogni carta aggiungi e regoli le copie, verso il mazzo, la Collection o il Maybeboard; Invio aggiunge il primo risultato.
 - **Mazzi:** nella barra laterale sono divisi per Avatar, in ordine alfabetico; quelli senza Avatar stanno in fondo. Ogni gruppo si può chiudere. Dentro un Avatar puoi creare **cartelle** tue (tasto destro sul mazzo ▸ Cartella, o menu Mazzo ▸ Cartella; sul Mac si trascinano anche i mazzi sulla cartella, e sul nome dell’Avatar per toglierli; su iPhone tieni premuto, o nel menu “Altro” del mazzo): si rinominano o sciolgono dalla riga della cartella, esistono finché hanno un mazzo e, per i mazzi condivisi, le vedono anche gli altri.
 - **Copie:** l’editor non va oltre il limite della rarità (Ordinary 4, Exceptional 3, Elite 2, Unique 1), contando insieme mazzo e Collection; il Maybeboard è libero. Fanno eccezione le carte il cui testo lo permette. Le liste importate restano come sono, e Analytics segnala gli eccessi.
@@ -126,6 +127,9 @@ I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-in
 - L’allineamento avviene all’avvio, tornando all’app, pochi secondi dopo una modifica e con ⌘R.
 - Se lo stesso mazzo cambia in due posti, **vince la modifica più recente** e l’altra va persa.
 - Un mazzo eliminato altrove finisce nel Cestino.
+- Con l'app aperta le modifiche fatte altrove arrivano da sole in pochi secondi (*Aggiornamenti in tempo reale* nelle
+  Impostazioni). Su iPhone solo in primo piano: riaprendola si allinea subito. Se due persone cambiano lo stesso mazzo condiviso
+  quasi insieme vince la modifica più recente.
 - Se la tabella non accetta un mazzo (per esempio con note lunghissime) l’app dice quale; gli altri si sincronizzano lo stesso.
 - Se qualcosa non va, Impostazioni ▸ *Esporta registro…* (Mac e iPhone) salva un file di testo con avvii ed errori, senza password né token, da mandare a chi ti aiuta. L'app non lo invia mai da sola.
 - Prima di sostituire o eliminare un mazzo l’app ne mette da parte una copia (le ultime 10 per mazzo): si ritrovano sul Mac in File ▸ “Recupera mazzo…” e su iPhone nelle Impostazioni, e si recuperano come nuovo mazzo personale.

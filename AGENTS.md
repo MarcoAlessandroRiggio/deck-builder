@@ -118,6 +118,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `DeckSync.swift`, `AWS.swift` | piano di sincronizzazione con DynamoDB; firma SigV4, STS e DynamoDB senza SDK |
 | `DiscordLogin.swift` | accesso con Discord (PKCE), scambio con la Lambda per credenziali temporanee e `CloudAccount`, che le rinnova |
 | `CloudSession.swift` | accesso, cambio di utente, scollegamento e quando sincronizzare, per Mac e iPhone (`model.cloud`). Le app danno solo il Portachiavi (`DiscordSessionStore`) e le schermate |
+| `LiveUpdates.swift` | avvisi in tempo reale (AppSync Events): messaggi, firma, attese e `LiveConnection`, un solo collegamento; quando collegarsi e riprovare lo decide `CloudSession` (`startListening`/`stopListening`, `isLive`) |
 | `Update.swift` | `UpdateSource` (release GitHub e download, senza accesso), `SecureRedirect`, `UpdateWatch` (quando avvisare che le ricerche falliscono da giorni), `UpdateInstaller` |
 | `EventLog.swift` | registro locale (`registro.txt` nella cartella dati, `DeckLibrary.log`): avvii, errori e quando si risolvono; lo stesso errore non si ripete a ogni tentativo, il file resta sotto 200 KB e `clean` nasconde ciò che somiglia a un token |
 | `ImageIndex.swift` | indice delle immagini della cartella locale (Drive) |
@@ -197,7 +198,7 @@ npm run publish-site        # carica il sito a mano: di norma lo fa la CI. Solo 
 - `src/`: `deck.ts` (formato di mazzi e versioni), `deck-edit.ts` (modifiche, tag, annulla), `rules.ts` (limiti e avvisi),
   `versions.ts`, `sync.ts` (piano di sincronizzazione: decide soltanto), `aws.ts` (firma, lettura e scrittura della tabella),
   `library.ts` (mazzi nel browser: modifiche, annulla, copie di riserva, sincronizzazione), `idb.ts` (IndexedDB), `cloud.ts`
-  (quando sincronizzare), `catalog.ts`, `search.ts` (filtri e ricerca), `decklist.ts` (liste testuali), `grouping.ts` (raggruppamenti e sezioni),
+  (quando sincronizzare), `live.ts` (avvisi in tempo reale), `catalog.ts`, `search.ts` (filtri e ricerca), `decklist.ts` (liste testuali), `grouping.ts` (raggruppamenti e sezioni),
   `comparison.ts` (differenze fra due liste), `compare-pane.ts` e `versions-dialog.ts` (schermate Confronto e Versioni),
   `stats.ts` (statistiche, indice delle corti, mano di prova), `atlas.ts` (composizione dell'Atlas), `odds.ts` (probabilità di soglia e tabella), `merlin.ts`,
   `analysis.ts` (i calcoli lenti, eseguiti da `analysis-worker.ts`; la pagina li chiede con `analysis-client.ts`),
@@ -257,6 +258,8 @@ npm run publish-site        # carica il sito a mano: di norma lo fa la CI. Solo 
   o test.
 - `Deck` è `Codable` ed è salvato su disco e su DynamoDB: i campi nuovi devono essere opzionali o avere un valore di
   default, così i mazzi vecchi si caricano ancora (vedi `shared: Bool?` e il test `decksSavedBeforeSharingStillLoad`).
+- `last-deck.txt` (nella cartella dati) tiene l'ultimo mazzo aperto, che il Mac riapre all'avvio (`DeckLibrary.startingDeck`); il sito
+  lo tiene nelle preferenze del browser (`prefs.deck`). Non si sincronizza.
 - I mazzi eliminati vanno nel Cestino (`DeckStorage.trash`); `deletions.json` tiene i segnaposto per la sincronizzazione.
 - **Nessuna dipendenza esterna** nel `Package.swift`: AWS (SigV4, STS, DynamoDB) è scritto a mano. Non aggiungerne.
 
@@ -349,6 +352,10 @@ Tabella DynamoDB definita nel repository `deck-builder-infra` (CDK). Partizioni 
   (`DeckLibrary.next`). `DeckLibrary.healClock` (all'inizio di ogni
   sincronizzazione) riporta a «adesso» le date oltre 5 minuti nel futuro, altrimenti batterebbero per sempre le
   modifiche vere fatte dopo. AWS rifiuta comunque le richieste firmate con un orologio molto sballato.
+- **Tempo reale**: DynamoDB Streams → Lambda `Notifier` → AppSync Events → client. L'avviso porta solo identificativo e versione
+  e fa partire la solita sincronizzazione: nessun dato si prende dal messaggio. Gli avvisi persi non tornano, quindi a ogni
+  (ri)collegamento ci si sincronizza; quelli già noti (`DeckLibrary.knows`) si ignorano, così chi scrive non rilegge la tabella.
+  L'indirizzo arriva con le credenziali (`CloudLease.events`): se manca, il server ha spento gli avvisi e tutto funziona come prima.
 - **Proprietario dei mazzi**: `sync-owner.txt` (nella cartella dati) tiene l'utente con cui si è sincronizzato per
   ultimo. Accedendo come un altro utente su un'installazione con mazzi (`SyncOwner.decision`) l'app chiede conferma:
   senza, i mazzi di una persona finirebbero nello spazio di un'altra. Confermando, `adoptOwner` azzera anche le

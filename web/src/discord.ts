@@ -1,6 +1,7 @@
 // Accesso con Discord: client pubblico con PKCE, nessun segreto (vedi `DiscordLogin.swift`).
 
 import type { Credentials } from "./aws.js";
+import type { LiveEndpoint } from "./live.js";
 
 const applicationID = "1580580273588797532";
 const sessionKey = "discord-session";
@@ -16,6 +17,8 @@ export interface Session {
 export interface Lease extends Credentials {
   user: string;
   expiration: string;
+  /** Dove ascoltare gli avvisi in tempo reale; assente se il server li ha spenti. */
+  events?: LiveEndpoint;
 }
 
 /** L'accesso non vale più: bisogna rifarlo. */

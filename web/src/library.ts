@@ -10,6 +10,7 @@ import {
   healed, ItemRejected, ownerToConfirm, partitionOf, records, sharedPartition, syncPlan, SyncRejected, toApply, unreadableDecks, versionKey,
   versionSyncPlan, type Item, type RemoteItem,
 } from "./sync.js";
+import type { LiveChange } from "./live.js";
 import { newestFirst, preserving, saving } from "./versions.js";
 
 export type Area = "data" | "backups";
@@ -260,6 +261,12 @@ export class Library {
   // MARK: Versioni
 
   /** Le versioni di un mazzo, dalla più recente. */
+  /** Vero se qui c'è già questa modifica, o una più recente. */
+  knows({ id, ver }: LiveChange): boolean {
+    const found = this.state.decks.get(id) ?? this.state.versions.get(id);
+    return found !== undefined && versionOf(found.updatedAt) >= ver;
+  }
+
   versions(deckID: string): DeckVersion[] {
     return newestFirst([...this.state.versions.values()].filter((version) => version.deckID === deckID));
   }
