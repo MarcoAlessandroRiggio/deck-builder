@@ -117,6 +117,11 @@ public struct CloudLease: Decodable, Equatable, Sendable {
     public var expiration: Date
     /// Dove ascoltare gli avvisi in tempo reale; nil se il server li ha spenti.
     public var events: LiveEndpoint?
+    /// Il ruolo di chi accede e i team di cui fa parte; nil da un server che non li conosce ancora.
+    public var role: AppRole?
+    public var teams: [TeamMembership]?
+    /// Dove gestire i team: il server lo dà solo a un Grandmaster.
+    public var teamsAdmin: URL?
 
     public var credentials: AWSCredentials {
         AWSCredentials(accessKeyID: accessKeyID, secretAccessKey: secretAccessKey, sessionToken: sessionToken)
@@ -224,6 +229,9 @@ public actor CloudAccount {
         self.now = now
         self.save = save
     }
+
+    /// Le prossime credenziali si chiedono di nuovo al server, per esempio perché sono cambiati i team.
+    public func forgetLease() { current = nil }
 
     public func lease() async throws -> CloudLease {
         if let current, current.expiration > now().addingTimeInterval(5 * 60) { return current }

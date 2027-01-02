@@ -7,10 +7,11 @@ import {
   encodeDeck, encodeVersion, newDeck, newID, parseDeck, parseVersion, swiftDate, versionOf, type Deck, type DeckVersion,
 } from "./deck.js";
 import {
-  healed, ItemRejected, ownerToConfirm, partitionOf, records, sharedPartition, syncPlan, SyncRejected, toApply, unreadableDecks, versionKey,
+  healed, ItemRejected, ownerToConfirm, partitionOf, records, sharedPartition, syncPlan, SyncRejected, teamPartition, toApply, unreadableDecks, versionKey,
   versionSyncPlan, type Item, type RemoteItem,
 } from "./sync.js";
 import type { LiveChange } from "./live.js";
+import type { Team } from "./teams.js";
 import { newestFirst, preserving, saving } from "./versions.js";
 
 export type Area = "data" | "backups";
@@ -66,17 +67,24 @@ interface State {
   /** Mazzi e versioni → data (`ver`) già in tabella. */
   synced: Map<string, number>;
   owner?: string;
+  /** I team dell'utente, gli ultimi detti dal server: i nomi servono anche senza connessione. */
+  teams: readonly Team[];
   /** Mazzi che non si leggono, o con una versione che non si legge: non si toccano. */
   unreadable: Set<string>;
   unreadableVersions: Set<string>;
 }
 const empty = (): State => ({
-  decks: new Map(), versions: new Map(), deletions: new Map(), versionDeletions: new Map(), synced: new Map(),
+  decks: new Map(), versions: new Map(), deletions: new Map(), versionDeletions: new Map(), synced: new Map(), teams: [],
   unreadable: new Set(), unreadableVersions: new Set(),
 });
 
 const prefixes = { decks: "deck/", versions: "version/", deletions: "deletion/", versionDeletions: "version-deletion/", synced: "synced/" };
 type Section = keyof typeof prefixes;
+
+/** Con chi è condiviso non si legge dal contenuto: vale quello scritto accanto, come la partizione in tabella. */
+const stored = (deck: Deck) =>
+  ({ body: encodeDeck(deck), shared: deck.shared, ...(deck.team === undefined ? {} : { team: deck.team }) });
+type Stored = { body: string; shared: boolean; team?: string };
 
 /** Lo stato letto dall'archivio più le modifiche da scrivere insieme. */
 class Draft {
@@ -90,13 +98,19 @@ class Draft {
   put(section: "deletions" | "versionDeletions" | "synced", key: string, value: number): void;
   put(section: Section, key: string, value: any) {
     (this.state[section] as Map<string, unknown>).set(key, value);
-    const stored = section === "decks" ? { body: encodeDeck(value), shared: value.shared }
+    const content = section === "decks" ? stored(value)
       : section === "versions" ? encodeVersion(value) : value;
-    this.changes.push({ area: "data", key: prefixes[section] + key, value: stored });
+    this.changes.push({ area: "data", key: prefixes[section] + key, value: content });
   }
 
   remove(section: Section, key: string) {
     if (this.state[section].delete(key)) this.changes.push({ area: "data", key: prefixes[section] + key });
+  }
+
+  setTeams(teams: readonly Team[]) {
+    if (equal(this.state.teams, teams)) return;
+    this.state.teams = teams;
+    this.changes.push({ area: "data", key: "teams", value: teams });
   }
 
   setOwner(user: string) {
@@ -120,6 +134,7 @@ export class Library {
   constructor(private readonly env: LibraryEnvironment) {}
 
   get decks(): Deck[] { return [...this.state.decks.values()]; }
+  get teams() { return this.state.teams; }
   get owner() { return this.state.owner; }
   get canUndo() { return this.undoStack.length > 0; }
   get canRedo() { return this.redoStack.length > 0; }
@@ -150,12 +165,16 @@ export class Library {
         state.owner = value as string;
         continue;
       }
+      if (key === "teams") {
+        state.teams = value as Team[];
+        continue;
+      }
       const section = (Object.keys(prefixes) as Section[]).find((name) => key.startsWith(prefixes[name]));
       if (!section) continue;
       const id = key.slice(prefixes[section].length);
       if (section === "decks") {
-        const { body, shared } = value as { body: string; shared: boolean };
-        const deck = parseDeck(body, id, shared);
+        const { body, shared, team } = value as Stored;
+        const deck = parseDeck(body, id, shared, team);
         if (deck) state.decks.set(id, deck);
         else state.unreadable.add(id);
       } else if (section === "versions") {
@@ -209,7 +228,7 @@ export class Library {
   /** Adesso, ma sempre dopo l'ultima modifica: con l'orologio in ritardo su un altro dispositivo si perderebbe. */
   private after({ updatedAt }: { updatedAt: number }) { return Math.max(this.date, updatedAt + 0.001); }
 
-  private copy({ pso: _, ...deck }: Deck, name: string): Deck {
+  private copy({ pso: _, team: _team, ...deck }: Deck, name: string): Deck {
     return { ...deck, id: newID(), name, published: {}, shared: false, updatedAt: this.date };
   }
 
@@ -337,7 +356,7 @@ export class Library {
       const key = `${deck.id}/${String(time).padStart(15, "0")}`;
       keys.add(key);
       own.push(key);
-      changes.push({ area: "backups", key, value: { savedAt, reason, body: encodeDeck(deck), shared: deck.shared } });
+      changes.push({ area: "backups", key, value: { savedAt, reason, ...stored(deck) } });
       for (const old of own.slice(0, -backupsPerDeck)) {
         keys.delete(old);
         changes.push({ area: "backups", key: old });
@@ -350,8 +369,8 @@ export class Library {
   async backups(): Promise<Backup[]> {
     return [...await this.env.store.read("backups")]
       .flatMap(([key, value]) => {
-        const { savedAt, reason, body, shared } = value as Omit<Backup, "deck" | "key"> & { body: string; shared: boolean };
-        const deck = parseDeck(body, key.split("/")[0]!, shared);
+        const { savedAt, reason, body, shared, team } = value as Omit<Backup, "deck" | "key"> & Stored;
+        const deck = parseDeck(body, key.split("/")[0]!, shared, team);
         return deck ? [{ key, savedAt, reason, deck }] : [];
       })
       .sort((a, b) => b.savedAt - a.savedAt || (a.key < b.key ? 1 : -1));
@@ -376,21 +395,25 @@ export class Library {
   /**
    * Allinea i mazzi con la tabella. `open` si chiama quando tocca a questa scheda: se nel frattempo si è usciti
    * dall'account deve fallire, così i mazzi non tornano in un browser appena svuotato. Se la tabella rifiuta un mazzo gli
-   * altri si allineano lo stesso, e alla fine fallisce con `SyncRejected`.
+   * altri si allineano lo stesso, e alla fine fallisce con `SyncRejected`. `teams` arriva con le credenziali della tabella; se
+   * manca il server non conosce i team, e i loro mazzi restano come sono.
    */
-  async sync(open: () => Promise<{ user: string; table: Table }>): Promise<void> {
+  async sync(open: () => Promise<{ user: string; table: Table; teams?: readonly Team[] }>): Promise<void> {
     const rejected = await this.env.exclusive("deck-sync", async () => {
-      const { user, table } = await open();
+      const { user, table, teams } = await open();
       await this.transaction((draft) => {
         const previous = ownerToConfirm(draft.state.owner, user, draft.state.decks.size > 0);
         if (previous !== undefined) throw new OwnerChanged(previous, user);
         this.healClock(draft);
+        draft.setTeams(teams ?? []);
       });
-      const items = await Promise.all([table.query(partitionOf(user)), table.query(sharedPartition)]);
+      const mine = teams && new Set(teams.map(({ id }) => id));
+      const partitions = [partitionOf(user), sharedPartition, ...[...mine ?? []].map(teamPartition)];
+      const items = await Promise.all(partitions.map((partition) => table.query(partition)));
       const remote = records(items.flat());
-      const decks = await this.syncDecks(table, remote.decks, user);
+      const { rejected: decks, left } = await this.syncDecks(table, remote.decks, user, mine);
       // Le versioni seguono la partizione del mazzo: se il mazzo non è passato, restano dove sono.
-      const versions = await this.syncVersions(table, remote.versions, decks, user);
+      const versions = await this.syncVersions(table, remote.versions, decks, left, user, mine);
       this.remoteUnreadable = unreadableDecks(remote.decks);
       return new Set([...decks, ...versions]);
     });
@@ -432,10 +455,12 @@ export class Library {
   /** Lo stato di adesso: ciò che cambia da qui in poi, mentre si aspetta la rete, resta com'è. */
   private snapshot() { return this.env.exclusive("deck-library", () => this.load()); }
 
-  private async syncDecks(table: Table, remote: ReturnType<typeof records>["decks"], user: string): Promise<Set<string>> {
+  private async syncDecks(table: Table, remote: ReturnType<typeof records>["decks"], user: string, teams?: ReadonlySet<string>) {
     const start = await this.snapshot();
+    const left = outside(start, teams);
     const plan = syncPlan({
-      local: [...start.decks.values()], deletions: start.deletions, remote, ignored: start.unreadable, user,
+      local: [...start.decks.values()], deletions: start.deletions, remote, user,
+      ignored: new Set([...start.unreadable, ...(teams ? [] : left)]), teams: teams ?? new Set(),
     });
     const { refused, rejected } = await this.upload(table, plan.uploads);
     const dates = (state: State) => new Map([...state.decks].map(([id, deck]) => [id, deck.updatedAt]));
@@ -461,15 +486,19 @@ export class Library {
       }
       draft.setOwner(user);
     });
-    return rejected;
+    return { rejected, left };
   }
 
-  /** Restituisce i mazzi con una versione rifiutata dalla tabella. */
-  private async syncVersions(table: Table, remote: ReturnType<typeof records>["versions"], skipped: ReadonlySet<string>, user: string): Promise<Set<string>> {
+  /** Restituisce i mazzi con una versione rifiutata dalla tabella. `left`: i mazzi dei team da cui si è usciti. */
+  private async syncVersions(
+    table: Table, remote: ReturnType<typeof records>["versions"], refusedDecks: ReadonlySet<string>, left: ReadonlySet<string>,
+    user: string, teams?: ReadonlySet<string>,
+  ): Promise<Set<string>> {
     const start = await this.snapshot();
+    const skipped = new Set([...refusedDecks, ...outside(start, teams)]);
     const plan = versionSyncPlan({
       local: [...start.versions.values()], decks: [...start.decks.values()], deletions: start.versionDeletions, remote,
-      ignored: new Set([...start.unreadable, ...start.unreadableVersions, ...skipped]), user,
+      ignored: new Set([...start.unreadable, ...start.unreadableVersions, ...skipped]), left, user,
     });
     const { refused, rejected } = await this.upload(table, plan.uploads);
     const seen = new Map([...start.versions].filter(([, version]) => !skipped.has(version.deckID)).map(([key, version]) => [key, version.updatedAt]));
@@ -525,6 +554,10 @@ export class Library {
     this.changed(false);
   }
 }
+
+/** I mazzi di team dove non si può (più) scrivere. */
+const outside = ({ decks }: State, teams?: ReadonlySet<string>) =>
+  new Set([...decks.values()].flatMap(({ id, team }) => (team === undefined || teams?.has(team) ? [] : [id])));
 
 /** Se fra i due cambia solo la data o i caricamenti, la copia di riserva non serve. */
 const sameContent = (a: Deck, b: Deck) =>

@@ -40,7 +40,10 @@ export interface Deck {
   readonly published: Readonly<Record<string, string>>;
   /** Secondi dal 2001, come li scrive Swift: vedi `versionOf` e `swiftDate`. */
   readonly updatedAt: number;
+  /** Condiviso con tutti: si faceva prima dei team. */
   readonly shared: boolean;
+  /** Il team con cui è condiviso (vedi `teams.ts`). */
+  readonly team?: string;
   /** Account PSO → mazzo collegato là. */
   readonly pso?: Readonly<Record<string, PSOLink>>;
   readonly folder?: string;
@@ -129,13 +132,14 @@ function reading<T>(body: string, read: (value: Record<string, unknown>) => T): 
 }
 
 /** Il mazzo contenuto in `body`, `undefined` se non si legge. La condivisione dipende dalla partizione. */
-export function parseDeck(body: string, id: string, shared: boolean): Deck | undefined {
+export function parseDeck(body: string, id: string, shared: boolean, team?: string): Deck | undefined {
   return reading(body, (value) => {
     const {
-      id: own, name, notes, entries, tags, cardTags, published, updatedAt, shared: written, pso, folder, ...unknown
+      id: own, name, notes, entries, tags, cardTags, published, updatedAt, shared: written, team: writtenTeam, pso, folder, ...unknown
     } = value;
     if (need(parseID(own)) !== parseID(id)) throw new Unreadable();
     optional(written, (flag) => need(typeof flag === "boolean" ? flag : undefined));
+    optional(writtenTeam, text);
     const links = optional(pso, (value) => record(value, link));
     const inside = optional(folder, text);
     return {
@@ -148,6 +152,7 @@ export function parseDeck(body: string, id: string, shared: boolean): Deck | und
       published: record(published, text),
       updatedAt: number(updatedAt),
       shared,
+      ...(team === undefined ? {} : { team }),
       ...(links === undefined ? {} : { pso: links }),
       ...(inside === undefined ? {} : { folder: inside }),
       unknown,

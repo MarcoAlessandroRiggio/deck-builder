@@ -264,12 +264,14 @@ struct DeckView: View {
                     askingFolder = true
                 }
                 Button("Note del mazzo…", systemImage: "note.text") { showingNotes = true }
-                if deck.shared == true {
-                    Button("Rendi personale (sparisce agli altri)", systemImage: "person") {
-                        change { $0.shared = nil }
+                let choices = deck.audience.choices(among: model.cloud.teams)
+                if !choices.isEmpty {
+                    Picker(selection: Binding(get: { deck.audience }, set: { audience in change { $0.audience = audience } })) {
+                        ForEach(choices, id: \.self) { Text(deck.audience.label(choosing: $0, among: model.cloud.teams)).tag($0) }
+                    } label: {
+                        Label("Condividi con", systemImage: "person.2")
                     }
-                } else if model.cloud.user != nil {
-                    Button("Condividi", systemImage: "person.2") { change { $0.shared = true } }
+                    .pickerStyle(.menu)
                 }
                 Button("Copia la lista", systemImage: "doc.on.doc") {
                     UIPasteboard.general.string = Decklist.export(deck, catalog: model.catalog)

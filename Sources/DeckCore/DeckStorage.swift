@@ -31,7 +31,7 @@ extension Deck {
         copy.id = UUID()
         copy.published = [:]
         copy.pso = nil
-        copy.shared = nil
+        copy.audience = .personal
         copy.updatedAt = .now
         return copy
     }

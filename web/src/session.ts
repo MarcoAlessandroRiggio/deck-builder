@@ -8,6 +8,7 @@ import type { PSOClient } from "./pso-client.js";
 import { openStore } from "./idb.js";
 import { Live, type LiveEnvironment } from "./live.js";
 import { Library, OwnerChanged, type Table } from "./library.js";
+import type { Team } from "./teams.js";
 import { showMessage } from "./ui.js";
 
 export interface Session {
@@ -15,7 +16,7 @@ export interface Session {
   /** Nome dell'archivio, dei blocchi e del canale fra le schede. */
   name: string;
   /** Chi è entrato e la sua tabella; fallisce con `LoginAgain` se l'accesso non vale più. */
-  open: () => Promise<{ user: string; table: Table }>;
+  open: () => Promise<{ user: string; table: Table; teams?: readonly Team[] }>;
   /** Gli avvisi in tempo reale. */
   live: Pick<LiveEnvironment, "open" | "socket">;
   pso: PSOClient;

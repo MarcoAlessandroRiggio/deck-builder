@@ -9,7 +9,27 @@ Finché il numero non è noto, le voci stanno sotto *Non rilasciato*; chi pubbli
 
 Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguarda Mac, iPhone o entrambi.
 
-## Non rilasciato
+## 0.1.110 — 2027-01-02
+
+### Aggiunto
+- Mac: due ruoli, *Grandmaster* e *Apprendice* (si leggono nelle Impostazioni). Il Grandmaster ha *Team* fra gli Strumenti, dove
+  crea, rinomina ed elimina i team e ne sceglie i membri.
+- Mac, iPhone e sito: *Condividi con* fa vedere un mazzo (con le sue versioni) ai soli membri di un team, e accanto al mazzo c'è
+  il nome del team. Chi esce dal team perde i suoi mazzi, con una copia in *Recupera mazzo*. Prende il posto di *Condividi* con
+  tutti: i mazzi già condivisi così restano com'erano finché non si spostano.
+- iPhone: il proprio ruolo nelle Impostazioni.
+
+## 0.1.108 — 2027-01-01
+
+### Cambiato
+- Rinnovo dell'app per iPhone: con più iPhone abbinati al Mac lo script non prende più il primo che trova, ma chiede di
+  indicarlo (`DEVICE_ID` in `iPhone/Config/Local.xcconfig`). Se in Xcode manca l'Apple ID, log e notifica lo dicono.
+
+### Corretto
+- Rinnovo dell'app per iPhone: ora la scadenza riparte davvero da 7 giorni. Prima Xcode riusava il profilo di firma ancora
+  valido, quindi il rinnovo anticipato reinstallava l'app senza spostare la scadenza.
+
+## 0.1.106 — 2027-01-01
 
 ### Aggiunto
 - Mac, iPhone e web app: le modifiche fatte su un altro dispositivo, o da altri sui mazzi condivisi, arrivano da sole in pochi
@@ -18,12 +38,6 @@ Categorie: **Aggiunto**, **Cambiato**, **Corretto**, **Tolto**; indica se riguar
 
 ### Cambiato
 - Mac e web app: all'avvio si riapre l'ultimo mazzo visto su quel dispositivo, invece del primo dell'elenco.
-- Rinnovo dell'app per iPhone: con più iPhone abbinati al Mac lo script non prende più il primo che trova, ma chiede di
-  indicarlo (`DEVICE_ID` in `iPhone/Config/Local.xcconfig`). Se in Xcode manca l'Apple ID, log e notifica lo dicono.
-
-### Corretto
-- Rinnovo dell'app per iPhone: ora la scadenza riparte davvero da 7 giorni. Prima Xcode riusava il profilo di firma ancora
-  valido, quindi il rinnovo anticipato reinstallava l'app senza spostare la scadenza.
 
 ## 0.1.102 — 2026-12-31
 

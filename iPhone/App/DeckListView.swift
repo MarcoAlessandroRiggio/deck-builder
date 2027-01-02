@@ -102,6 +102,9 @@ struct DeckListView: View {
                 if let name = env["PHONE_OPEN"], let deck = model.library.decks.first(where: { $0.name == name }) {
                     path = [deck.id]
                 }
+                if env["PHONE_TEAMS"] != nil {
+                    model.cloud.pretend(teams: [.init(id: "a", name: "Team Rossi"), .init(id: "b", name: "Torneo di marzo")])
+                }
                 if env["PHONE_SETTINGS"] != nil { showingSettings = true }
                 if env["PHONE_COUNTER"] != nil { showingCounter = true }
                 if env["PHONE_PRICES"] != nil { showingPrices = true }
@@ -117,7 +120,7 @@ struct DeckListView: View {
             ) { deck in
                 Button("Elimina «\(deck.name)»", role: .destructive) { model.library.trash(deck) }
             } message: { deck in
-                Text(deck.shared == true
+                Text(deck.isShared
                     ? "È un mazzo condiviso: sparirà anche per gli altri alla prossima sincronizzazione."
                     : "Sparirà anche dagli altri dispositivi alla prossima sincronizzazione.")
             }
@@ -197,8 +200,16 @@ struct DeckListView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            if deck.shared == true {
-                Image(systemName: "person.2").foregroundStyle(.secondary).accessibilityLabel("Mazzo condiviso")
+            if deck.isShared {
+                let name = deck.audience.label(among: model.cloud.teams)
+                // Non una `Label`: la `List` ci allineerebbe la riga di separazione.
+                HStack(spacing: 4) {
+                    Image(systemName: "person.2")
+                    Text(name).lineLimit(1)
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Condiviso con: \(name)")
             }
         }
     }

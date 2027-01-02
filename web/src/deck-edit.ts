@@ -176,7 +176,7 @@ export function equal(a: unknown, b: unknown): boolean {
     && keys.every((key) => Object.hasOwn(b, key) && equal((a as any)[key], (b as any)[key]));
 }
 
-const undoable = ["name", "notes", "entries", "tags", "cardTags", "published", "shared", "folder"] as const;
+const undoable = ["name", "notes", "entries", "tags", "cardTags", "published", "folder"] as const;
 
 /**
  * Il mazzo che si ottiene annullando `before` → `after` da `current`. Tornano indietro solo i campi toccati da quel
@@ -192,6 +192,13 @@ export function restoring(before: Deck, after: Deck, current: Deck): Deck {
     if (equal(before[field], after[field])) continue;
     if (!equal(current[field], after[field])) return current;
     put(field);
+  }
+  // Con chi è condiviso sta in due campi, ma è una scelta sola.
+  const differs = (a: Deck, b: Deck) => a.shared !== b.shared || a.team !== b.team;
+  if (differs(before, after)) {
+    if (differs(current, after)) return current;
+    put("shared");
+    put("team");
   }
   // Un caricamento su PSO fatto nel frattempo non si dimentica, e non impedisce di annullare.
   if (!equal(before.pso, after.pso) && equal(current.pso, after.pso)) put("pso");

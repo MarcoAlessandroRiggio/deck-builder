@@ -40,6 +40,43 @@ iPhone (serve l'account Apple a pagamento). Costo stimato a prezzo pieno: meno d
 
 ---
 
+## Team: condividere con un gruppo, non con tutti (Mac, iPhone, web app)
+
+**Stato:** In corso (codice fatto; manca la prova con due account). **Perché:** chiesto dall'utente il 02/01/2027: oggi *Condividi* mostra il mazzo a tutti gli
+utenti abilitati; deve mostrarlo solo ai membri di un team.
+
+Scelta dell'utente (02/01/2027): i team li crea e li cambia **solo il proprietario**. Dallo stesso giorno, sempre
+su sua richiesta, stanno in una tabella (`deckbuilder-teams`) e non nella configurazione, e si gestiscono da una **schermata
+dell'app Mac** visibile solo a lui. Due ruoli: **Grandmaster** (l'admin) e **Apprendice** (gli altri), scritti in `cdk.json`.
+
+Proposte nel piano presentato all'utente:
+
+- Ogni team ha la sua partizione (`TEAM#<id>`) e una persona può stare in più team. Un mazzo sta in un solo team.
+- Tutti i membri possono modificare ed eliminare, come oggi.
+- I mazzi già condivisi restano in `SHARED` («Tutti»), dove le app nuove non ne aggiungono altri; si spostano a mano nei team e
+  l'area si chiude quando è vuota e tutti hanno aggiornato (le app vecchie la leggono sempre: chiuderla prima le blocca).
+
+Passi:
+
+- [x] Server (`deck-builder-infra`, ramo `team`): tabella dei team, ruoli, `TeamsAdmin`, permessi, elenco dei team con le
+  credenziali, avvisi sul canale personale di ogni membro.
+- [x] Schermata dei team sul Mac (`TeamsView`), vista con dati inventati; clic e scritture vere da provare dopo il deploy.
+- [x] Deploy (02/01/2027) e primo team creato dalla schermata.
+- [x] Permessi, con il simulatore di AWS: si leggono e scrivono solo la propria area, `SHARED` e i propri team.
+- [x] `DeckCore`: team del mazzo, piano di sincronizzazione di mazzi e versioni, con test e casi condivisi.
+- [x] Chi esce da un team: i mazzi spariscono dai suoi dispositivi con una copia di riserva, mai ricaricati. Solo se il server ha
+  risposto con l'elenco dei team. L'elenco e i permessi vengono dalla stessa risposta: non serve richiedere le credenziali.
+- [x] Mac e iPhone: *Condividi con ▸ team*, nome del team sul mazzo.
+- [x] Sito: lo stesso, provato con `/demo` (due utenti, passaggio fra team, uscita).
+- [ ] Server: più memoria alle Lambda (`deck-builder-infra`, ramo `memoria-lambda`): pull request e deploy.
+- [x] Prova sul Mac con i mazzi veri (02/01/2027): secondo team creato, mazzi passati da «Tutti» a un team e da un team a un altro,
+  con le versioni, senza perdite (controllato in tabella).
+- [ ] Prova con due account veri, compresi passaggio fra team e uscita da un team. Non riaprire la versione vecchia sugli stessi
+  dati: ricaricherebbe i mazzi dei team come personali. Gli altri possono provare solo dopo la release 0.1.110.
+- [ ] Spostare i mazzi di `SHARED` nei team; quando è vuota e tutti hanno aggiornato, chiuderla.
+
+---
+
 ## Orologio da scacchi nel contatore (iPhone)
 
 **Stato:** In attesa (codice fatto; manca la prova sul telefono). **Perché:** chiesto dall'utente il 30/12/2026, facoltativo.

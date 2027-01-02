@@ -80,7 +80,7 @@ public final class DeckLibrary {
         copy.name += " (copia)"
         copy.published = [:]
         copy.pso = nil
-        copy.shared = nil
+        copy.audience = .personal
         insert(copy)
         return copy
     }
@@ -302,30 +302,46 @@ public final class DeckLibrary {
 
     /// Allinea i mazzi con la tabella: carica i più recenti, scarica quelli nuovi o cambiati altrove. Se la tabella
     /// rifiuta un mazzo gli altri si allineano lo stesso, e alla fine fallisce con `SyncRejected`.
-    public func sync(table: DeckTable, user: String) async throws {
+    ///
+    /// `teams` sono i team dell'utente, dalla stessa risposta che ha dato le credenziali di `table`; nil se il server non li
+    /// conosce: allora i mazzi dei team restano come sono.
+    public func sync(table: DeckTable, user: String, teams: Set<String>? = []) async throws {
         healClock()
         let mine = try await table.records(in: RemoteDeck.partition(user: user))
         let common = try await table.records(in: RemoteDeck.sharedPartition)
-        let remote = mine.decks + common.decks
+        var remote = mine.decks + common.decks
+        var remoteVersions = mine.versions + common.versions
+        for team in (teams ?? []).sorted() {
+            let found = try await table.records(in: RemoteDeck.partition(team: team))
+            remote += found.decks
+            remoteVersions += found.versions
+        }
         // Fotografia presa dopo la lettura: quello che cambia da qui in poi resta com'è.
         let snapshot = Dictionary(decks.map { ($0.id, $0.updatedAt) }, uniquingKeysWith: { first, _ in first })
         let deleted = deletions
-        let plan = try SyncPlan(local: decks, deletions: deleted, remote: remote, ignored: unreadable, user: user)
+        func outside() -> Set<UUID> {
+            Set(decks.filter { deck in deck.team.map { teams?.contains($0) != true } ?? false }.map(\.id))
+        }
+        let foreign = outside()
+        let plan = try SyncPlan(
+            local: decks, deletions: deleted, remote: remote, ignored: teams == nil ? unreadable.union(foreign) : unreadable,
+            user: user, teams: teams ?? [])
         let rejected = try await upload(plan.uploads, key: \.id) { try await table.put($0) }
         try apply(plan, snapshot: snapshot)
         for (id, date) in deleted where deletions[id] == date && !rejected.contains(id) { deletions[id] = nil }
         saveDeletions()
         // Le versioni seguono la partizione del mazzo: se il mazzo non è passato, restano dove sono.
         let others = try await syncVersions(
-            table: table, remote: mine.versions + common.versions, ignored: rejected, user: user)
+            table: table, remote: remoteVersions, ignored: rejected, outside: outside(), left: foreign, user: user)
         setSyncOwner(user)
         let names = rejected.union(others).map { deck($0)?.name ?? "mazzo eliminato" }
         if !names.isEmpty { throw SyncRejected(names: names.sorted()) }
     }
 
-    /// Restituisce i mazzi con una versione rifiutata dalla tabella.
+    /// Restituisce i mazzi con una versione rifiutata dalla tabella. `outside` sono i mazzi, ancora qui, di team dove non si può
+    /// scrivere; `left` quelli che lo erano prima di allinearsi.
     private func syncVersions(
-        table: DeckTable, remote: [RemoteVersion], ignored: Set<UUID>, user: String
+        table: DeckTable, remote: [RemoteVersion], ignored: Set<UUID>, outside: Set<UUID>, left: Set<UUID>, user: String
     ) async throws -> Set<UUID> {
         func dates() -> [UUID: Date] {
             Dictionary(versions.values.joined().map { ($0.id, $0.updatedAt) }, uniquingKeysWith: { a, _ in a })
@@ -334,7 +350,7 @@ public final class DeckLibrary {
         let deleted = versionDeletions
         let plan = try VersionSyncPlan(
             local: Array(versions.values.joined()), decks: decks, deletions: deleted, remote: remote,
-            ignored: unreadable.union(unreadableVersions).union(ignored), user: user)
+            ignored: unreadable.union(unreadableVersions).union(ignored).union(outside), left: left, user: user)
         let rejected = try await upload(plan.uploads, key: \.key) { try await table.put($0) }
         // Quello che è cambiato o è stato eliminato qui nel frattempo resta com'è.
         let now = dates()
@@ -346,7 +362,7 @@ public final class DeckLibrary {
         }
         for version in plan.removals where now[version.id] == snapshot[version.id] { try remove(version) }
         // Quelle dei mazzi ignorati non sono state comunicate: restano in sospeso.
-        let skipped = rejected.union(deleted.keys.filter { key in ignored.contains { key.hasPrefix("\($0.uuidString)#") } })
+        let skipped = rejected.union(deleted.keys.filter { key in ignored.union(outside).contains { key.hasPrefix("\($0.uuidString)#") } })
         for (key, date) in deleted where versionDeletions[key] == date && !skipped.contains(key) {
             versionDeletions[key] = nil
         }

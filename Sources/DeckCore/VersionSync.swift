@@ -73,15 +73,17 @@ public struct VersionSyncPlan: Sendable {
     ///   - decks: i mazzi dopo il loro allineamento.
     ///   - deletions: versioni eliminate qui e non ancora comunicate, per chiave.
     ///   - ignored: mazzi da non toccare.
+    ///   - left: mazzi tolti da qui perché si è usciti dal loro team.
     public init(
         local: [DeckVersion], decks: [Deck], deletions: [String: Date], remote: [RemoteVersion],
-        ignored: Set<UUID> = [], user: String
+        ignored: Set<UUID> = [], left: Set<UUID> = [], user: String
     ) throws {
         let mine = RemoteDeck.partition(user: user)
         let remoteByKey = Dictionary(grouping: remote, by: \.key)
         let localByKey = Dictionary(
             local.map { (RemoteVersion.key(deck: $0.deckID, version: $0.id), $0) }, uniquingKeysWith: { a, _ in a })
-        let shared = Dictionary(decks.map { ($0.id, $0.shared == true) }, uniquingKeysWith: { a, _ in a })
+        let partitions = Dictionary(
+            decks.map { ($0.id, RemoteDeck.partition(of: $0, user: user)) }, uniquingKeysWith: { a, _ in a })
 
         for key in Set(remoteByKey.keys).union(localByKey.keys).sorted() {
             let items = remoteByKey[key] ?? []
@@ -91,9 +93,14 @@ public struct VersionSyncPlan: Sendable {
             else { continue }
 
             if let here = localByKey[key] {
+                // Le versioni restano al team, come il mazzo: qui non devono diventare personali.
+                if left.contains(deckID), partitions[deckID] == nil, live.isEmpty {
+                    removals.append(here)
+                    continue
+                }
                 let version = RemoteDeck.version(of: here.updatedAt)
                 if let latest, latest.isDeleted,
-                    latest.version > version || (shared[deckID] == nil && live.isEmpty && latest.version >= version)
+                    latest.version > version || (partitions[deckID] == nil && live.isEmpty && latest.version >= version)
                 {
                     removals.append(here)
                     continue
@@ -106,8 +113,7 @@ public struct VersionSyncPlan: Sendable {
                 if let other, RemoteDeck.version(of: other.updatedAt) > version { newest = other }
                 if newest != here { downloads.append(newest) }
                 // Senza mazzo (eliminato) le versioni restano dove sono.
-                let target = shared[deckID].map { $0 ? RemoteDeck.sharedPartition : mine }
-                    ?? live.first?.partition ?? mine
+                let target = partitions[deckID] ?? live.first?.partition ?? mine
                 let wanted = RemoteDeck.version(of: newest.updatedAt)
                 if !live.contains(where: { $0.partition == target && $0.version == wanted }) {
                     uploads.append(try RemoteVersion(newest, partition: target))

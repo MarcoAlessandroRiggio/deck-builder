@@ -2,6 +2,7 @@
 
 import type { Credentials } from "./aws.js";
 import type { LiveEndpoint } from "./live.js";
+import type { Team } from "./teams.js";
 
 const applicationID = "1580580273588797532";
 const sessionKey = "discord-session";
@@ -19,6 +20,8 @@ export interface Lease extends Credentials {
   expiration: string;
   /** Dove ascoltare gli avvisi in tempo reale; assente se il server li ha spenti. */
   events?: LiveEndpoint;
+  /** I team di chi entra; assente se il server non li conosce. */
+  teams?: readonly Team[];
 }
 
 /** L'accesso non vale più: bisogna rifarlo. */

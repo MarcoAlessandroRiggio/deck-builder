@@ -118,6 +118,7 @@ decisioni delle schermate; se ne aggiungi, aggiungi anche il test in `ViewLogicT
 | `DeckSync.swift`, `AWS.swift` | piano di sincronizzazione con DynamoDB; firma SigV4, STS e DynamoDB senza SDK |
 | `DiscordLogin.swift` | accesso con Discord (PKCE), scambio con la Lambda per credenziali temporanee e `CloudAccount`, che le rinnova |
 | `CloudSession.swift` | accesso, cambio di utente, scollegamento e quando sincronizzare, per Mac e iPhone (`model.cloud`). Le app danno solo il Portachiavi (`DiscordSessionStore`) e le schermate |
+| `Teams.swift` | ruoli (`AppRole`: Grandmaster e Apprendice, decisi dal server), richieste alla Lambda `TeamsAdmin` e `TeamsEditor`, lo stato della schermata dei team; `DeckAudience` (`Deck.audience`): con chi è condiviso un mazzo, e le scelte di *Condividi con* |
 | `LiveUpdates.swift` | avvisi in tempo reale (AppSync Events): messaggi, firma, attese e `LiveConnection`, un solo collegamento; quando collegarsi e riprovare lo decide `CloudSession` (`startListening`/`stopListening`, `isLive`) |
 | `Update.swift` | `UpdateSource` (release GitHub e download, senza accesso), `SecureRedirect`, `UpdateWatch` (quando avvisare che le ricerche falliscono da giorni), `UpdateInstaller` |
 | `EventLog.swift` | registro locale (`registro.txt` nella cartella dati, `DeckLibrary.log`): avvii, errori e quando si risolvono; lo stesso errore non si ripete a ogni tentativo, il file resta sotto 200 KB e `clean` nasconde ciò che somiglia a un token |
@@ -142,7 +143,8 @@ annullamento, sincronizzazione).
 (immagini), `AddCardsPane` (ricerca e, a destra, `DeckSidePane`: l'aggiunta di carte avviene dentro la finestra del mazzo, non in un foglio), `Sheets` (import, pubblicazione, impostazioni), `SampleHandView` (mano di prova), `CloudSync`
 (Portachiavi e schermate della sincronizzazione), `VersionsView` (versioni del mazzo), `Updates` (aggiornamento automatico), `ZoneDrop` (rilascio sulle zone), `FolderDrop` (rilascio sulle cartelle),
 `Archive` (esportazione e ripristino di tutti i mazzi),
-`ThresholdOddsView` (probabilità di soglia, dentro Analytics), `CompareView` (sezione Confronto), `PSOViews` (account, caricamento e import PSO).
+`ThresholdOddsView` (probabilità di soglia, dentro Analytics), `CompareView` (sezione Confronto), `PSOViews` (account, caricamento e import PSO),
+`TeamsView` (gestione dei team, solo per il Grandmaster; in Debug `DECKBUILDER_TEAMS=1`, o `=new`, la apre con dati inventati, `=menu` dà solo i team inventati a *Condividi con*).
 
 ## App per iPhone (`iPhone/`)
 
@@ -164,7 +166,7 @@ vengono inclusi da soli) che dipende dal pacchetto locale `..` (prodotto `DeckCo
   anche la sincronizzazione), `PHONE_OPEN` (nome mazzo), `PHONE_ZONE`, `PHONE_VIEW=gallery|list`, `PHONE_SEARCH`,
   `PHONE_CARD` (slug della carta), `PHONE_SETTINGS`, `PHONE_ODDS` (probabilità di soglia del mazzo aperto), `PHONE_PRICES` (ricerca prezzi; con lo slug di una carta apre i suoi), `PHONE_COMPARE` (confronto del mazzo aperto; con
   `PHONE_COMPARE_TEXT` la lista incollata, con `PHONE_COMPARE_OTHER` il nome di un altro mazzo),
-  `PHONE_COUNTER` (contatore di vita; `=history` apre anche lo storico; lo stato sta in `UserDefaults`, chiave
+  `PHONE_TEAMS` (team inventati per *Condividi con*), `PHONE_COUNTER` (contatore di vita; `=history` apre anche lo storico; lo stato sta in `UserDefaults`, chiave
   `lifeCounter`). Con `simctl`: prefisso `SIMCTL_CHILD_`.
 - Rinnovo della firma gratuita (7 giorni): `iPhone/scripts/reinstall.sh` (compila e installa con `devicectl`, solo se
   la firma installata ha più di `MAX_AGE_DAYS` giorni, contati dalla creazione del profilo: `last-install` tiene quella data,
@@ -199,7 +201,7 @@ npm run publish-site        # carica il sito a mano: di norma lo fa la CI. Solo 
 
 - `src/`: `deck.ts` (formato di mazzi e versioni), `deck-edit.ts` (modifiche, tag, annulla), `rules.ts` (limiti e avvisi),
   `versions.ts`, `sync.ts` (piano di sincronizzazione: decide soltanto), `aws.ts` (firma, lettura e scrittura della tabella),
-  `library.ts` (mazzi nel browser: modifiche, annulla, copie di riserva, sincronizzazione), `idb.ts` (IndexedDB), `cloud.ts`
+  `teams.ts` (con chi è condiviso un mazzo), `library.ts` (mazzi nel browser: modifiche, annulla, copie di riserva, sincronizzazione), `idb.ts` (IndexedDB), `cloud.ts`
   (quando sincronizzare), `live.ts` (avvisi in tempo reale), `catalog.ts`, `search.ts` (filtri e ricerca), `decklist.ts` (liste testuali), `grouping.ts` (raggruppamenti e sezioni),
   `comparison.ts` (differenze fra due liste), `compare-pane.ts` e `versions-dialog.ts` (schermate Confronto e Versioni),
   `stats.ts` (statistiche, indice delle corti, mano di prova), `atlas.ts` (composizione dell'Atlas), `odds.ts` (probabilità di soglia e tabella), `merlin.ts`,
@@ -339,21 +341,28 @@ secret) e **non va revocato**. Il suo nome contiene l'email del proprietario ed 
 L'app è un client OAuth2 **pubblico** di Discord (PKCE, nessun client secret: non aggiungerne). Redirect:
 `discord-<applicationID>:/authorize/callback`. La Lambda in `deck-builder-infra` controlla con `/oauth2/@me` che il
 token sia di questa applicazione e di un account in elenco, poi presta un ruolo per un'ora, limitato alla partizione
-`USER#deckbuilder-<nome>` e a `SHARED`. Il suo indirizzo è `DiscordConfig.standard.broker`.
+`USER#deckbuilder-<nome>`, a `SHARED` e ai `TEAM#<id>` di cui fa parte. Il suo indirizzo è `DiscordConfig.standard.broker`.
 - Discord cambia il token di rinnovo a ogni uso: la sessione nuova va sempre salvata, e il rinnovo passa da
   `CloudAccount`, che ne fa uno solo alla volta.
 - **Non revocare** il token quando si scollega un dispositivo: la revoca scollega tutti.
+- **Ruoli**: *Grandmaster* (gestisce i team) e *Apprendice* (tutti gli altri). Li decide `grandmasters` in `cdk.json` di
+  `deck-builder-infra` e li controlla il server a ogni richiesta; nascondere la schermata non è una protezione. Solo un
+  Grandmaster riceve l'indirizzo per gestire i team (`CloudLease.teamsAdmin`).
 - Si accede solo con Discord: le vecchie chiavi AWS e gli utenti IAM sono stati tolti.
 
 ### Sincronizzazione
 
-Tabella DynamoDB definita nel repository `deck-builder-infra` (CDK). Partizioni `USER#<utente>` (mazzi personali) e
-`SHARED`. Vince la modifica più recente; le eliminazioni restano come segnaposto. `DeckLibrary.apply` e
+Tabella DynamoDB definita nel repository `deck-builder-infra` (CDK). Partizioni `USER#<utente>` (mazzi personali),
+`TEAM#<id>` e `SHARED` (tutti: solo i mazzi condivisi prima dei team, le app non ne aggiungono). Vince la modifica più recente; le eliminazioni restano come segnaposto. `DeckLibrary.apply` e
 `SyncPlan.downloadsToApply/removalsToApply` evitano di sovrascrivere mazzi cambiati durante la sincronizzazione.
 - **Orologio**: la versione è la data di modifica del dispositivo, sempre successiva a quella precedente del mazzo
   (`DeckLibrary.next`). `DeckLibrary.healClock` (all'inizio di ogni
   sincronizzazione) riporta a «adesso» le date oltre 5 minuti nel futuro, altrimenti batterebbero per sempre le
   modifiche vere fatte dopo. AWS rifiuta comunque le richieste firmate con un orologio molto sballato.
+- **Team**: con chi è condiviso un mazzo lo dice la partizione, non il contenuto. I team arrivano con le credenziali
+  (`CloudLease.teams`), che danno accesso proprio a quelli: un cambio vale dal rinnovo, entro un'ora. Un mazzo di un team che non
+  è più in elenco si toglie da qui con una copia di riserva e **non si ricarica mai** altrove (`outside`/`left`); se l'elenco manca
+  (server vecchio) quei mazzi non si toccano. Un'app di prima dei team, aperta sugli stessi dati, li ricarica come personali.
 - **Tempo reale**: DynamoDB Streams → Lambda `Notifier` → AppSync Events → client. L'avviso porta solo identificativo e versione
   e fa partire la solita sincronizzazione: nessun dato si prende dal messaggio. Gli avvisi persi non tornano, quindi a ogni
   (ri)collegamento ci si sincronizza; quelli già noti (`DeckLibrary.knows`) si ignorano, così chi scrive non rilegge la tabella.

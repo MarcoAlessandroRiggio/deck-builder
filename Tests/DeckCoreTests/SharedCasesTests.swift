@@ -457,7 +457,8 @@ import Testing
         }
         let plan = try SyncPlan(
             local: try input["local"].read(), deletions: try ids(input["deletions"], as: Date.self), remote: remote,
-            ignored: try input["ignored"].read(), user: try input["user"].read())
+            ignored: try input["ignored"].read(), user: try input["user"].read(),
+            teams: input["teams"] == nil ? [] : try input["teams"].read())
         return .object([
             "uploads": .array(try plan.uploads.map { try item($0.partition, $0.id.uuidString, $0.version, $0.body) }),
             "downloads": .of(plan.downloads), "removals": .of(plan.removals),
@@ -473,7 +474,7 @@ import Testing
         let plan = try VersionSyncPlan(
             local: try input["local"].read(), decks: try input["decks"].read(),
             deletions: try input["deletions"].read(), remote: remote, ignored: try input["ignored"].read(),
-            user: try input["user"].read())
+            left: input["left"] == nil ? [] : try input["left"].read(), user: try input["user"].read())
         return .object([
             "uploads": .array(try plan.uploads.map { try item($0.partition, $0.key, $0.version, $0.body) }),
             "downloads": .of(plan.downloads), "removals": .of(plan.removals),

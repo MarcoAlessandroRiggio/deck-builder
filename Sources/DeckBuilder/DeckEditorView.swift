@@ -44,7 +44,8 @@ struct DeckEditorView: View {
             }
             .navigationTitle(deck.name)
             .navigationSubtitle(
-                "Spellbook \(deck.total(in: .spellbook)) · Atlas \(deck.total(in: .atlas)) · Collection \(deck.total(in: .collection))")
+                "Spellbook \(deck.total(in: .spellbook)) · Atlas \(deck.total(in: .atlas)) · Collection \(deck.total(in: .collection))"
+                    + (deck.isShared ? " · Condiviso: \(deck.audience.label(among: model.cloud.teams))" : ""))
             .toolbar {
                 if model.isAdding {
                     ToolbarItem {

@@ -26,10 +26,12 @@ private actor Cloud {
     private(set) var items: [String: [String: [String: String]]] = [:]
     private(set) var requests = 0
     private var refusing: Set<String> = []
+    private var grandmaster: String?
     private var held: String?
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
     func refuse(_ user: String) { refusing.insert(user) }
+    func promote(_ user: String) { grandmaster = user }
     /// Da ora le richieste il cui corpo contiene `text` aspettano `release`.
     func hold(_ text: String) { held = text }
     func release() {
@@ -64,7 +66,10 @@ private actor Cloud {
         case "broker.test":
             let user = String(request.value(forHTTPHeaderField: "Authorization")!.dropFirst("Bearer ".count))
             if refusing.contains(user) { return (Data(#"{"message":"Non sei in elenco."}"#.utf8), 403) }
-            let json = #"{"user":"\#(user)","accessKeyID":"k","secretAccessKey":"s","sessionToken":"t","expiration":"2099-01-01T00:00:00Z"}"#
+            let roles = user == grandmaster
+                ? #","role":"grandmaster","teams":[{"id":"r","name":"Rossi"}],"teamsAdmin":"https://admin.test/""#
+                : #","role":"apprendice","teams":[]"#
+            let json = #"{"user":"\#(user)","accessKeyID":"k","secretAccessKey":"s","sessionToken":"t","expiration":"2099-01-01T00:00:00Z"\#(roles)}"#
             return (Data(json.utf8), 200)
         default:
             let body = try #require(try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any])
@@ -142,6 +147,35 @@ private struct Device {
         // Al riavvio si riparte da qui.
         let again = CloudSession(library: device.library, store: device.store, isEnabled: true, defaults: device.defaults)
         #expect(again.user == "ada" && again.usesDiscord)
+    }
+
+    @Test func onlyAGrandmasterLearnsWhereTeamsAreManaged() async throws {
+        let device = Device()
+        defer { device.clean() }
+        await device.cloud.promote("ada")
+        try await device.signIn("ada")
+        #expect(device.session.role == .grandmaster && device.session.teamsAdmin?.host() == "admin.test")
+        #expect(device.session.teams == [TeamMembership(id: "r", name: "Rossi")])
+        // I nomi dei team servono anche senza connessione.
+        let again = CloudSession(library: device.library, store: device.store, isEnabled: true, defaults: device.defaults)
+        #expect(again.teams.map(\.name) == ["Rossi"])
+        // Cambiando utente il ruolo di prima non resta.
+        try await device.signIn("bea")
+        #expect(device.session.role == .apprendice && device.session.teamsAdmin == nil && device.session.teams.isEmpty)
+        device.session.disconnect()
+        #expect(device.session.role == nil)
+    }
+
+    @Test func changedTeamsAreReadAgainWithoutWaiting() async throws {
+        let device = Device()
+        defer { device.clean() }
+        try await device.signIn("ada")
+        #expect(device.session.teams.isEmpty)
+        await device.cloud.promote("ada")
+        await device.session.sync()
+        #expect(device.session.teams.isEmpty, "le credenziali di prima valgono ancora")
+        await device.session.refreshTeams()
+        #expect(device.session.teams.map(\.id) == ["r"])
     }
 
     @Test func aRefusedSignInLeavesThePreviousOne() async throws {

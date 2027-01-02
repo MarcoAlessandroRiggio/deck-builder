@@ -10,6 +10,11 @@ export type Item = Record<string, Attribute>;
 
 export const sharedPartition = "SHARED";
 export const partitionOf = (user: string) => `USER#${user}`;
+const teamPrefix = "TEAM#";
+export const teamPartition = (team: string) => teamPrefix + team;
+/** Dove sta un mazzo in tabella, secondo con chi è condiviso. */
+const partitionFor = ({ shared, team }: Deck, user: string) =>
+  team !== undefined ? teamPartition(team) : shared ? sharedPartition : partitionOf(user);
 
 /** La tabella non accetta questo elemento, di solito perché è troppo grande: gli altri possono passare. */
 export class ItemRejected extends Error {}
@@ -79,7 +84,8 @@ function grouped<T extends RemoteItem>(items: readonly T[]): Map<string, T[]> {
 }
 
 export const remoteDeck = (item: RemoteDeck) =>
-  item.body === undefined ? undefined : parseDeck(item.body, item.id, item.partition === sharedPartition);
+  item.body === undefined ? undefined : parseDeck(item.body, item.id, item.partition === sharedPartition,
+    item.partition.startsWith(teamPrefix) ? item.partition.slice(teamPrefix.length) : undefined);
 export const remoteVersion = (item: RemoteVersion) =>
   item.body === undefined ? undefined : parseVersion(item.body, item.id, item.deckID);
 
@@ -101,11 +107,12 @@ export interface SyncPlan {
 
 /**
  * `deletions`: mazzi eliminati qui e non ancora comunicati, con la data. `ignored`: mazzi da non toccare, per
- * esempio quelli salvati nel browser che non si leggono.
+ * esempio quelli salvati nel browser che non si leggono. `teams`: i team di cui si fa parte; un mazzo di un altro team si
+ * toglie da qui, non è più suo.
  */
-export function syncPlan({ local, deletions, remote, ignored = new Set(), user }: {
+export function syncPlan({ local, deletions, remote, ignored = new Set(), user, teams = new Set() }: {
   local: readonly Deck[]; deletions: ReadonlyMap<string, number>; remote: readonly RemoteDeck[];
-  ignored?: ReadonlySet<string>; user: string;
+  ignored?: ReadonlySet<string>; user: string; teams?: ReadonlySet<string>;
 }): SyncPlan {
   const plan: SyncPlan = { uploads: [], downloads: [], removals: [] };
   const remoteByID = grouped(remote);
@@ -116,6 +123,16 @@ export function syncPlan({ local, deletions, remote, ignored = new Set(), user }
     const items = remoteByID.get(id) ?? [];
     const latest = newest(items);
     const deck = localByID.get(id);
+    if (deck?.team !== undefined && !teams.has(deck.team)) {
+      // Uscito dal team: là non si può più scrivere, e ricaricarlo altrove ne farebbe un doppione. Se intanto il mazzo è
+      // passato dove si può ancora vedere, si prende quello.
+      if (!latest || isDeleted(latest)) plan.removals.push(id);
+      else {
+        const other = remoteDeck(latest);
+        if (other) plan.downloads.push(other);
+      }
+      continue;
+    }
     if (deck) {
       const version = versionOf(deck.updatedAt);
       if (latest && latest.version > version) {
@@ -125,7 +142,7 @@ export function syncPlan({ local, deletions, remote, ignored = new Set(), user }
         // Contenuto illeggibile (app più recente?): non si tocca nulla.
         continue;
       }
-      const target = deck.shared ? sharedPartition : partitionOf(user);
+      const target = partitionFor(deck, user);
       if (!items.some((item) => item.partition === target && item.version === version && !isDeleted(item))) {
         plan.uploads.push({ partition: target, key: id, version, body: encodeDeck(deck) });
       }
@@ -154,16 +171,19 @@ export interface VersionSyncPlan {
   removals: DeckVersion[];
 }
 
-/** Le versioni seguono la partizione del loro mazzo. `decks` sono i mazzi dopo il loro allineamento. */
-export function versionSyncPlan({ local, decks, deletions, remote, ignored = new Set(), user }: {
+/**
+ * Le versioni seguono la partizione del loro mazzo. `decks` sono i mazzi dopo il loro allineamento, `left` quelli tolti da
+ * qui perché si è usciti dal loro team.
+ */
+export function versionSyncPlan({ local, decks, deletions, remote, ignored = new Set(), left = new Set(), user }: {
   local: readonly DeckVersion[]; decks: readonly Deck[]; deletions: ReadonlyMap<string, number>;
-  remote: readonly RemoteVersion[]; ignored?: ReadonlySet<string>; user: string;
+  remote: readonly RemoteVersion[]; ignored?: ReadonlySet<string>; left?: ReadonlySet<string>; user: string;
 }): VersionSyncPlan {
   const plan: VersionSyncPlan = { uploads: [], downloads: [], removals: [] };
   const mine = partitionOf(user);
   const remoteByKey = grouped(remote);
   const localByKey = new Map(local.map((version) => [versionKey(version.deckID, version.id), version]));
-  const partitions = new Map(decks.map((deck) => [deck.id, deck.shared ? sharedPartition : mine]));
+  const partitions = new Map(decks.map((deck) => [deck.id, partitionFor(deck, user)]));
 
   for (const key of [...new Set([...remoteByKey.keys(), ...localByKey.keys()])].sort()) {
     const items = remoteByKey.get(key) ?? [];
@@ -174,6 +194,11 @@ export function versionSyncPlan({ local, decks, deletions, remote, ignored = new
     if (ignored.has(deckID)) continue;
 
     if (here) {
+      // Le versioni restano al team, come il mazzo: qui non devono diventare personali.
+      if (left.has(deckID) && !partitions.has(deckID) && live.length === 0) {
+        plan.removals.push(here);
+        continue;
+      }
       const version = versionOf(here.updatedAt);
       const orphan = !partitions.has(deckID) && live.length === 0;
       if (latest && isDeleted(latest) && (latest.version > version || (orphan && latest.version >= version))) {
