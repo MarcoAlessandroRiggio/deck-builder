@@ -81,8 +81,10 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
     /// Account -> impronta della lista caricata l'ultima volta.
     public var published: [String: String]
     public var updatedAt: Date
-    /// true se il mazzo è condiviso con gli altri utenti; assente (nil) se è personale.
+    /// true se il mazzo è condiviso con tutti gli utenti (si faceva prima dei team); assente (nil) altrimenti.
     public var shared: Bool?
+    /// Il team con cui è condiviso. Chi lo cambia usa `audience`.
+    public var team: String?
     /// Account PSO (id Discord) -> mazzo collegato là; assente se non ce ne sono.
     public var pso: [String: PSOLink]?
     /// Cartella scelta dall'utente, mostrata dentro il gruppo dell'Avatar; assente se il mazzo è fuori.
@@ -92,7 +94,7 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
     public var unknownFields: [String: JSONValue] = [:]
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
-        case id, name, notes, entries, tags, cardTags, published, updatedAt, shared, pso, folder
+        case id, name, notes, entries, tags, cardTags, published, updatedAt, shared, team, pso, folder
     }
 
     public init(from decoder: Decoder) throws {
@@ -106,6 +108,7 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         published = try values.decode([String: String].self, forKey: .published)
         updatedAt = try values.decode(Date.self, forKey: .updatedAt)
         shared = try values.decodeIfPresent(Bool.self, forKey: .shared)
+        team = try values.decodeIfPresent(String.self, forKey: .team)
         pso = try values.decodeIfPresent([String: PSOLink].self, forKey: .pso)
         folder = try values.decodeIfPresent(String.self, forKey: .folder)
         unknownFields = try decoder.unknownFields(besides: CodingKeys.allCases.map(\.stringValue))
@@ -122,6 +125,7 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         try values.encode(published, forKey: .published)
         try values.encode(updatedAt, forKey: .updatedAt)
         try values.encodeIfPresent(shared, forKey: .shared)
+        try values.encodeIfPresent(team, forKey: .team)
         try values.encodeIfPresent(pso, forKey: .pso)
         try values.encodeIfPresent(folder, forKey: .folder)
         try encoder.encode(unknownFields: unknownFields)
@@ -166,7 +170,7 @@ public struct Deck: Codable, Identifiable, Hashable, Sendable {
         revert(\.tags)
         revert(\.cardTags)
         revert(\.published)
-        revert(\.shared)
+        revert(\.audience)
         revert(\.folder)
         if conflict { return current }
         // Un caricamento su PSO fatto nel frattempo non si dimentica, e non impedisce di annullare.

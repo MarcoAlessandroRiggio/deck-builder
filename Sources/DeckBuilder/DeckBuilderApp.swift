@@ -37,6 +37,7 @@ struct DeckBuilderApp: App {
             CommandGroup(after: .appInfo) {
                 Button("Cerca aggiornamenti…") { Task { await updater.check() } }
                     .disabled(updater.isChecking || updater.isInstalling)
+                if model.canManageTeams { Button("Gestisci i team…") { model.sheet = .teams } }
             }
             CommandGroup(replacing: .newItem) {
                 Button("Nuovo mazzo") { model.newDeck() }

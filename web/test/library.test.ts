@@ -9,6 +9,7 @@ import { encodeDeck, newDeck, newID, parseDeck, swiftDate, versionOf, type Deck 
 import { LoginAgain } from "../src/discord.js";
 import { Unreachable } from "../src/network.js";
 import { backupsPerDeck, Library, OwnerChanged, type Area, type Store, type Table } from "../src/library.js";
+import { shareChoices, sharedWith, shareWith } from "../src/teams.js";
 import { attributes, ItemRejected, partitionOf, sharedPartition, SyncRejected, versionKey, type Item, type RemoteItem } from "../src/sync.js";
 import { newVersion } from "../src/versions.js";
 
@@ -505,4 +506,44 @@ test("un avviso di ciò che ha scritto questo browser si riconosce", async () =>
     [[id, ver], [id, ver + 1], [key, versionOf(version.updatedAt)], [newID(), 1]].map(([id, ver]) =>
       library.knows({ id: id as string, ver: ver as number })),
     [true, false, true, false]);
+});
+
+test("il mazzo di un team arriva solo a chi ne fa parte, e chi esce lo perde con una copia di riserva", async () => {
+  const [one, two, other, cloud] = [await browser().tab(), await browser().tab(), await browser().tab(), cloudTable()];
+  const teams = (...ids: string[]) => ids.map((id) => ({ id, name: `Team ${id}` }));
+  const open = (user: string, mine?: ReturnType<typeof teams>) => async () => ({ ...await cloud.as(user)(), ...(mine ? { teams: mine } : {}) });
+  const deck = await one.create("A");
+  await one.saveVersion(deck.id);
+  await one.edit([deck.id], (d) => shareWith(d, { shared: false, team: "r" }));
+  await one.sync(open(ada, teams("r")));
+  assert.deepEqual([cloud.deck(deck.id), cloud.deck(deck.id, sharedPartition), cloud.deck(deck.id, "TEAM#r") !== undefined],
+    [undefined, undefined, true]);
+  await two.sync(open("bea", teams("r", "b")));
+  await other.sync(open("carlo", teams("b")));
+  assert.deepEqual([two.deck(deck.id)?.team, two.versions(deck.id).length, other.decks, two.teams.length], ["r", 1, [], 2]);
+
+  // Un server che non conosce i team non fa sparire né riscrivere nulla.
+  await two.edit([deck.id], (d) => ({ ...d, notes: "mie" }));
+  const writes = cloud.puts;
+  await two.sync(open("bea"));
+  assert.deepEqual([two.deck(deck.id)?.notes, two.versions(deck.id).length, cloud.puts], ["mie", 1, writes]);
+
+  await two.sync(open("bea", teams("b")));
+  const [backup] = await two.backups();
+  assert.deepEqual([two.decks, two.versions(deck.id), two.pending, cloud.puts, backup!.deck.notes, backup!.deck.team],
+    [[], [], 0, writes, "mie", "r"]);
+  const copy = await two.recover(backup!);
+  assert.deepEqual([copy.shared, copy.team], [false, undefined]);
+});
+
+test("si sceglie una cosa sola; «Tutti» resta solo a chi ce l'ha già", () => {
+  const teams = [{ id: "r", name: "Rossi" }, { id: "b", name: "Blu" }];
+  const deck = newDeck("A");
+  assert.deepEqual(shareChoices(deck, []), []);
+  assert.deepEqual(shareChoices(deck, teams).map((c) => [c.label, c.current]), [["Nessuno", true], ["Blu", false], ["Rossi", false]]);
+  const all = { ...deck, shared: true };
+  assert.deepEqual(shareChoices(all, teams).map((c) => c.label), ["Nessuno (sparisce agli altri)", "Blu", "Rossi", "Tutti"]);
+  const inTeam = shareWith(all, { shared: false, team: "r" });
+  assert.deepEqual([inTeam.shared, inTeam.team, sharedWith(inTeam, teams), sharedWith(inTeam, [])], [false, "r", "Rossi", "Altro team"]);
+  assert.ok(!("team" in shareWith(inTeam, { shared: false })));
 });

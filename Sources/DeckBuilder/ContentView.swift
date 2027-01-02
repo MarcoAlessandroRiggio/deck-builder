@@ -38,11 +38,18 @@ struct ContentView: View {
             case .versions: VersionsSheet(undo: undoManager)
             case .publish: PublishSheet(undo: undoManager)
             case .sampleHand: SampleHandSheet()
+            case .teams: if let client = model.teamsClient { TeamsSheet(client: client) { Task { await model.cloud.refreshTeams() } } }
             }
         }
         .onChange(of: undoManager, initial: true) { model.windowUndo = undoManager }
         // All'avvio e tornando all'app si prendono le modifiche fatte altrove.
         .task {
+            #if DEBUG
+            if let mode = TeamsClient.demoMode {
+                model.cloud.pretend(teams: [.init(id: "a", name: "Team Rossi"), .init(id: "b", name: "Torneo di marzo")])
+                if mode != "menu" { model.sheet = .teams }
+            }
+            #endif
             model.cloud.startListening()
             await model.cloud.sync()
             // Gli account PSO si leggono subito: la finestra di caricamento li trova già pronti.
@@ -71,8 +78,8 @@ struct SidebarView: View {
     /// Gruppi di Avatar chiusi.
     @State private var collapsed = CollapsedGroups()
     private func row(_ deck: Deck, avatar: String) -> some View {
-        Label(deck.name, systemImage: deck.shared == true ? "person.2" : "rectangle.stack")
-            .help(deck.shared == true ? "Mazzo condiviso" : "")
+        Label(deck.name, systemImage: deck.isShared ? "person.2" : "rectangle.stack")
+            .help(deck.isShared ? "Condiviso con: \(deck.audience.label(among: model.cloud.teams))" : "")
             .frame(maxWidth: .infinity, alignment: .leading)
             .tag(SidebarItem.deck(deck.id))
             .itemProvider {
@@ -90,12 +97,8 @@ struct SidebarView: View {
                 }
                 Button("Duplica") { model.duplicate(deck) }
                 FolderMenu(deck: deck, undo: undoManager, model: model)
-                if deck.shared == true {
-                    Button("Rendi personale (sparisce agli altri)") {
-                        model.update(deck.id, undo: undoManager) { $0.shared = nil }
-                    }
-                } else if model.cloud.user != nil {
-                    Button("Condividi") { model.update(deck.id, undo: undoManager) { $0.shared = true } }
+                ShareMenu(deck: deck, teams: model.cloud.teams) { audience in
+                    model.update(deck.id, undo: undoManager) { $0.audience = audience }
                 }
                 Divider()
                 Button("Sposta nel Cestino…", role: .destructive) { deleting = deck }
@@ -167,6 +170,12 @@ struct SidebarView: View {
             Section("Strumenti") {
                 Label("Analytics", systemImage: "chart.bar.xaxis").tag(SidebarItem.analytics)
                 Label("Confronto", systemImage: "arrow.left.arrow.right").tag(SidebarItem.compare)
+                // Apre un foglio: non è una voce da selezionare.
+                if model.canManageTeams {
+                    Button { model.sheet = .teams } label: { Label("Team", systemImage: "person.3") }
+                        .buttonStyle(.plain)
+                        .help("Gestisci i team")
+                }
             }
         }
         // Il mazzo appena scelto (nuovo, importato, duplicato) deve vedersi anche se il suo gruppo era chiuso.
@@ -233,7 +242,9 @@ struct SidebarView: View {
                 if let deck = deleting { model.trash(deck) }
             }
         } message: {
-            if deleting?.shared == true { Text("Il mazzo è condiviso: sparirà anche agli altri.") }
+            if let deck = deleting, deck.isShared {
+                Text("Il mazzo è condiviso (\(deck.audience.label(among: model.cloud.teams))): sparirà anche agli altri.")
+            }
         }
     }
 }

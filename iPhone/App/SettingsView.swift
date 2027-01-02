@@ -118,6 +118,7 @@ struct SettingsView: View {
         Section {
             if let user = model.cloud.user {
                 LabeledContent("Utente", value: user)
+                if let role = model.cloud.role { LabeledContent("Ruolo", value: role.label) }
                 LabeledContent("Aggiornamenti in tempo reale", value: model.cloud.isLive ? "Attivi" : "Non collegati")
                 if let error = model.cloud.error { Text(error).font(.caption).foregroundStyle(.red) }
                 Button("Sincronizza ora") { Task { await model.cloud.sync() } }.disabled(model.cloud.isSyncing)

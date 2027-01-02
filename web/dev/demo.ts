@@ -1,7 +1,7 @@
 // Prova del sito in locale, senza accesso: carte vere, mazzi inventati e una tabella finta in `localStorage`, con
 // le stesse regole di scrittura di quella vera. Non finisce nel sito pubblicato.
 // `?user=bea` entra come un altro utente, `?reset` ricomincia; `demo.offline = true` stacca la tabella e
-// `demo.elsewhere(nome, modifica)` cambia un mazzo come se fosse un altro dispositivo.
+// `demo.teams([…])` cambia i team di chi è entrato, `demo.elsewhere(nome, modifica)` cambia un mazzo come se fosse un altro dispositivo.
 
 import { loadCatalog } from "../src/cards-cache.js";
 import type { Catalog } from "../src/catalog.js";
@@ -12,7 +12,7 @@ import { Unreachable } from "../src/network.js";
 import { PSOClient } from "../src/pso-client.js";
 import { copyLimit } from "../src/rules.js";
 import { run } from "../src/session.js";
-import { attributes, partitionOf, remoteDeck, records, sharedPartition, versionKey, type Item } from "../src/sync.js";
+import { attributes, partitionOf, remoteDeck, records, sharedPartition, teamPartition, versionKey, type Item } from "../src/sync.js";
 import { showMessage } from "../src/ui.js";
 import { newVersion } from "../src/versions.js";
 
@@ -32,7 +32,12 @@ const tableKey = "demo-table";
 const query = new URLSearchParams(location.search);
 const user = `deckbuilder-${query.get("user") ?? "prova"}`;
 const items = (): Item[] => JSON.parse(localStorage.getItem(tableKey) ?? "[]");
+const teamsKey = `demo-teams ${user}`;
+const rossi = { id: "rossi", name: "Team Rossi" };
+const someTeams = user === "deckbuilder-prova" ? [rossi, { id: "marzo", name: "Torneo di marzo" }] : user === "deckbuilder-bea" ? [rossi] : [];
+const teams = (): typeof someTeams => JSON.parse(localStorage.getItem(teamsKey) ?? "null") ?? someTeams;
 const demo = {
+  teams: (value: typeof someTeams) => localStorage.setItem(teamsKey, JSON.stringify(value)),
   offline: false,
   items,
   elsewhere(name: string, change: Partial<Deck> | null) {
@@ -100,6 +105,7 @@ async function seed() {
     { ...first, entries: [...first.entries, { card: "carta_sparita", zone: "maybeboard" as const, count: 2 }] },
     sample(catalog, "Un altro, con un nome piuttosto lungo per la barra laterale", 3, { folder: "Torneo" }),
     sample(catalog, "In comune", 9, { shared: true }),
+    sample(catalog, "Del team", 6, { team: "rossi" }),
     newDeck("Vuoto"),
   ];
   const versions = [2, 1].map((days) => ({
@@ -111,7 +117,7 @@ async function seed() {
       version: versionOf(version.updatedAt), body: encodeVersion(version),
     })),
     ...decks.map((deck) => attributes({
-      partition: deck.shared ? sharedPartition : partitionOf("deckbuilder-prova"), key: deck.id,
+      partition: deck.team ? teamPartition(deck.team) : deck.shared ? sharedPartition : partitionOf("deckbuilder-prova"), key: deck.id,
       version: versionOf(deck.updatedAt), body: encodeDeck(deck),
     })),
     attributes({ partition: sharedPartition, key: newID(), version: 1, body: "{}" }),
@@ -188,12 +194,13 @@ const name = "deck-builder-demo";
 if (query.has("reset")) {
   localStorage.removeItem(tableKey);
   localStorage.removeItem(psoKey);
+  localStorage.removeItem(teamsKey);
   await new Promise((resolve) => { const r = indexedDB.deleteDatabase(name); r.onsuccess = r.onerror = r.onblocked = resolve; });
 }
 if (!localStorage.getItem(tableKey)) await seed();
 const root = document.getElementById("app")!;
 const enter = () => run({
-  root, name, pso, live, ...linking, open: async () => ({ user, table }), forget: () => {}, signIn: () => location.reload(), fail,
+  root, name, pso, live, ...linking, open: async () => ({ user, table, teams: teams() }), forget: () => {}, signIn: () => location.reload(), fail,
   askToSignIn: () => showMessage(root, "Demo", "Sei uscito.", ["Rientra", () => location.reload()]),
 }, true).catch(fail);
 function fail(error: unknown) {

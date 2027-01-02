@@ -184,3 +184,35 @@ private func folder() -> URL {
     #expect(await table.live("USER#tu").isEmpty)
     #expect(await table.live("USER#io").count == 2)
 }
+
+@MainActor @Test func aTeamDeckReachesOnlyItsMembersAndLeavesWithThem() async throws {
+    let folders = (0..<3).map { _ in folder() }
+    defer { for url in folders { try? FileManager.default.removeItem(at: url) } }
+    let table = Table()
+    let owner = DeckLibrary(folder: folders[0]), friend = DeckLibrary(folder: folders[1])
+    let stranger = DeckLibrary(folder: folders[2])
+    let mine = deck([("a", .atlas, 1)])
+    owner.insert(mine)
+    owner.saveVersion(of: mine.id)
+    owner.update(mine.id) { $0.audience = .team("r") }
+    try await owner.sync(table: client(table), user: "io", teams: ["r"])
+    try await friend.sync(table: client(table), user: "tu", teams: ["r", "b"])
+    try await stranger.sync(table: client(table), user: "altri", teams: ["b"])
+    #expect(await table.live("TEAM#r").count == 2)
+    #expect(await table.live("SHARED").isEmpty)
+    #expect(friend.deck(mine.id)?.audience == .team("r") && friend.versions(of: mine.id).count == 1)
+    #expect(stranger.decks.isEmpty)
+
+    // Un server che non conosce i team non fa sparire né riscrivere nulla.
+    friend.update(mine.id) { $0.notes = "mie" }
+    try await friend.sync(table: client(table), user: "tu", teams: nil)
+    #expect(friend.deck(mine.id)?.notes == "mie" && friend.versions(of: mine.id).count == 1)
+    #expect(await table.live("USER#tu").isEmpty)
+
+    // Uscito dal team: mazzo e versioni spariscono da qui, con una copia di riserva, e al team restano.
+    try await friend.sync(table: client(table), user: "tu", teams: ["b"])
+    #expect(friend.decks.isEmpty && friend.versions(of: mine.id).isEmpty)
+    #expect(friend.backups().first?.deck.notes == "mie")
+    #expect(await table.live("USER#tu").isEmpty)
+    #expect(await table.live("TEAM#r").count == 2)
+}

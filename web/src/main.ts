@@ -39,11 +39,11 @@ const enter = (entered: boolean, linking?: URLSearchParams) => run({
   root, name: "deck-builder", pso, ...(linking ? { linking } : {}), signIn, askToSignIn, fail, forget: () => account.signOut(),
   open: async () => {
     const lease = await account.credentials();
-    return { user: lease.user, table: tableWith(lease, send) };
+    return { user: lease.user, table: tableWith(lease, send), ...(lease.teams ? { teams: lease.teams } : {}) };
   },
   live: {
     open: async () => {
-      const { user, events, ...credentials } = await account.credentials();
+      const { user, events, teams: _, ...credentials } = await account.credentials();
       return { user, credentials, ...(events ? { events } : {}) };
     },
     socket: (url, protocols) => new WebSocket(url, protocols),

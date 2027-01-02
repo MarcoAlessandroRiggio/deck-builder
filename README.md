@@ -123,7 +123,9 @@ I mazzi si sincronizzano con la tabella DynamoDB del repository [deck-builder-in
 1. Chiedi al proprietario di abilitare il tuo account Discord (gli serve il tuo *ID utente*: in Discord, Impostazioni ▸ Avanzate ▸ *Modalità sviluppatore*, poi tasto destro sul tuo nome ▸ *Copia ID utente*).
 2. Nelle Impostazioni (⌘,), sotto *Sincronizzazione*, premi *Accedi con Discord* e autorizza. La sessione resta nel Portachiavi e si rinnova da sola. Le vecchie chiavi AWS non valgono più: chi le usava accede con Discord dallo stesso punto e ritrova i suoi mazzi. Se su questo dispositivo ci sono i mazzi di un altro utente, l'app chiede conferma prima di caricarli nello spazio di chi accede.
 
-- I mazzi sono **personali** finché non scegli *Condividi* dal menu sul mazzo. I condivisi (icona con due persone) li vedono, modificano ed eliminano tutti gli utenti.
+- I mazzi sono **personali** finché non scegli un team in *Condividi con* dal menu sul mazzo (la voce c'è se fai parte di almeno un team). Un mazzo sta in un team solo: per averlo in due, duplicalo. Lo vedono, modificano ed eliminano tutti i membri, e accanto al mazzo c'è il nome del team.
+- Chi esce da un team perde i suoi mazzi da tutti i dispositivi entro un'ora circa (ne resta una copia in *Recupera mazzo*); al team restano. I mazzi condivisi con **tutti** prima dei team restano così finché non li sposti; non se ne possono aggiungere.
+- I **team** li gestisce il *Grandmaster* dal Mac (barra laterale ▸ Strumenti ▸ *Team*): nome, membri, eliminazione di quelli senza mazzi. Gli altri utenti sono *Apprendice*; il proprio ruolo si legge nelle Impostazioni.
 - L’allineamento avviene all’avvio, tornando all’app, pochi secondi dopo una modifica e con ⌘R.
 - Se lo stesso mazzo cambia in due posti, **vince la modifica più recente** e l’altra va persa.
 - Un mazzo eliminato altrove finisce nel Cestino.

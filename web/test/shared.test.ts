@@ -43,7 +43,7 @@ const library = catalogFrom(sections.library);
 const analyticsCatalog = catalogFrom(sections.analyticsCatalog);
 
 const deckFrom = (value: any): Deck => {
-  const deck = parseDeck(JSON.stringify(value), value.id, value.shared === true);
+  const deck = parseDeck(JSON.stringify(value), value.id, value.shared === true, value.team);
   assert.ok(deck, "Il mazzo del caso non si legge");
   return deck;
 };
@@ -114,17 +114,17 @@ const answers: Record<string, (input: any) => unknown> = {
     };
   },
   restoring: ({ before, after, current }) => plain(edit.restoring(deckFrom(before), deckFrom(after), deckFrom(current))),
-  sync: ({ local, deletions, remote, ignored, user }) => {
+  sync: ({ local, deletions, remote, ignored, user, teams }) => {
     const plan = syncPlan({
-      local: local.map(deckFrom), deletions: dates(deletions), ignored: new Set(ignored), user,
+      local: local.map(deckFrom), deletions: dates(deletions), ignored: new Set(ignored), user, teams: new Set<string>(teams),
       remote: remote.map((item: any): RemoteDeck => ({ ...item, key: item.id, body: undefined, ...body(item.body) })),
     });
     return { uploads: plan.uploads.map(upload), downloads: plan.downloads.map(plain), removals: plan.removals };
   },
-  versionSync: ({ local, decks, deletions, remote, ignored, user }) => {
+  versionSync: ({ local, decks, deletions, remote, ignored, left, user }) => {
     const plan = versionSyncPlan({
       local: local.map(versionFrom), decks: decks.map(deckFrom), deletions: dates(deletions), ignored: new Set(ignored),
-      user, remote: remote.map((item: any): RemoteVersion =>
+      left: new Set<string>(left), user, remote: remote.map((item: any): RemoteVersion =>
         ({ ...item, key: versionKey(item.deckID, item.id), body: undefined, ...body(item.body) })),
     });
     return {

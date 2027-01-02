@@ -54,6 +54,14 @@ public final class CloudSession {
     public private(set) var isSyncing = false
     /// Collegato agli avvisi in tempo reale: le modifiche fatte altrove arrivano da sole.
     public private(set) var isLive = false
+    /// Il ruolo dell'utente collegato; nil finché il server non l'ha detto.
+    public private(set) var role: AppRole?
+    /// I team dell'utente, anche senza connessione: gli ultimi detti dal server.
+    public private(set) var teams: [TeamMembership] = [] {
+        didSet { if isEnabled, teams != oldValue { defaults.set(try? JSONEncoder().encode(teams), forKey: "cloudTeams") } }
+    }
+    /// Dove gestire i team; c'è solo per un Grandmaster. Il ruolo lo ricontrolla il server a ogni richiesta.
+    public private(set) var teamsAdmin: URL?
     /// Un accesso che aspetta la conferma: i mazzi di questa installazione sono di un altro utente.
     public private(set) var accountSwitch: AccountSwitch?
     /// Falso nelle istanze di prova: non toccano mai la tabella vera, il Portachiavi né le preferenze.
@@ -101,6 +109,7 @@ public final class CloudSession {
         if isEnabled {
             user = defaults.string(forKey: "cloudUser")
             usesDiscord = defaults.bool(forKey: "cloudDiscord")
+            teams = defaults.data(forKey: "cloudTeams").flatMap { try? JSONDecoder().decode([TeamMembership].self, from: $0) } ?? []
         }
         library.didChange = { [weak self] in self?.scheduleSync() }
     }
@@ -162,6 +171,7 @@ public final class CloudSession {
         needsLogin = false
         error = nil
         lastSync = nil
+        learn(nil)
     }
 
     /// Il token Discord, per i servizi che controllano chi chiede (PSO, CardTrader). Con `renew` ne chiede uno nuovo.
@@ -184,6 +194,7 @@ public final class CloudSession {
             throw error
         }
         access = new
+        if self.user != user { learn(nil) }
         self.user = user
         usesDiscord = true
         needsLogin = false
@@ -191,6 +202,24 @@ public final class CloudSession {
         stopListener()
         if wantsLive { startListening() }
     }
+
+    private func learn(_ lease: CloudLease?) {
+        role = lease?.role
+        teamsAdmin = lease?.teamsAdmin
+        teams = lease?.teams ?? []
+    }
+
+    /// Il Grandmaster ha cambiato i team: i propri si rileggono subito, senza aspettare che scadano le credenziali.
+    public func refreshTeams() async {
+        guard isEnabled, user != nil else { return }
+        await access?.account.forgetLease()
+        await sync()
+    }
+
+    #if DEBUG
+    /// Team inventati, solo nelle istanze di prova.
+    public func pretend(teams: [TeamMembership]) { if !isEnabled { self.teams = teams } }
+    #endif
 
     private func makeAccess(_ session: DiscordSession, active: Bool) -> Access {
         let writer = SessionWriter(store: store, session: session, active: active)
@@ -295,9 +324,11 @@ public final class CloudSession {
             guard self.user == user else { return }
             // La sessione è di qualcun altro (o il proprietario ha cambiato il nome in elenco): non si tocca nulla.
             guard lease.user == user else { throw DiscordError.loginAgain }
+            learn(lease)
             // Anche se un mazzo è stato rifiutato gli altri sono allineati.
             defer { didSync?() }
-            try await library.sync(table: table(lease.credentials), user: user)
+            try await library.sync(
+                table: table(lease.credentials), user: user, teams: lease.teams.map { Set($0.map(\.id)) })
             // Scollegato mentre si sincronizzava: l'esito non riguarda più nessun account.
             guard self.user == user else { return }
             lastSync = .now

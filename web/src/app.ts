@@ -1,5 +1,6 @@
 // La schermata.
 
+import { isShared, sharedWith, shareChoices, shareWith } from "./teams.js";
 import { AddPane } from "./add-pane.js";
 import { AnalyticsPane } from "./analytics-pane.js";
 import { ComparePane } from "./compare-pane.js";
@@ -484,7 +485,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, pso, linking
 
   function remove(current: Deck) {
     confirmation(`Eliminare «${current.name}»?`,
-      `${current.shared ? "Il mazzo è condiviso: sparirà anche agli altri. " : "Sparirà anche dagli altri tuoi dispositivi. "}`
+      `${isShared(current) ? `Il mazzo è condiviso (${sharedWith(current, library.teams)}): sparirà anche agli altri. ` : "Sparirà anche dagli altri tuoi dispositivi. "}`
         + "In questo browser ne resta una copia in «Recupera mazzo».",
       "Elimina", () => attempt(() => library.trash(current.id)));
   }
@@ -516,6 +517,13 @@ export function start(root: HTMLElement, { library, cloud, catalog, pso, linking
     ]);
   }
 
+  function shareMenu(current: Deck, at: { x: number; y: number }) {
+    openMenu("Condividi con", at, shareChoices(current, library.teams).map((choice) => ({
+      label: choice.label, checked: choice.current,
+      run: () => { if (!choice.current) edit([current], (d) => shareWith(d, choice)); },
+    })));
+  }
+
   function deckMenu(current: Deck, at: { x: number; y: number }) {
     openMenu(current.name, at, [
       { label: "Rinomina…", run: () => rename(current) },
@@ -527,8 +535,8 @@ export function start(root: HTMLElement, { library, cloud, catalog, pso, linking
       { label: "Mano di prova…", run: () => openSampleHand(current, catalog) },
       { label: "Duplica", run: () => opening(() => library.duplicate(current)) },
       { label: "Cartella…", run: () => folderMenu(current, at) },
-      { label: current.shared ? "Rendi personale (sparisce agli altri)" : "Condividi",
-        run: () => edit([current], (d) => ({ ...d, shared: !current.shared })) },
+      ...(shareChoices(current, library.teams).length > 0
+        ? [{ label: "Condividi con…", run: () => shareMenu(current, at) }] : []),
       { label: "Elimina…", separated: true, run: () => remove(current) },
     ]);
   }
@@ -590,7 +598,7 @@ export function start(root: HTMLElement, { library, cloud, catalog, pso, linking
       const node = pressable({
         class: filed ? "deck filed" : "deck", "data-focus": `deck ${d.id}`, ...(d === deck ? { "aria-current": "true" } : {}),
         click: () => open(d.id), contextmenu: context((at) => deckMenu(d, at)),
-      }, d.name, d.shared ? h("span", { class: "soft" }, "Condiviso") : undefined);
+      }, d.name, isShared(d) ? h("span", { class: "soft" }, `Condiviso: ${sharedWith(d, library.teams)}`) : undefined);
       // Rilasciare su un mazzo vale come rilasciare nella sua cartella.
       return dropFolder(draggable(node, d.name, () => ({ kind: "deck", id: d.id })), avatar, d.folder);
     };
